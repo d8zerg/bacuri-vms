@@ -719,12 +719,12 @@ class ShellTest : public QObject
         QCOMPARE(packages.size(), 1);
         QFile package(files.filePath(packages.first()));
         QVERIFY(package.open(QIODevice::ReadOnly));
-        QCOMPARE(package.readAll(), "test export payload");
+        QVERIFY(package.readAll().contains("test export payload"));
         // Closing the origin window leaves both the download and its queue in the workspace.
         auto* origin = group.open();
         auto* originCommands = origin->findChild<WindowCommands*>("commandRegistry");
         originCommands->choose("point/" + id);
-        originCommands->choose("command/export", "2001-01-01T12:00:00Z/2001-01-01T16:00:00Z");
+        originCommands->choose("command/export", "2001-01-01T15:00:00Z/2001-01-01T16:00:00Z");
         originCommands->choose("command/export", "2001-01-01T16:00:00Z/2001-01-01T17:00:00Z");
         auto exportRows = site->exports()->rows();
         QCOMPARE(exportRows.size(), 3);
@@ -738,6 +738,22 @@ class ShellTest : public QObject
         QVERIFY(QTest::qWaitFor([&] { return !closing && !site->exports()->busy(); }));
         for (const auto& job : site->exports()->rows())
             QCOMPARE(job.toMap().value("state").toString(), "complete");
+        for (const QByteArray fault :
+             {QByteArray("truncated"), QByteArray("oversize"), QByteArray("wrong-point")}) {
+            QFile marker(files.filePath("invalid-export"));
+            QVERIFY(marker.open(QFile::WriteOnly | QFile::Truncate));
+            QCOMPARE(marker.write(fault), fault.size());
+            marker.close();
+            const auto target = files.filePath("invalid.tar");
+            QVERIFY(site->exports()->submit(id, "12:15", "12:16", QUrl::fromLocalFile(target), {}).isEmpty());
+            QVERIFY(QTest::qWaitFor([&] { return !site->exports()->busy(); }));
+            QCOMPARE(site->exports()->rows().last().toMap().value("state").toString(), "failed");
+            if (fault == "oversize")
+                QCOMPARE(site->exports()->rows().last().toMap().value("error").toString(),
+                         "The export exceeds the size limit.");
+            QVERIFY(!QFile::exists(target));
+            QVERIFY(marker.remove());
+        }
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
         QVERIFY(find("snapshot", "command/snapshot").isEmpty());
@@ -1902,6 +1918,155 @@ class ShellTest : public QObject
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(QTest::qWaitFor([&] { return !page->property("editing").toBool(); }));
         QVERIFY(save("node", "", {{"mode", "cpu_only"}}));
+    }
+
+    void exportEpisode()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        const auto read = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString{};
+        };
+        const auto point = read("point"), alert = read("alert");
+        const auto origin = QDateTime::fromString(read("origin"), Qt::ISODateWithMs);
+        const auto stamp = [&](int ms) { return origin.addMSecs(ms).toString(Qt::ISODateWithMs); };
+        const QString address = "https://localhost:8443";
+        WindowGroup group({QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45}, false);
+        auto* window = group.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        group.engine()
+            .singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences")
+            ->setLanguage("ru");
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn(address);
+        QVERIFY(QTest::qWaitFor([&] { return site->ready() && site->point(point).value("can_export").toBool(); },
+                                45000));
+        auto* queue = site->exports();
+        auto* commands = window->findChild<WindowCommands*>("commandRegistry");
+        auto* panel = window->findChild<QObject*>("commandPanel");
+        auto* root = window->contentItem();
+        const auto click = [&](const QString& name) {
+            auto* button = item(root, name, true);
+            return button && button->isEnabled() && QMetaObject::invokeMethod(button, "click");
+        };
+        const auto last = [&] { return queue->rows().last().toMap(); };
+        const auto finished = [&] { return QTest::qWaitFor([&] { return !queue->busy(); }, 15000); };
+        const auto path = [&](const QString& name) { return QUrl::fromLocalFile(shared.filePath(name)); };
+        const auto save = [&](const QString& name) {
+            QVERIFY(QTest::qWaitFor([&] { return panel->property("mode").toString() == "export"; }));
+            auto* begin = item(root, "commandStart", true);
+            auto* end = item(root, "commandEnd", true);
+            auto* dialog = window->findChild<QObject*>("exportFileDialog");
+            QVERIFY(begin && end && dialog);
+            QVERIFY(begin->setProperty("text", stamp(221)));
+            QVERIFY(end->setProperty("text", stamp(3779)));
+            auto* destination = item(root, "exportDestination", true);
+            QVERIFY(destination && destination->setProperty("text", shared.filePath(name)));
+            QVERIFY(click("chooseExportFile"));
+            QVERIFY(QTest::qWaitFor([&] { return dialog->property("visible").toBool(); }));
+            QCOMPARE(dialog->property("selectedFile").toUrl(), path(name));
+            QVERIFY(QMetaObject::invokeMethod(dialog, name == "alert.tar" ? "accept" : "reject"));
+            QVERIFY(QTest::qWaitFor([&] { return !dialog->property("visible").toBool(); }));
+            QCOMPARE(destination->property("text").toString(), shared.filePath(name));
+            QVERIFY(click("submitCommand"));
+            QVERIFY(finished());
+        };
+        commands->invoke("alerts");
+        auto* work = window->findChild<AlertWork*>("alertWork");
+        QVERIFY(work && QTest::qWaitFor([&] { return item(root, "alert-" + alert, true); }));
+        QVERIFY(click("alert-" + alert));
+        QVERIFY(QTest::qWaitFor([&] { return work->card().value("alert_id") == alert && !work->busy(); }));
+        QVERIFY(click("alertExport"));
+        QVERIFY(QTest::qWaitFor([&] { return panel->property("mode") == "export"; }));
+        QCOMPARE(panel->property("data").toMap().value("alert").toString(), alert);
+        QVERIFY(!item(root, "commandStart", true)->property("text").toString().isEmpty());
+        capture(window, "export-selection", "Файл назначения");
+        save("alert.tar");
+        QVERIFY(!QTest::currentTestFailed());
+        QCOMPARE(last().value("state").toString(), "complete");
+        QCOMPARE(last().value("actualStart").toString(), stamp(240).chopped(1) + "000Z");
+        QCOMPARE(last().value("actualEnd").toString(), stamp(3779).chopped(1) + "000Z");
+        capture(window, "export-completed", "Границы записи");
+        QVERIFY(QMetaObject::invokeMethod(panel, "close"));
+        QVERIFY(click("alert-" + alert));
+        QVERIFY(QTest::qWaitFor([&] { return work->card().value("alert_id") == alert && !work->busy(); }));
+        QVERIFY(click("alertArchive"));
+        QVERIFY(QTest::qWaitFor([&] { return item(root, "archiveExport", true); }));
+        QVERIFY(click("archiveExport"));
+        QCOMPARE(panel->property("data").toMap().value("alert").toString(), QString{});
+        save("archive.tar");
+        QVERIFY(!QTest::currentTestFailed());
+        QCOMPARE(last().value("state").toString(), "complete");
+
+        const auto submit = [&](const QUrl& dest, int a, int b) {
+            return queue->submit(point, stamp(a), stamp(b), dest, {});
+        };
+        const auto count = queue->rows().size();
+        QVERIFY(!submit(path("long.tar"), 0, 3600001).isEmpty());
+        QCOMPARE(queue->rows().size(), count);
+        QVERIFY(!shared.exists("long.tar"));
+        QVERIFY(submit(path("size.tar"), 8000, 9000).isEmpty());
+        QVERIFY(finished());
+        QCOMPARE(last().value("state").toString(), "failed");
+        QCOMPARE(last().value("error").toString(), site->describeError("export_too_large"));
+        QVERIFY(!shared.exists("size.tar"));
+        QFile existing(shared.filePath("existing.tar"));
+        QVERIFY(existing.open(QIODevice::WriteOnly));
+        QCOMPARE(existing.write("existing"), 8);
+        existing.close();
+        QVERIFY(submit(path("existing.tar"), 0, 1000).isEmpty());
+        QCOMPARE(last().value("state").toString(), "failed");
+        QCOMPARE(read("existing.tar"), "existing");
+        const QDir limited("/run/limited-export");
+        QVERIFY(submit(QUrl::fromLocalFile(limited.filePath("full.tar")), 5000, 6000).isEmpty());
+        QVERIFY(finished());
+        QCOMPARE(last().value("state").toString(), "failed");
+        QCOMPARE(last().value("error").toString(), QString("Недостаточно места для сохранения файла."));
+        QVERIFY(limited.entryList(QDir::Files | QDir::Hidden).isEmpty());
+
+        for (const auto& fault : {QString("cancel"), QString("collision"), QString("revoke")}) {
+            bool injected = false;
+            const auto name = fault + ".tar";
+            auto trigger = connect(queue, &ExportJobs::changed, this, [&] {
+                const auto job = last();
+                if (injected || job.value("state") != "running" || job.value("received").toLongLong() <= 0 ||
+                    job.value("received").toLongLong() >= job.value("total").toLongLong())
+                    return;
+                injected = true;
+                if (fault == "cancel") {
+                    queue->cancel(job.value("id").toString());
+                } else if (fault == "collision") {
+                    QFile rival(shared.filePath(name));
+                    QVERIFY(rival.open(QFile::WriteOnly | QFile::NewOnly));
+                    QCOMPARE(rival.write("existing"), 8);
+                } else {
+                    QFile marker(shared.filePath("revoke"));
+                    QVERIFY(marker.open(QFile::WriteOnly));
+                    marker.close();
+                    // Apply backpressure while the site revokes the grant and the current media lease expires.
+                    QElapsedTimer deadline;
+                    deadline.start();
+                    while (!shared.exists("revoked") && deadline.elapsed() < 5000)
+                        QThread::msleep(20);
+                    QVERIFY(shared.exists("revoked"));
+                    QThread::msleep(1200);
+                }
+            });
+            QVERIFY(submit(path(name), 5000, 6000).isEmpty());
+            QVERIFY(finished());
+            disconnect(trigger);
+            QVERIFY(injected);
+            const auto state = last().value("state").toString();
+            if (fault == "collision") {
+                QCOMPARE(state, "failed");
+                QCOMPARE(read(name), "existing");
+            } else {
+                QVERIFY2(state == "cancelled" || (fault == "revoke" && state == "failed"),
+                         qPrintable(fault + " " + state));
+                QVERIFY(!shared.exists(name));
+            }
+            QVERIFY(shared.entryList({".bacuri-export-*"}, QDir::Files | QDir::Hidden).isEmpty());
+        }
     }
 
     void manageMaps()

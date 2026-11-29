@@ -71,6 +71,7 @@ class AlertWork : public QObject
     Q_INVOKABLE void revoke(const QString& id);
     Q_INVOKABLE void conceal();
     Q_INVOKABLE void archive();
+    Q_INVOKABLE void exportInterval();
     Q_INVOKABLE void archiveForPoint(const QString& id, const QString& expectedPoint);
     Q_INVOKABLE void find(const QString& query, const QString& alertId);
     Q_INVOKABLE void next();
@@ -78,6 +79,7 @@ class AlertWork : public QObject
     void changed();
     void journalChanged();
     void actionDone();
+    void exportReady(QString point, QVariantMap interval, QString alert);
     void archiveReady(QString point, QVariantMap interval, QString at);
     void archiveStatus(QString state, QString reason);
     void invalidated();
@@ -88,6 +90,7 @@ class AlertWork : public QObject
     void command();
     void request(const QString& path, const QByteArray& method, const QJsonObject& body, const QByteArray& key,
                  Completion done);
+    void loadArchive(const QString& id, const QString& expectedPoint, bool exporting);
     void searchPage();
     void clear();
     struct Command {

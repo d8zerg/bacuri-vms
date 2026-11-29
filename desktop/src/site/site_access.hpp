@@ -26,6 +26,7 @@ class SiteAccess : public QObject
     virtual QString profile(const QString& id) const = 0;
     virtual QTimeZone timeZone(const QString& id) const = 0;
     virtual quint64 accessGeneration() const = 0;
+    virtual QNetworkReply* listPoints(const QString& site) = 0;
     virtual QNetworkReply* pointRequest(const QString& id, const QString& action, const QUrlQuery& query,
                                         const QJsonObject& body = {}) = 0;
     virtual QNetworkReply* inventoryRequest(const QString& site, const QString& path, const QByteArray& method,

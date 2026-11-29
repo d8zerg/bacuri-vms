@@ -9,6 +9,7 @@ ColumnLayout {
     id: page
     required property Workspace workspace
     required property string initialTarget
+    signal exportRequested(string point, var interval, string alert)
     signal play(string point, var interval, string at)
     property string site
     property string selectedAlert
@@ -205,7 +206,9 @@ ColumnLayout {
             }
         }
         body: Component {
-            AlertCard { Component.onCompleted: drawer.initialFocus = page.focusArchive ? archiveButton : null; controller: work; workspace: page.workspace; site: page.site; archiveNotice: page.archiveNotice; onJournalRequested: page.openJournal(work.alert) }
+            AlertCard { Component.onCompleted: drawer.initialFocus = page.focusArchive ? archiveButton : null; controller: work; workspace: page.workspace; site: page.site; archiveNotice: page.archiveNotice; onJournalRequested: page.openJournal(work.alert)
+                onExportRequested: (point, interval, alert) => { drawer.close(); page.exportRequested(point, interval, alert) }
+            }
         }
     }
 }

@@ -228,17 +228,28 @@ void AlertWork::archive()
 }
 void AlertWork::archiveForPoint(const QString& id, const QString& expectedPoint)
 {
+    loadArchive(id, expectedPoint, false);
+}
+void AlertWork::exportInterval()
+{
+    if (!card_.isEmpty())
+        loadArchive(alert_, card_.value("point_id").toString(), true);
+}
+void AlertWork::loadArchive(const QString& id, const QString& expectedPoint, bool exporting)
+{
     if (busy() || !validMediaId(id) || !site_ || site_->point(expectedPoint).value("site_id") != scope_)
         return;
     cause_.clear();
-    request("alerts/" + id + "/archive", "GET", {}, {}, [this, expectedPoint](const auto& row) {
+    request("alerts/" + id + "/archive", "GET", {}, {}, [this, id, expectedPoint, exporting](const auto& row) {
         const auto state = row.value("state").toString();
         const auto point = row.value("point_id").toString();
         if (point != expectedPoint || site_->point(point).value("site_id") != scope_) {
             cause_ = "not_found";
             return;
         }
-        if (state == "ready")
+        if (exporting)
+            emit exportReady(point, row.value("archive_interval").toObject().toVariantMap(), id);
+        else if (state == "ready")
             emit archiveReady(point, row.value("interval").toObject().toVariantMap(),
                               row.value("position").toString());
         else

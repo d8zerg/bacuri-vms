@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import Bacuri.Vms.Client.Ui
 
 Popup {
@@ -13,6 +14,7 @@ Popup {
     property var data: ({})
     property var results: []
     property var intervals: []
+    property alias destination: destinationField.text
     readonly property var currentArgument: searching && results[list.currentIndex] ? registry.argument(results[list.currentIndex].key, query.text) : ({})
     readonly property alias previewHost: previewHost
     property bool showPreview: false
@@ -39,7 +41,7 @@ Popup {
     required property real headerOffset
     required property bool allowDocking
     required property real transportHeight
-    readonly property bool sideTool: ["archive", "intervals", "export", "bookmark", "ptz"].includes(mode)
+    readonly property bool sideTool: ["archive", "intervals", "export", "exports", "bookmark", "ptz"].includes(mode)
     readonly property bool docked: allowDocking && sideTool && parent.width >= Tokens.scaled(1020)
     Shortcut {
         sequences: (panel.registry.entries.expand?.bindings || []).filter(key => key.includes("+") || /^F\d+$/.test(key))
@@ -48,7 +50,7 @@ Popup {
     }
     x: sideTool ? parent.width - width : (parent.width - width) / 2
     y: sideTool ? headerOffset : (parent.height - height) / 2
-    width: Math.min(parent.width - Tokens.space3 * 2, Tokens.scaled(sideTool ? 312 : 560))
+    width: Math.min(parent.width - Tokens.space3 * 2, Tokens.scaled(mode === "exports" || mode === "export" ? 384 : sideTool ? 312 : 560))
     height: sideTool ? Math.max(0, parent.height - headerOffset - (docked ? 0 : transportHeight)) : Math.min(parent.height - Tokens.space3 * 2, body.implicitHeight + padding * 2)
     padding: Tokens.space3
     modal: !sideTool
@@ -115,6 +117,7 @@ Popup {
         selectedPoints = [];
         mode = kind;
         data = row;
+        if (kind === "export") destination = workspace.exports.localPath(workspace.exports.suggestedFile())
         if (kind === "ptz") registry.refreshCameraControls();
         notice = "";
         query.clear();
@@ -179,7 +182,11 @@ Popup {
         registry.choose(row.key, parsed.value);
     }
     function submit() {
-        if (mode === "layout") {
+        if (mode === "export") {
+            const error = workspace.exports.submit(data.id, start.text, end.text, workspace.exports.fileUrl(destination), data.alert || "")
+            if (error) notify(error)
+            else show("exports", {})
+        } else if (mode === "layout") {
             registry.applyLayout(data.key, choice.currentValue);
         } else {
             const action = mode === "ptz" ? choice.model[choice.currentIndex] : null;
@@ -193,6 +200,16 @@ Popup {
             body.Accessible.announce(message);
     }
 
+    FileDialog {
+        id: saveDialog
+        objectName: "exportFileDialog"
+        title: qsTr("Choose destination")
+        fileMode: FileDialog.SaveFile
+        options: FileDialog.DontConfirmOverwrite
+        nameFilters: ["TAR (*.tar)"]
+        defaultSuffix: "tar"
+        onAccepted: panel.destination = panel.workspace.exports.localPath(selectedFile)
+    }
     contentItem: ColumnLayout {
         id: body
         spacing: Tokens.space2
@@ -349,7 +366,7 @@ Popup {
                 width: scroll.availableWidth
                 spacing: Tokens.space2
                 KitLabel {
-                    visible: !!panel.data.name && !panel.sideTool && panel.mode !== "case"
+                    visible: !!panel.data.name && (!panel.sideTool || panel.mode === "export") && panel.mode !== "case"
                     text: panel.data.name || ""
                     Layout.fillWidth: true
                     font.bold: true
@@ -360,29 +377,15 @@ Popup {
                     text: panel.data.data?.notes || qsTr("No notes.")
                 }
                 Repeater {
-                    model: panel.mode === "exports" ? panel.workspace.exports.rows : []
-                    RowLayout {
+                    model: panel.mode === "exports" ? panel.workspace.exports.rows.slice().reverse() : []
+                    ExportJobCard {
                         required property var modelData
                         Layout.fillWidth: true
-                        KitLabel {
-                            Layout.fillWidth: true
-                            text: parent.modelData.point + " · " + parent.modelData.start + " · " +
-                                (parent.modelData.error || parent.modelData.path || (parent.modelData.total > 0 ?
-                                    Math.round(100 * parent.modelData.received / parent.modelData.total) + "%" : panel.jobState(parent.modelData.state)))
-                        }
-                        KitButton {
-                            visible: parent.modelData.state === "failed"
-                            text: qsTranslate("Shell", "Help")
-                            symbol: "circle-help"
-                            onClicked: panel.helpRequested("export-fragment")
-                        }
-                        KitButton {
-                            visible: ["failed", "cancelled", "queued", "running"].includes(parent.modelData.state)
-                            readonly property bool running: ["running", "queued"].includes(parent.modelData.state)
-                            text: running ? qsTr("Cancel") : qsTr("Retry")
-                            symbol: running ? "circle-x" : "rotate-cw"
-                            onClicked: running ? panel.workspace.exports.cancel(parent.modelData.id) : panel.workspace.exports.retry(parent.modelData.id)
-                        }
+                        job: modelData
+                        stateLabel: panel.jobState(job.state)
+                        onCancel: panel.workspace.exports.cancel(job.id)
+                        onRetry: panel.workspace.exports.retry(job.id)
+                        onHelp: panel.helpRequested("export-fragment")
                     }
                 }
                 KitButton {
@@ -544,11 +547,26 @@ Popup {
                     visible: end.visible
                 }
                 KitField {
-                    id: end
+                    id: end; objectName: "commandEnd"
                     visible: panel.mode === "export" || panel.mode === "archive"
                     Layout.fillWidth: true
                     label: qsTr("End time")
                     onAccepted: panel.submit()
+                }
+                KitLabel { visible: panel.mode === "export"; text: qsTr("Destination") }
+                RowLayout {
+                    visible: panel.mode === "export"
+                    Layout.fillWidth: true
+                    KitField {
+                        id: destinationField; objectName: "exportDestination"
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                        label: qsTr("Destination"); Accessible.description: text
+                        onAccepted: panel.submit()
+                    }
+                    KitButton {
+                        objectName: "chooseExportFile"; text: qsTr("Choose destination")
+                        onClicked: { saveDialog.selectedFile = panel.workspace.exports.fileUrl(panel.destination); saveDialog.open() }
+                    }
                 }
                 KitLabel {
                     text: argument.label
@@ -563,7 +581,8 @@ Popup {
                 }
                 KitButton {
                     visible: panel.editing && (panel.mode !== "ptz" || choice.count > 0)
-                    text: qsTr("Run")
+                    objectName: "submitCommand"
+                    text: panel.mode === "export" ? qsTranslate("AlertLabels", "Export") : qsTr("Run")
                     primary: true
                     onClicked: panel.submit()
                 }

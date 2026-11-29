@@ -356,6 +356,11 @@ void Workspace::readSession(bool background)
     });
 }
 
+QNetworkReply* Workspace::listPoints(const QString& site)
+{
+    return network_.get(request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/points"));
+}
+
 void Workspace::fetchSite()
 {
     if (sites_.isEmpty()) {
@@ -366,7 +371,7 @@ void Workspace::fetchSite()
         return;
     }
     const auto site = sites_.takeFirst();
-    auto* reply = network_.get(request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/points"));
+    auto* reply = listPoints(site);
     pending_ = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply, site] {
         reply->deleteLater();

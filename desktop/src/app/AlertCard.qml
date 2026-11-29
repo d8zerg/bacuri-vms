@@ -12,13 +12,31 @@ ColumnLayout {
     required property string archiveNotice
     property alias archiveButton: archiveLink
     signal journalRequested()
+    signal exportRequested(string point, var interval, string alert)
+    function startExport() {
+        const id = details.alert_id
+        const entry = workspace.alertFeed(site).find(row => row.id === id && row.point_id === details.point_id)
+        if (entry?.archive_interval)
+            exportRequested(entry.point_id, entry.archive_interval, id)
+        else
+            controller.exportInterval()
+    }
     readonly property var details: controller.card
     readonly property var actions: details.actions || []
+    property bool exportAllowed: false
+    function updateExportAccess() { exportAllowed = !!workspace?.points.lookup(details?.point_id || "")?.can_export }
+    Component.onCompleted: updateExportAccess()
+    onDetailsChanged: updateExportAccess()
+    Connections {
+        target: card.workspace.points
+        function onRevised() { card.updateExportAccess() }
+    }
     property int noteVersion: -1
     readonly property bool ready: !!details.alert_id && !controller.busy
     component Line: KitLabel { Layout.fillWidth: true; Layout.minimumWidth: 0; textFormat: Text.PlainText }
     Connections {
         target: card.controller
+        function onExportReady(point, interval, alert) { card.exportRequested(point, interval, alert) }
         function onActionDone() { note.clear(); card.noteVersion = -1 }
     }
     Line { visible: !!card.controller.cause; text: visible ? card.workspace.describeError(card.controller.cause) : ""; color: Tokens.danger; Accessible.role: Accessible.AlertMessage }
@@ -33,6 +51,11 @@ ColumnLayout {
             Layout.fillWidth: true; spacing: Tokens.space2
             KitButton { objectName: "claimAlert"; visible: card.actions.includes("claim"); enabled: card.ready && !card.controller.retryPending; primary: true; text: AlertLabels.action("claim"); onClicked: card.controller.apply("claim", qsTr("Taken for review"), card.details.version) }
             KitButton { id: archiveLink; objectName: "alertArchive"; text: qsTr("Event recording"); symbol: "archive"; display: AbstractButton.TextBesideIcon; enabled: card.ready; onClicked: card.controller.archive() }
+            KitButton {
+                objectName: "alertExport"; text: qsTranslate("Shell", "Export interval"); symbol: "file-down"
+                visible: card.exportAllowed
+                enabled: card.ready; onClicked: card.startExport()
+            }
             KitButton { objectName: "alertJournalLink"; text: qsTr("Journal for this alert"); symbol: "clipboard-list"; enabled: card.ready; onClicked: card.journalRequested() }
         }
         Line { visible: !!card.archiveNotice; text: card.archiveNotice }

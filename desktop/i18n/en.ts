@@ -202,6 +202,10 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>There is not enough space at the destination.</source><translation>There is not enough space at the destination.</translation></message>
+        <message><source>Choose a destination file.</source><translation>Choose a destination file.</translation></message>
+        <message><source>The destination file already exists.</source><translation>The destination file already exists.</translation></message>
+        <message><source>The export exceeds the size limit.</source><translation>The export exceeds the size limit.</translation></message>
         <message><source>Map</source><translation>Map</translation></message>
         <message><source>Alert</source><translation>Alert</translation></message>
         <message><source>Alerts</source><translation>Alerts</translation></message>
@@ -725,6 +729,8 @@
     </context>
     <context>
         <name>CommandPanel</name>
+        <message><source>Choose destination</source><translation>Choose destination</translation></message>
+        <message><source>Destination</source><translation>Destination</translation></message>
         <message><source>Uncertain time</source><translation>Uncertain time</translation></message>
         <message><source>Control: %1</source><translation>Control: %1</translation></message>
         <message><source>Unknown</source><translation>Unknown</translation></message>
@@ -1578,5 +1584,10 @@
         <message><source>Unlink</source><translation>Unlink</translation></message>
         <message><source>Use this floor</source><translation>Use this floor</translation></message>
         <message><source>Width %1 m · Bearing %2°</source><translation>Width %1 m · Bearing %2°</translation></message>
+    </context>
+    <context>
+        <name>ExportJobCard</name>
+        <message><source>Recorded interval (UTC)</source><translation>Recorded interval (UTC)</translation></message>
+        <message><source>Requested interval (UTC)</source><translation>Requested interval (UTC)</translation></message>
     </context>
 </TS>

@@ -36,6 +36,7 @@ Item {
     readonly property var stamp: archive && playback.position && !isNaN(playback.position.getTime())
                                  ? playback.position : null
     readonly property string timestamp: stamp ? stamp.toISOString() : (!liveRequested ? archiveTime : "")
+    signal exportRequested()
     signal openArchive()
     signal goLive()
 
@@ -184,6 +185,13 @@ Item {
                 Accessible.name: showText ? view.archiveLabel + " · " + fullTime : view.archiveLabel
                 Layout.minimumWidth: Tokens.scaled(40)
                 onClicked: view.openArchive()
+            }
+            MediaButton {
+                objectName: "archiveExport"
+                visible: view.archive && !!view.pointData.can_export && !!view.playback.selection.start
+                symbol: "file-down"
+                text: qsTranslate("Shell", "Export interval")
+                onClicked: view.exportRequested()
             }
             MediaButton {
                 objectName: "cameraListen"

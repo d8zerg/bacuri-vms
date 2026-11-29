@@ -178,9 +178,12 @@ RUN sed -i '/^add_subdirectory(test)$/d' /src/maplibre-native-qt/CMakeLists.txt 
     && rm -rf /tmp/maplibre-build
 
 FROM desktop-base AS desktop
+RUN --mount=from=maintenance-build,source=/sdk/xml-dev,target=/packages \
+    dpkg --path-include='*' -i /packages/*.deb
+COPY --from=maintenance-build /sdk/xml-dev/provenance.json /usr/share/bacuri/maintenance/xml-dev.json
 RUN apt-get -o Acquire::Retries=3 update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-        at-spi2-core libnss-mdns libnss-wrapper python3-dbus python3-gi gir1.2-atspi-2.0 libicu76 libqt6sql6-sqlite osmium-tool pulseaudio python3-pil python3-pyosmium qt6-l10n-tools qt6-svg-plugins \
+        at-spi2-core libarchive-dev libnss-mdns libnss-wrapper python3-dbus python3-gi gir1.2-atspi-2.0 libicu76 libqt6sql6-sqlite osmium-tool pulseaudio python3-pil python3-pyosmium qt6-l10n-tools qt6-svg-plugins \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=maplibre-qt /opt/maplibre-native-qt /opt/maplibre-native-qt
 ENV QMapLibre_DIR=/opt/maplibre-native-qt \

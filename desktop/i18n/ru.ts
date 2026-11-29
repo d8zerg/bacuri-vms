@@ -202,6 +202,10 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>There is not enough space at the destination.</source><translation>Недостаточно места для сохранения файла.</translation></message>
+        <message><source>Choose a destination file.</source><translation>Выберите файл для сохранения.</translation></message>
+        <message><source>The destination file already exists.</source><translation>Файл назначения уже существует.</translation></message>
+        <message><source>The export exceeds the size limit.</source><translation>Комплект превышает допустимый размер.</translation></message>
         <message><source>Map</source><translation>Карта</translation></message>
         <message><source>Alert</source><translation>Тревога</translation></message>
         <message><source>Alerts</source><translation>Тревоги</translation></message>
@@ -725,6 +729,8 @@
     </context>
     <context>
         <name>CommandPanel</name>
+        <message><source>Choose destination</source><translation>Выбрать файл</translation></message>
+        <message><source>Destination</source><translation>Файл назначения</translation></message>
         <message><source>Uncertain time</source><translation>Неопределённое время</translation></message>
         <message><source>Control: %1</source><translation>Управляет %1</translation></message>
         <message><source>Unknown</source><translation>Состояние неизвестно</translation></message>
@@ -1578,5 +1584,10 @@
         <message><source>Unlink</source><translation>Снять привязку</translation></message>
         <message><source>Use this floor</source><translation>По этому этажу</translation></message>
         <message><source>Width %1 m · Bearing %2°</source><translation>Ширина %1 м · Азимут %2°</translation></message>
+    </context>
+    <context>
+        <name>ExportJobCard</name>
+        <message><source>Recorded interval (UTC)</source><translation>Границы записи (UTC)</translation></message>
+        <message><source>Requested interval (UTC)</source><translation>Запрошенный интервал (UTC)</translation></message>
     </context>
 </TS>

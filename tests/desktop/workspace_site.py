@@ -2,6 +2,8 @@
 
 from datetime import UTC, datetime, timedelta
 import json
+import tarfile
+from io import BytesIO
 import ssl
 import subprocess
 import os
@@ -25,6 +27,23 @@ archive_ids = [str(uuid.uuid4()), str(uuid.uuid4())]
 
 
 files = Path(os.environ["BACURI_COMMAND_FILES"])
+
+
+def fragment(interval, point_id):
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
+    def micros(stamp):
+        return (datetime.fromisoformat(stamp) - epoch) // timedelta(microseconds=1)
+    bounds = {"begin_utc_us": micros(interval["start"]), "end_utc_us": micros(interval["end"])}
+    clip = b"test export payload"
+    manifest = {"format": "bacuri.vms.export.v1", "site_id": site_id, "point_id": point_id, **bounds,
+                "periods": [{**bounds, "state": "recorded", "file": "clip-1.mp4", "size_bytes": len(clip)}]}
+    data = BytesIO()
+    with tarfile.open(fileobj=data, mode="w") as tar:
+        for name, contents in (("manifest.json", json.dumps(manifest).encode()), ("manifest.sig", b"fixture"), ("clip-1.mp4", clip)):
+            member = tarfile.TarInfo(name)
+            member.size = len(contents)
+            tar.addfile(member, BytesIO(contents))
+    return data.getvalue()
 
 
 class Site(BaseHTTPRequestHandler):
@@ -157,7 +176,18 @@ class Site(BaseHTTPRequestHandler):
                 interval = body.get("interval", {})
                 if body.get("mode") == "selection" and interval.get("start", "") < interval.get("end", ""):
                     if interval.get("start", "").startswith("2001-"): sleep(.35)
-                    return self.send_body(200, "application/x-tar", b"test export payload")
+                    fault = files / "invalid-export"
+                    kind = fault.read_text() if fault.exists() else ""
+                    payload = fragment(interval, second_site if kind == "wrong-point" else point)
+                    if kind in ("truncated", "oversize"):
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/x-tar")
+                        self.send_header("Content-Length", str(512 * 1024 * 1024 if kind == "oversize" else len(payload)))
+                        self.end_headers()
+                        self.wfile.write(payload[:1024])
+                        self.close_connection = True
+                        return
+                    return self.send_body(200, "application/x-tar", payload)
             return self.respond(400, {})
         if self.headers.get("Authorization") is not None:
             return self.respond(400, {})

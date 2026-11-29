@@ -14,6 +14,7 @@ compose=(docker compose --profile playback-test --profile tools -p "$project")
 scenario=desktop-commissioning
 test_case=cameraCommissioning
 server_args=()
+client_args=()
 services=(postgres playback-chrome)
 if [[ ${1:-} == administration ]]; then
     scenario=desktop-administration
@@ -28,6 +29,11 @@ if [[ ${1:-} == administration ]]; then
     fi
     services+=(keycloak)
     server_args=(-e BACURI_TEST_IDP_PASSWORD -e BACURI_OIDC_CA_FILE=/run/commission/keycloak/tls.crt)
+elif [[ ${1:-} == export ]]; then
+    scenario=desktop-export
+    test_case=exportEpisode
+    services=(postgres)
+    client_args=(--tmpfs /run/limited-export:size=1m,mode=1777 -e BACURI_EXPORT_DIRECTORY=/run/commission/downloads)
 elif [[ ${1:-} == map-management ]]; then
     scenario=desktop-map-management
     test_case=manageMaps
@@ -94,7 +100,7 @@ if [[ $test_case == manageMaps ]]; then
     window_command=(sh -ec 'BACURI_MAP_PHASE=upload "$@"; exec env BACURI_MAP_PHASE=edit "$@"' sh "${window_command[@]}")
 fi
 rc=0
-docker run --rm --name "$client" --network "container:$server" --user "$(id -u):$(id -g)" \
+docker run --rm --name "$client" --network "container:$server" "${client_args[@]}" --user "$(id -u):$(id -g)" \
     -v "$PWD:/workspace" -v "$runtime:/run/commission" -w /workspace "${graphics[@]}" \
     -e BACURI_TEST_SITE=https://localhost:8443 -e BACURI_TEST_CA=/run/commission/site.crt -e BACURI_COMMAND_FILES=/run/commission -e BACURI_TRANSPORT_POINT="$transport_point" -e BACURI_DEVELOPMENT_CAMERA_NETWORK -e BACURI_COMMISSION_RUNTIME=/run/commission -e BACURI_SHELL_REPORT="$inside" -e BACURI_SIGNIN_URL_FILE=/run/commission/url \
     -e XDG_RUNTIME_DIR=/run/commission -e XDG_CONFIG_HOME=/run/commission/config "$desktop_image" \

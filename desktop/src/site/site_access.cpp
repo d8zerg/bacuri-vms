@@ -24,7 +24,9 @@ void boundReply(QNetworkReply* reply, qint64 limit)
 
 QString SiteAccess::actionFailure(QNetworkReply* reply, QString* cause) const
 {
-    auto code = QJsonDocument::fromJson(reply->readAll()).object().value("code").toString();
+    QString code;
+    if (reply->isOpen())
+        code = QJsonDocument::fromJson(reply->readAll()).object().value("code").toString();
     if (code.isEmpty() && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 403)
         code = "forbidden";
     if (cause)

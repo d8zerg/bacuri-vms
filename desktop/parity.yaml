@@ -973,6 +973,7 @@ scenarios:
     test: desktop/workstation/snapshot
     material: Native PNG and the corresponding site audit event
   export-fragment:
+    status: ready
     function: evidence
     area: export
     role: operator
@@ -982,7 +983,7 @@ scenarios:
     failure: Size and duration limits, a revoked permission, a full disk and an existing file leave no ready bundle
     steps: ["4.4"]
     platform: ["7.4"]
-    operations: [exportFragment]
+    operations: [exportFragment, listPoints]
     web: /monitor
     test: desktop/export/fragment
     material: Frames and gaps against the reference, audit record

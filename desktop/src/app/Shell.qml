@@ -107,6 +107,7 @@ ApplicationWindow {
             AlertCard {
                 controller: monitorWork; workspace: win.workspace
                 site: win.selected.site_id || ""; archiveNotice: monitorCard.notice
+                onExportRequested: (point, interval, alert) => { monitorCard.close(); win.exportEpisode(point, interval, alert) }
                 onJournalRequested: {
                     const id = monitorWork.alert
                     monitorCard.close()
@@ -132,6 +133,11 @@ ApplicationWindow {
             displayedStream.close();
             displayedStream = null;
         }
+    }
+    function exportEpisode(point, interval, alert) {
+        const camera = workspace.points.lookup(point)
+        if (camera.can_export)
+            panel.show("export", Object.assign({}, camera, {at: interval.start, end: interval.end, alert: alert}))
     }
     CommandPanel {
         id: panel
@@ -181,6 +187,9 @@ ApplicationWindow {
             helpNotice.show(message, false)
         }
         onFeedback: message => {
+            if (panel.visible && panel.mode === "exports" && win.workspace.exports.rows.some(job =>
+                    message === job.error || (job.state === "complete" && message === qsTranslate("Shell", "Saved to %1").arg(job.path))))
+                return;
             if (panel.visible) panel.notify(message);
             else { toast.text = message; toast.open(); scroll.announceStatus(message); }
         }
@@ -636,6 +645,7 @@ ApplicationWindow {
                 visible: nav.page === Navigation.Alerts
                 sourceComponent: AlertPage {
                     workspace: win.workspace; initialTarget: nav.alertTarget
+                    onExportRequested: (point, interval, alert) => win.exportEpisode(point, interval, alert)
                     onPlay: (id,interval,at) => {
                         win.openPoint(id,false)
                         archivePlayer.openAt(win.workspace,id,interval,at)
@@ -825,6 +835,7 @@ ApplicationWindow {
                 fullScreenAvailable: !!commands.entries.expand?.available
                 onHelpRequested: win.requestHelp(playerView.archive ? "archive-playback" : "start-monitoring", "")
                 onToggleFullScreen: commands.invoke("expand")
+                onExportRequested: win.exportEpisode(nav.pointId, archivePlayer.selection, "")
                 onOpenArchive: commands.invoke("archive")
                 onOpenRecords: win.showRecordings()
                 onGoLive: win.openPoint(nav.pointId, true)

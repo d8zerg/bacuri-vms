@@ -2,8 +2,10 @@
 #include "commands/window_context.hpp"
 #include <QNetworkReply>
 #include <QPointer>
-#include <QSaveFile>
+#include <QUrl>
 #include <memory>
+
+class QTemporaryFile;
 
 namespace bacuri::vms::client
 {
@@ -13,7 +15,17 @@ class ExportJobs final : public QObject
     Q_PROPERTY(QVariantList rows READ rows NOTIFY changed FINAL)
   public:
     explicit ExportJobs(SiteAccess* workspace);
-    bool enqueue(const QVariantMap& point, const QString& start, const QString& end);
+    Q_INVOKABLE QUrl suggestedFile() const;
+    Q_INVOKABLE QString localPath(const QUrl& file) const
+    {
+        return file.toLocalFile();
+    }
+    Q_INVOKABLE QUrl fileUrl(const QString& path) const
+    {
+        return QUrl::fromLocalFile(path);
+    }
+    Q_INVOKABLE QString submit(const QString& point, const QString& start, const QString& end,
+                               const QUrl& destination, const QString& alert);
     bool busy() const;
     QVariantList rows() const;
     Q_INVOKABLE void cancel(const QString& id);
@@ -24,12 +36,15 @@ class ExportJobs final : public QObject
 
   private:
     struct Job {
-        QString id, point, name, profile, start, end, state, path, error;
+        QString id, site, point, name, profile, alert, start, end, actualStart, actualEnd, state, path, error;
         QVariant revision;
         qint64 received{}, total{-1};
         QPointer<QNetworkReply> reply;
     };
     bool allowed(const Job& job) const;
+    void finish(const std::shared_ptr<Job>& job, const std::shared_ptr<QTemporaryFile>& file,
+                const QString& error);
+    void confirm(const std::shared_ptr<Job>& job, const std::shared_ptr<QTemporaryFile>& file);
     void next();
     void start(const std::shared_ptr<Job>& job);
     SiteAccess* workspace_;

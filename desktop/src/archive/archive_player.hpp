@@ -17,6 +17,7 @@ class ArchivePlayer : public QQuickItem
     Q_PROPERTY(QQuickItem* surface MEMBER surface_ REQUIRED FINAL)
     Q_PROPERTY(State playbackState READ playbackState NOTIFY changed FINAL)
     Q_PROPERTY(QDateTime position READ position NOTIFY positionChanged FINAL)
+    Q_PROPERTY(QVariantMap selection READ selection NOTIFY changed FINAL)
     Q_PROPERTY(qint64 rangeStart READ rangeStart NOTIFY changed FINAL)
     Q_PROPERTY(qint64 rangeEnd READ rangeEnd NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList spans READ spans NOTIFY changed FINAL)
@@ -49,6 +50,10 @@ class ArchivePlayer : public QQuickItem
     Q_INVOKABLE void openBound(QObject* site, const QString& point, const QVariantMap& interval,
                                const QString& binding);
     Q_INVOKABLE void openFresh(QObject* site, const QString& point, const QString& binding);
+    QVariantMap selection() const
+    {
+        return interval_.toVariantMap();
+    }
     qint64 rangeStart() const;
     qint64 rangeEnd() const;
     QVariantList spans() const;

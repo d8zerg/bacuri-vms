@@ -136,6 +136,7 @@ class Workspace : public SiteAccess
     QNetworkReply* readMedia(const QString& session, const QString& part = {}) override;
     void releaseMedia(const QString& session) override;
     QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) override;
+    QNetworkReply* listPoints(const QString& site) override;
     QNetworkReply* pointRequest(const QString& pointId, const QString& action, const QUrlQuery& query,
                                 const QJsonObject& body = {}) override;
 
