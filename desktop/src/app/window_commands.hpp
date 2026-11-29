@@ -135,6 +135,7 @@ class WindowCommands : public QObject, private WindowContext
     void playerFullScreenChanged();
     void triggered(QString id);
     void tool(QString kind, QVariantMap data) override;
+    void alertChosen(QString site, QString id);
     void pointChosen(QString id, bool live);
     void submitted() override;
     void layoutApplied(QString id);

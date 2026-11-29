@@ -48,6 +48,9 @@ Workspace::Workspace(SignInOptions options, QObject* parent) : SiteAccess{parent
         for (int i = 0; i < points_.count(); ++i)
             rows.append(points_.data(points_.index(i), PointModel::Point));
         index_.setPoints(rows);
+        for (const auto& site : alerts_.keys())
+            reindexAlerts(site);
+        emit commandObjectsChanged();
     });
     connect(this, &Workspace::changed, this, &Workspace::messageChanged);
     const auto savedAddress =
@@ -92,14 +95,22 @@ QNetworkReply* Workspace::inventoryRequest(const QString& site, const QString& p
 {
     if (!adminSites().contains(site))
         return nullptr;
+    return sendSiteRequest(site, path, method, body,
+                           method == "POST" && path == "cameras" ? "Idempotency-Key" : "If-Match", condition);
+}
+
+QNetworkReply* Workspace::sendSiteRequest(const QString& site, const QString& path, const QByteArray& method,
+                                          const QJsonObject& body, const QByteArray& header,
+                                          const QByteArray& value)
+{
     auto req = request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/" + path);
     QNetworkReply* reply{};
     if (method == "GET")
         reply = network_.get(req);
     else {
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-        if (!condition.isEmpty())
-            req.setRawHeader(method == "POST" && path == "cameras" ? "Idempotency-Key" : "If-Match", condition);
+        if (!value.isEmpty())
+            req.setRawHeader(header, value);
         const auto payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
         reply =
             method == "DELETE" ? network_.deleteResource(req) : network_.sendCustomRequest(req, method, payload);
@@ -415,6 +426,7 @@ void Workspace::clearCommandObjects()
 {
     ++indexGeneration_;
     loaded_.clear();
+    alerts_.clear();
     const auto feeds = std::exchange(feeds_, {});
     for (auto* socket : feeds) {
         socket->disconnect(this);
@@ -424,8 +436,7 @@ void Workspace::clearCommandObjects()
     const auto pending = std::exchange(index_requests_, {});
     for (auto* reply : pending)
         reply->abort();
-    if (!index_.objects().isEmpty())
-        setCommandObjects({});
+    setCommandObjects({});
 }
 
 void Workspace::loadCommandObjects()
@@ -438,14 +449,13 @@ void Workspace::loadCommandObjects()
     for (const QString& site : sites) {
         if (site.isEmpty())
             continue;
-        for (const QString kind : {"layout", "alert", "case"}) {
+        loadAlerts(site);
+        for (const QString kind : {"layout", "case"}) {
             const auto slot = site + "/" + kind;
             if (loaded_.contains(slot))
                 continue;
             loaded_.insert(slot);
-            const QString path = kind == "layout"  ? "monitor-layouts"
-                                 : kind == "alert" ? "alerts"
-                                                   : "investigations";
+            const QString path = kind == "layout" ? "monitor-layouts" : "investigations";
             auto* reply = network_.get(request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/" + path));
             index_requests_.insert(reply);
             connect(reply, &QNetworkReply::finished, this, [this, reply, kind, site] {
@@ -465,15 +475,12 @@ void Workspace::loadCommandObjects()
                     }
                     return;
                 }
-                const auto rows = kind == "alert" ? json.object().value("items").toArray() : json.array();
+                const auto rows = json.array();
                 for (const auto row : rows) {
                     const auto entry = indexRow(site, kind, row.toObject());
                     if (!entry.isEmpty())
                         index_.upsert(entry);
                 }
-                const auto cursor = json.object().value("cursor").toString();
-                if (kind == "alert" && !cursor.isEmpty())
-                    followAlerts(site, cursor);
                 if (kind == "layout")
                     emit layoutsChanged();
                 emit commandObjectsChanged();
@@ -497,67 +504,6 @@ QVariantMap Workspace::indexRow(const QString& site, const QString& kind, const 
         name = row.value(kind == "case" ? "number" : "name").toString();
     return {{"kind", kind}, {"id", id}, {"site", site}, {"name", name}, {"data", row.toVariantMap()}};
 }
-void Workspace::followAlerts(const QString& site, const QString& cursor)
-{
-    auto* socket = new QWebSocket(QString{}, QWebSocketProtocol::VersionLatest, this);
-    feeds_.insert(site, socket);
-    auto req = request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/alerts/stream");
-    auto url = req.url();
-    url.setScheme("wss");
-    req.setUrl(url);
-    socket->setSslConfiguration(req.sslConfiguration());
-    socket->setMaxAllowedIncomingMessageSize(1024 * 1024);
-    connect(socket, &QWebSocket::connected, this, [socket, cursor] {
-        socket->sendTextMessage(QString::fromUtf8(
-            QJsonDocument(QJsonObject{{"type", "subscribe"}, {"after", cursor}}).toJson(QJsonDocument::Compact)));
-    });
-    connect(socket, &QWebSocket::textMessageReceived, this, [this, site, socket](const QString& text) {
-        const auto frame = QJsonDocument::fromJson(text.toUtf8()).object();
-        const auto type = frame.value("type").toString();
-        if (type == "resync_required" && frame.value("reason").toString() == "scope_changed") {
-            refresh();
-            return;
-        }
-        if (type != "upsert" && type != "remove") {
-            socket->close();
-            return;
-        }
-        const auto alert = frame.value("alert").toObject();
-        const auto id = type == "remove" ? frame.value("alert_id").toString() : alert.value("id").toString();
-        if (id.isEmpty() || frame.value("cursor").toString().isEmpty()) {
-            socket->close();
-            return;
-        }
-        index_.remove("alert/" + site + "/" + id);
-        if (type == "upsert") {
-            const auto entry = indexRow(site, "alert", alert);
-            if (!entry.isEmpty())
-                index_.upsert(entry);
-        }
-        emit commandObjectsChanged();
-    });
-    auto reconnect = [this, site, socket, generation = indexGeneration_] {
-        if (feeds_.value(site) != socket)
-            return;
-        feeds_.remove(site);
-        socket->disconnect(this);
-        socket->deleteLater();
-        index_.removeSiteAlerts(site);
-        emit commandObjectsChanged();
-        QTimer::singleShot(1500, this, [this, site, generation] {
-            if (generation == indexGeneration_ && state() == Ready) {
-                loaded_.remove(site + "/alert");
-                loadCommandObjects();
-            }
-        });
-    };
-    connect(socket, &QWebSocket::disconnected, this, reconnect);
-    connect(socket, &QWebSocket::errorOccurred, this, reconnect);
-    QWebSocketHandshakeOptions options;
-    options.setSubprotocols({"bacuri.vms.alerts.v1"});
-    socket->open(req, options);
-}
-
 QNetworkReply* Workspace::readMedia(const QString& session, const QString& part)
 {
     if (!ready() || !signedIn() || session.isEmpty())

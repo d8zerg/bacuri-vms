@@ -5552,6 +5552,22 @@
                 "children": [
                   {
                     "children": [],
+                    "name": "Alerts",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Alerts",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Alerts",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
                     "name": "Camera setup",
                     "role": "Cell"
                   },
@@ -5953,6 +5969,10 @@
       {
         "name": "Change shortcut for Publish site keyboard profile",
         "object": "shortcut-publish-keymap"
+      },
+      {
+        "name": "Change shortcut for Alerts",
+        "object": "shortcut-alerts"
       },
       {
         "name": "Change shortcut for Camera setup",

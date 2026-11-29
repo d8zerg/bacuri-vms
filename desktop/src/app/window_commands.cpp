@@ -688,9 +688,8 @@ void WindowCommands::choose(const QString& key, const QString& parameter)
     } else if (obj["kind"] == "alert") {
         auto id = data["point_id"].toString();
         if (!workspace_->points()->lookup(id).isEmpty()) {
-            emit pointChosen(id, false);
             focusedAlert_ = key;
-            pointAction("archive", id, data["observed_at"].toString());
+            emit alertChosen(obj.value("site").toString(), obj.value("id").toString());
         }
     } else
         emit tool("case", obj);

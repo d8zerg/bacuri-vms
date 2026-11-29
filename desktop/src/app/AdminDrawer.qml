@@ -9,8 +9,9 @@ Drawer {
     id: drawer
     required property string title
     required property Component body
-    required property SiteAdministration controller
+    property SiteAdministration controller
     required property Workspace workspace
+    property Item initialFocus
     property Item opener
     property real preferredWidth: 440
     function showFrom(button) {
@@ -27,7 +28,7 @@ Drawer {
     focus: true
     dragMargin: 0
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    onOpened: closeButton.forceActiveFocus(Qt.PopupFocusReason)
+    onOpened: (initialFocus?.visible ? initialFocus : closeButton).forceActiveFocus(Qt.PopupFocusReason)
     onClosed: if (opener?.visible && opener.enabled) opener.forceActiveFocus(Qt.PopupFocusReason)
     enter: Transition { NumberAnimation { property: "position"; duration: Preferences.motion ? Tokens.motionShort : 0; easing.type: Easing.OutCubic } }
     exit: Transition { NumberAnimation { property: "position"; duration: Preferences.motion ? Tokens.motionShort : 0; easing.type: Easing.InCubic } }
@@ -59,13 +60,13 @@ Drawer {
                     spacing: Tokens.space3
                     KitLabel {
                         Layout.fillWidth: true
-                        visible: !!drawer.controller.cause
+                        visible: !!drawer.controller?.cause
                         text: visible ? drawer.workspace.describeError(drawer.controller.cause) : ""
                         Accessible.role: Accessible.AlertMessage
                     }
                     KitButton {
-                        visible: !!drawer.controller.cause && !drawer.controller.editable
-                        text: qsTr("Refresh"); enabled: !drawer.controller.busy
+                        visible: !!drawer.controller?.cause && !drawer.controller.editable
+                        text: qsTr("Refresh"); enabled: !drawer.controller?.busy
                         onClicked: drawer.controller.reload()
                     }
                     Loader {

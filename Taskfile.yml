@@ -547,6 +547,11 @@ tasks:
     deps: [desktop:build, web:build, dev:image, {task: build, vars: {PRESET: gcc-debug}}]
     cmd: bash tests/desktop/commissioning.sh
 
+  desktop:alerts:
+    desc: Verify alert feed recovery, concurrent operator decisions, delegation and event playback on the workstation
+    deps: [desktop:build, web:build, dev:image, {task: build, vars: {PRESET: gcc-debug}}]
+    cmd: bash tests/desktop/commissioning.sh alerts
+
   desktop:fleet:
     desc: Verify channel batches and recording policies across the workstation, recorder and browser
     deps: [desktop:build, web:build, dev:image, {task: build, vars: {PRESET: gcc-debug}}]

@@ -28,6 +28,9 @@ if [[ ${1:-} == administration ]]; then
     fi
     services+=(keycloak)
     server_args=(-e BACURI_TEST_IDP_PASSWORD -e BACURI_OIDC_CA_FILE=/run/commission/keycloak/tls.crt)
+elif [[ ${1:-} == alerts ]]; then
+    scenario=desktop-alerts
+    test_case=alertHandling
 elif [[ ${1:-} == fleet ]]; then
     scenario=desktop-fleet
     test_case=cameraFleet

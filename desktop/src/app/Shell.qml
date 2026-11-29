@@ -128,12 +128,13 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing
+        modal: helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
                 win.openPoint(id, live)
         }
+        onAlertChosen: (site,id) => { panel.close(); win.openAlerts(site,id) }
         onSubmitted: panel.close()
         onLayoutApplied: key => {
             panel.close();
@@ -185,6 +186,7 @@ ApplicationWindow {
         }
         onTriggered: id => {
             switch (id) {
+            case "alerts": win.openAlerts("", ""); break;
             case "administration":
                 win.openAdministration()
                 break;
@@ -276,7 +278,7 @@ ApplicationWindow {
         return workspace.points.lookup(nav.pointId);
     }
     readonly property bool overview: nav.page === Navigation.Overview
-    readonly property string section: nav.page === Navigation.Administration ? qsTr("Site administration") : nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
+    readonly property string section: nav.page === Navigation.Alerts ? qsTr("Alerts") : nav.page === Navigation.Administration ? qsTr("Site administration") : nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
 
     width: 1000
     height: 720
@@ -330,6 +332,18 @@ ApplicationWindow {
         return {id: activeFocusItem?.objectName || (overview ? "windowMenu" : "back"), role: "control"}
     }
     function saveNavigation():var { return nav.save(currentFocusTarget()) }
+    function openAlerts(site, id) {
+        if (!workspace.alertSites.length) return
+        const target = site || workspace.alertSites[0]
+        if (!workspace.alertSites.includes(target)) return
+        if (nav.page === Navigation.Alerts && alertPage.item) {
+            if (id) alertPage.item.openTarget(target,id)
+            return
+        }
+        nav.push(Navigation.Alerts, target + (id ? "/" + id : ""), currentFocusTarget())
+        viewport.contentY = 0
+        if (!id) backButton.forceActiveFocus(Qt.TabFocusReason)
+    }
     function openAdministration() {
         if (!workspace.adminSites.length) return
         nav.push(Navigation.Administration, "", currentFocusTarget())
@@ -352,7 +366,7 @@ ApplicationWindow {
     function openPoint(id, live = true) {
         const target = previewStream.point === id ? previewStream : displayedStream?.point === id ? displayedStream : previewStream;
         if (nav.page === Navigation.Point && nav.pointId !== id) nav.replacePoint(id);
-        else nav.push(Navigation.Point, id, {
+        else nav.push(Navigation.Point, id, nav.page === Navigation.Alerts ? currentFocusTarget() : {
             id: id,
             role: "point"
         });
@@ -374,7 +388,7 @@ ApplicationWindow {
             if ((nav.page === Navigation.Fleet || nav.page === Navigation.Administration) && !win.workspace.adminSites.length) nav.reset()
             if (!win.workspace.signedIn) {
                 win.overviewContent?.filterPanel.reset();
-                if (nav.containsPoint || nav.page === Navigation.Layout)
+                if (nav.containsPoint || nav.containsAlerts || nav.page === Navigation.Layout)
                     nav.reset();
             }
         }
@@ -534,6 +548,7 @@ ApplicationWindow {
                             commands.invoke(commandId)
                         }
                     }
+                    WindowAction { commandId: "alerts"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "administration"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "camera-setup"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "settings" }
@@ -567,6 +582,19 @@ ApplicationWindow {
             width: win.connected && win.overview && !win.overviewTools ? scroll.availableWidth - 2 * Tokens.space3 : Math.min(preferredWidth, scroll.availableWidth - 2 * Tokens.space3)
             y: Tokens.space2
             spacing: Tokens.space3
+            Loader {
+                id: alertPage; Layout.fillWidth: true
+                active: nav.containsAlerts && win.workspace.alertSites.length > 0
+                visible: nav.page === Navigation.Alerts
+                sourceComponent: AlertPage {
+                    workspace: win.workspace; initialTarget: nav.alertTarget
+                    onPlay: (id,interval,at) => {
+                        win.openPoint(id,false)
+                        archivePlayer.openAt(win.workspace,id,interval,at)
+                        playerView.surface.forceActiveFocus(Qt.OtherFocusReason)
+                    }
+                }
+            }
             Loader {
                 Layout.fillWidth: true
                 id: fleetPage

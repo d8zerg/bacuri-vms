@@ -1,3 +1,4 @@
+#include "alerts/alert_work.hpp"
 #include "administration/camera_setup.hpp"
 #include "administration/site_administration.hpp"
 #include "app/navigation.hpp"
@@ -1899,6 +1900,252 @@ class ShellTest : public QObject
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(QTest::qWaitFor([&] { return !page->property("editing").toBool(); }));
         QVERIFY(save("node", "", {{"mode", "cpu_only"}}));
+    }
+
+    void alertHandling()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        auto read = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString{};
+        };
+        auto signal = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::WriteOnly);
+        };
+        const auto main = read("main-alert"), race = read("race-alert"), gap = read("gap-alert"),
+                   hidden = read("hidden-alert");
+        const QString address = "https://localhost:8443";
+        WindowGroup windows({QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45},
+                            false);
+        auto* window = windows.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* preferences =
+            windows.engine().singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences");
+        preferences->setLanguage("ru");
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn(address);
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }, 45000));
+        const auto scope = site->alertSites().first();
+        auto* root = window->contentItem();
+        auto click = [&](const QString& id) {
+            auto* button = item(root, id, true);
+            return button && button->isEnabled() && QMetaObject::invokeMethod(button, "click");
+        };
+        auto field = [&](const QString& id, const QString& value) {
+            auto* input = item(root, id, true);
+            return input && input->setProperty("text", value);
+        };
+        auto* commands = window->findChild<WindowCommands*>("commandRegistry");
+        commands->invoke("alerts");
+        auto* work = window->findChild<AlertWork*>("alertWork");
+        QVERIFY(work && QTest::qWaitFor([&] { return site->alertFeedState(scope) == "online"; }, 15000));
+        QCOMPARE(site->alertFeed(scope).size(), 4);
+        QVERIFY(!item(root, "alert-" + hidden, true));
+        auto* restricted = site->alertRequest(scope, "alerts/" + hidden + "/work", "GET", {}, {});
+        QVERIFY(restricted && QTest::qWaitFor([&] { return restricted->isFinished(); }));
+        QCOMPARE(restricted->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 404);
+        auto* transport = restricted->manager();
+        restricted->deleteLater();
+        auto open = [&](const QString& id) {
+            return click("alert-" + id) &&
+                   QTest::qWaitFor([&] { return !work->busy() && work->card().value("alert_id") == id; });
+        };
+        auto closeCard = [&] {
+            QTest::keyClick(window, Qt::Key_Escape);
+            return QTest::qWaitFor([&] { return work->alert().isEmpty(); });
+        };
+        auto isSelected = [&](const QString& name) {
+            auto* tile = item(root, name, true);
+            if (!tile || !tile->property("selected").toBool())
+                return false;
+            auto* accessible = QAccessible::queryAccessibleInterface(tile);
+            return accessible && accessible->state().selected;
+        };
+        QVERIFY(open(main));
+        QSignalSpy snapshots(site, &SiteAccess::alertSnapshotChanged);
+        auto* socket = site->findChild<QWebSocket*>();
+        QVERIFY(socket);
+        socket->abort();
+        QVERIFY(signal("offline"));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return site->alertFeed(scope).size() == 5 && site->alertFeedState(scope) == "online"; }, 15000));
+        QCOMPARE(snapshots.size(), 0);
+        QCOMPARE(work->alert(), main);
+        QVERIFY(closeCard());
+        QVERIFY(isSelected("alert-" + main));
+        QVERIFY(!isSelected("alert-" + race));
+        capture(window, "alerts-feed", "Северные ворота");
+        const auto originalTheme = preferences->theme();
+        preferences->setTheme("dark");
+        capture(window, "alerts-feed-dark", "Северные ворота");
+        preferences->setTheme(originalTheme);
+
+        QVERIFY(open(race));
+        QVERIFY(isSelected("alert-" + race));
+        QVERIFY(!isSelected("alert-" + main));
+        QVERIFY(signal("race"));
+        work->apply("claim", "Desk review", 0);
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return !read("other-receipt").isEmpty() && !work->busy() &&
+                       work->card().value("version").toInt() == 1;
+            },
+            15000));
+        const auto owner = work->card().value("owner").toString();
+        QVERIFY((owner == "desk" && read("other-receipt") == "409") ||
+                (owner == "shift" && read("other-receipt") == "200"));
+        QVERIFY(closeCard() && open(main));
+        QVERIFY(click("claimAlert"));
+        // Lose the response locally after the platform has committed the command.
+        QNetworkReply* claim{};
+        for (auto* reply : transport->findChildren<QNetworkReply*>())
+            if (reply->isRunning() && reply->url().path().endsWith("/" + main + "/work") &&
+                reply->request().hasRawHeader("Idempotency-Key"))
+                claim = reply;
+        QVERIFY(claim);
+        connect(claim, &QNetworkReply::metaDataChanged, claim, [claim] {
+            if (claim->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200)
+                claim->abort();
+        });
+        QVERIFY(QTest::qWaitFor([&] { return !work->busy() && work->retryPending() && !work->cause().isEmpty(); },
+                                10000));
+        work->retry();
+        QVERIFY(QTest::qWaitFor(
+            [&] { return !work->busy() && !work->retryPending() && work->card().value("owner") == "desk"; }));
+        QCOMPARE(work->card().value("history").toList().size(), 1);
+        QVERIFY(click("alertDelegations") && field("delegationService", "classifier"));
+        QVERIFY(click("issueDelegation"));
+        QVERIFY(QTest::qWaitFor([&] {
+            return !work->busy() && !work->token().isEmpty() &&
+                   work->card().value("delegations").toList().size() == 1;
+        }));
+        const auto token = work->token();
+        const auto grant = work->card().value("delegations").toList().first().toMap().value("id").toString();
+        QVERIFY(click("revoke-" + grant));
+        QVERIFY(QTest::qWaitFor([&] {
+            return !work->busy() && work->token().isEmpty() &&
+                   work->card().value("delegations").toList().isEmpty();
+        }));
+        QNetworkAccessManager client;
+        auto req = site_request(QUrl(address + "/api/v1/sites/" + scope + "/alerts/" + main + "/work"),
+                                shared.filePath("site.crt"), token);
+        req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        req.setRawHeader("Idempotency-Key", QUuid::createUuid().toByteArray(QUuid::WithoutBraces));
+        auto* revoked = client.post(req, R"({"action":"claim","version":1,"reason":"Delegated"})");
+        QVERIFY(QTest::qWaitFor([&] { return revoked->isFinished(); }));
+        QCOMPARE(revoked->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 403);
+
+        QVERIFY(field("alertNote", "Событие проверено") && click("alert-record_result"));
+        QVERIFY(QTest::qWaitFor([&] { return !work->busy() && work->card().value("version").toInt() == 2; }));
+        QVERIFY(field("alertNote", "Проверка завершена") && click("alert-close"));
+        QVERIFY(QTest::qWaitFor([&] { return !work->busy() && work->card().value("state") == "closed"; }));
+        capture(window, "alert-card", "Событие проверено");
+        auto* navigation = window->property("navigation").value<Navigation*>();
+        QVERIFY(click("alertArchive"));
+        auto* player = window->findChild<ArchivePlayer*>("archivePlayer");
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return navigation->page() == Navigation::Point && player->playbackState() == ArchivePlayer::Paused;
+            },
+            20000));
+        const auto* source = NativeFrame::source(player);
+        QVERIFY(source);
+        const auto frame = NativeFrame::decode(source->sample()).image;
+        QVERIFY(!frame.isNull());
+        int ordinal = 0;
+        for (int bit = 0; bit < 5; ++bit)
+            if (frame.pixelColor((2 * bit + 1) * frame.width() / 10, frame.height() / 4).red() > 180)
+                ordinal |= 1 << bit;
+        QCOMPARE(ordinal, 16);
+        QVERIFY(frame.pixelColor(frame.width() / 2, frame.height() * 3 / 4).green() > 180);
+        capture(window, "alert-recording", "Северные ворота");
+        commands->invoke("back");
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                auto* a = item(root, "alertArchive", true);
+                return work->alert() == main && a && a->hasActiveFocus() && !work->busy();
+            },
+            10000));
+        QVERIFY(click("alertJournalLink"));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return !work->searching() && !work->journal().isEmpty() && work->alert().isEmpty(); }));
+        for (const auto& row : work->journal())
+            QCOMPARE(row.toMap().value("alert_id"), main);
+        auto* journal = item(root, "alertJournalRows", true);
+        QVERIFY(journal);
+        QVERIFY(click("clearAlertFilter") && field("alertJournalQuery", "Dispatch") &&
+                click("searchAlertJournal"));
+        QVERIFY(
+            QTest::qWaitFor([&] { return !work->searching() && work->journal().size() == 50 && work->more(); }));
+        QVERIFY(click("earlierActions"));
+        QVERIFY(
+            QTest::qWaitFor([&] { return !work->searching() && work->journal().size() == 54 && !work->more(); }));
+        QStringList reasons;
+        for (const auto& entry : work->journal())
+            reasons.append(entry.toMap().value("reason").toString());
+        QCOMPARE(reasons, read("web-results").split('\n'));
+        QVERIFY(journal->setProperty("contentY", 200));
+        const auto offset = journal->property("contentY").toDouble();
+        const auto row = work->journal().at(4).toMap();
+        const auto details = "auditDetails-" + row.value("id").toString();
+        auto* auditTile = item(root, details, true);
+        QVERIFY(auditTile);
+        const auto center = auditTile->mapToScene(auditTile->boundingRect().center()).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
+        QVERIFY(isSelected(details));
+        QVERIFY(click("auditAlert-" + row.value("id").toString()));
+        QVERIFY(QTest::qWaitFor([&] { return !work->busy() && work->alert() == row.value("alert_id"); }));
+        QVERIFY(closeCard());
+        QVERIFY(isSelected(details));
+        QCOMPARE(journal->property("contentY").toDouble(), offset);
+        QCOMPARE(item(root, "alertJournalQuery", true)->property("text").toString(), "Dispatch");
+        capture(window, "alert-journal", "Dispatch");
+        QVERIFY(click(details));
+        QVERIFY(isSelected(details) && !auditTile->property("expanded").toBool());
+        auditTile->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Down);
+        const auto next = "auditDetails-" + work->journal().at(5).toMap().value("id").toString();
+        QVERIFY(isSelected(next) && !isSelected(details));
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(item(root, next, true)->property("expanded").toBool());
+        QVERIFY(click("alertTabs-0") && open(gap));
+        QSignalSpy archiveStatus(work, &AlertWork::archiveStatus);
+        QVERIFY(QTest::qWaitFor([&] {
+            const auto* link = item(root, "alertArchive", true);
+            return link && link->isEnabled() && !work->busy();
+        }));
+        QVERIFY(click("alertArchive"));
+        QVERIFY2(QTest::qWaitFor([&] { return !archiveStatus.isEmpty(); }, 5000), qPrintable(work->cause()));
+        QCOMPARE(archiveStatus.first().first().toString(), "gap");
+        QVERIFY(closeCard());
+        work->select(hidden);
+        QVERIFY(QTest::qWaitFor([&] { return work->cause() == "not_found" && work->card().isEmpty(); }));
+        work->dismiss();
+        QVERIFY(open(main));
+        QVERIFY(QTest::qWaitFor([&] { return site->alertFeedState(scope) == "online"; }));
+        socket = site->findChild<QWebSocket*>();
+        QVERIFY(socket);
+        const auto snapshotCount = snapshots.size();
+        socket->abort();
+        QVERIFY(signal("expire"));
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return !read("expected-feed").isEmpty() && snapshots.size() > snapshotCount &&
+                       site->alertFeedState(scope) == "online" && !work->busy();
+            },
+            15000));
+        QStringList actual;
+        for (const auto& entry : site->alertFeed(scope))
+            actual.append(entry.toMap().value("id").toString());
+        QCOMPARE(actual, read("expected-feed").split('\n'));
+        QCOMPARE(work->alert(), main);
+        QVERIFY(signal("withdraw"));
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return work->card().isEmpty() && work->journal().isEmpty() && site->alertFeed(scope).isEmpty();
+            },
+            15000));
     }
 
     void cameraFleet()

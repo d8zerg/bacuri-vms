@@ -105,6 +105,22 @@ void ArchivePlayer::open(QObject* source, const QString& point, const QVariantMa
     startArchive(source, point, interval, {}, false);
 }
 
+void ArchivePlayer::openAt(QObject* site, const QString& point, const QVariantMap& interval, const QString& at)
+{
+    open(site, point, interval);
+    if (state_ != Loading)
+        return;
+    const auto instant = micros(at);
+    const auto start = micros(interval_.value("start").toString());
+    const auto end = micros(interval_.value("end").toString());
+    if (!instant || !start || !end || *instant < *start || *instant >= *end) {
+        stop(Unavailable);
+        return;
+    }
+    pendingSeekUs_ = *instant;
+    pauseAfterSeek_ = true;
+}
+
 void ArchivePlayer::openBound(QObject* source, const QString& point, const QVariantMap& interval,
                               const QString& binding)
 {
@@ -253,7 +269,7 @@ void ArchivePlayer::manifest(bool recheck)
             index_ = 0;
             watch_.start();
             if (pendingSeekUs_)
-                seek(std::clamp(*pendingSeekUs_ / 1000, rangeStart(), rangeEnd() - 1));
+                seekPart();
             else
                 loadPart(true);
         }
@@ -312,7 +328,7 @@ void ArchivePlayer::playBlock(DecoderChoice decoder)
                              std::max<qint64>(0, pendingSeekUs_.value_or(partStartUs_) - partStartUs_)});
     stream_->create();
     stream_->attach(surface_, window());
-    if (!stream_->loadArchiveBlock(block_) || !stream_->setPaused(false)) {
+    if (!stream_->loadArchiveBlock(block_) || !stream_->setPaused(pauseAfterSeek_)) {
         stop(Unavailable);
         return;
     }
@@ -343,10 +359,6 @@ void ArchivePlayer::tick()
         block_.clear();
         stream_->attachFrameOwner(this);
         pendingSeekUs_.reset();
-        if (pauseAfterSeek_ && !stream_->setPaused(true)) {
-            stop(Unavailable);
-            return;
-        }
         setState(pauseAfterSeek_ ? Paused : Playing);
         pauseAfterSeek_ = false;
     }
@@ -405,8 +417,12 @@ void ArchivePlayer::seek(qint64 utcMs)
     if (state_ == Unavailable)
         return;
     pendingSeekUs_ = utcMs * 1000;
-    if (parts_.isEmpty())
-        return;
+    if (!parts_.isEmpty())
+        seekPart();
+}
+
+void ArchivePlayer::seekPart()
+{
     for (qsizetype i = 0; i < parts_.size(); ++i) {
         const auto range = parts_[i].toObject().value("interval").toObject();
         if (*pendingSeekUs_ >= *micros(range.value("end").toString()))

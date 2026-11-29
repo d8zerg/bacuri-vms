@@ -29,6 +29,8 @@ class SiteAccess : public QObject
                                         const QJsonObject& body = {}) = 0;
     virtual QNetworkReply* inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
                                             const QJsonObject& body = {}, const QByteArray& condition = {}) = 0;
+    virtual QNetworkReply* alertRequest(const QString& site, const QString& path, const QByteArray& method,
+                                        const QJsonObject& body, const QByteArray& key) = 0;
     virtual QNetworkReply* readMedia(const QString& session, const QString& part = {}) = 0;
     virtual void releaseMedia(const QString& session) = 0;
     virtual QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) = 0;
@@ -38,5 +40,7 @@ class SiteAccess : public QObject
   signals:
     void accessChanged();
     void pointsChanged();
+    void alertSnapshotChanged(QString site);
+    void alertScopeInvalidated(QString site);
 };
 } // namespace bacuri::vms::client

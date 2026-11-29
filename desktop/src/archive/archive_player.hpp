@@ -45,6 +45,7 @@ class ArchivePlayer : public QQuickItem
         return point_;
     }
     Q_INVOKABLE void open(QObject* site, const QString& point, const QVariantMap& interval);
+    Q_INVOKABLE void openAt(QObject* site, const QString& point, const QVariantMap& interval, const QString& at);
     Q_INVOKABLE void openBound(QObject* site, const QString& point, const QVariantMap& interval,
                                const QString& binding);
     Q_INVOKABLE void openFresh(QObject* site, const QString& point, const QString& binding);
@@ -70,6 +71,7 @@ class ArchivePlayer : public QQuickItem
     void loadPart(bool initialization);
     void playBlock(DecoderChoice decoder);
     void tick();
+    void seekPart();
 
     QPointer<SiteAccess> site_;
     QQuickItem* surface_{};

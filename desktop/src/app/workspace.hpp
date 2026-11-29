@@ -23,6 +23,7 @@ class Workspace : public SiteAccess
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Shared by the windows of the application")
+    Q_PROPERTY(QStringList alertSites READ alertSites NOTIFY changed FINAL)
     Q_PROPERTY(QStringList adminSites READ adminSites NOTIFY changed FINAL)
     Q_PROPERTY(ExportJobs* exports READ exports CONSTANT FINAL)
     Q_PROPERTY(State state READ state NOTIFY changed FINAL)
@@ -105,6 +106,13 @@ class Workspace : public SiteAccess
         return &registry_;
     }
     QStringList adminSites() const;
+    QStringList alertSites() const;
+    Q_INVOKABLE QString alertTime(const QString& site, const QString& instant) const;
+    Q_INVOKABLE QVariantList alertFeed(const QString& site) const;
+    Q_INVOKABLE void watchAlerts(const QString& site);
+    Q_INVOKABLE QString alertFeedState(const QString& site) const;
+    QNetworkReply* alertRequest(const QString& site, const QString& path, const QByteArray& method,
+                                const QJsonObject& body, const QByteArray& key) override;
     Q_INVOKABLE QString siteTimeZone(const QString& site) const;
     Q_INVOKABLE QString adminNode(const QString& site) const;
     QNetworkReply* inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
@@ -147,7 +155,19 @@ class Workspace : public SiteAccess
     void readSession(bool background);
     void fetchSite();
     QTimer accessPoll_;
-    void followAlerts(const QString& site, const QString& cursor);
+    void loadAlerts(const QString& site);
+    void followAlerts(const QString& site);
+    void reconnectAlerts(const QString& site);
+    void reindexAlerts(const QString& site);
+    void resetAlertScope(const QString& site);
+    struct AlertFeed {
+        QString cursor, state;
+        QStringList ids;
+        QHash<QString, QJsonObject> rows;
+    };
+    QHash<QString, AlertFeed> alerts_;
+    QNetworkReply* sendSiteRequest(const QString& site, const QString& path, const QByteArray& method,
+                                   const QJsonObject& body, const QByteArray& header, const QByteArray& value);
     QVariantMap indexRow(const QString& site, const QString& kind, const QJsonObject& row) const;
     QSet<QString> loaded_;
     QHash<QString, QWebSocket*> feeds_;

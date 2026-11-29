@@ -791,6 +791,7 @@ scenarios:
 
   # Alarms
   alerts-feed:
+    status: ready
     function: alerts
     area: alerts
     role: operator
@@ -805,6 +806,7 @@ scenarios:
     test: desktop/alerts/feed
     material: Feed contents against the snapshot
   alerts-handling:
+    status: ready
     function: alerts
     area: alerts
     role: operator
@@ -819,6 +821,7 @@ scenarios:
     test: desktop/alerts/handling
     material: Alarm journal
   alerts-archive:
+    status: ready
     function: alerts
     area: alerts
     role: operator
@@ -833,6 +836,7 @@ scenarios:
     test: desktop/alerts/archive
     material: Frame at the alarm time
   alerts-delegation:
+    status: ready
     function: alerts
     area: alerts
     role: operator
@@ -847,6 +851,7 @@ scenarios:
     test: desktop/alerts/delegation
     material: Delegation records
   alerts-journal:
+    status: ready
     function: alerts
     area: alerts
     role: operator

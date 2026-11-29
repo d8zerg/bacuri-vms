@@ -1,0 +1,105 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import Bacuri.Vms.Client.Ui
+
+ColumnLayout {
+    id: card
+    required property AlertWork controller
+    required property Workspace workspace
+    required property string site
+    required property string archiveNotice
+    property alias archiveButton: archiveLink
+    signal journalRequested()
+    readonly property var details: controller.card
+    readonly property var actions: details.actions || []
+    property int noteVersion: -1
+    readonly property bool ready: !!details.alert_id && !controller.busy
+    component Line: KitLabel { Layout.fillWidth: true; Layout.minimumWidth: 0; textFormat: Text.PlainText }
+    Connections {
+        target: card.controller
+        function onActionDone() { note.clear(); card.noteVersion = -1 }
+    }
+    Line { visible: !!card.controller.cause; text: visible ? card.workspace.describeError(card.controller.cause) : ""; color: Tokens.danger; Accessible.role: Accessible.AlertMessage }
+    Line { visible: !card.details.alert_id && card.controller.busy; text: qsTr("Loading alert") }
+    KitButton { visible: !!card.controller.cause; enabled: !card.controller.busy; text: qsTr("Refresh"); symbol: "rotate-cw"; onClicked: card.controller.refresh() }
+    ColumnLayout {
+        visible: !!card.details.alert_id; Layout.fillWidth: true; spacing: Tokens.space2
+        Line { font.bold: true; text: card.workspace.points.lookup(card.details.point_id || "").name || ""; typeSize: Tokens.textPanelTitle }
+        Line { text: [AlertLabels.state(card.details.state),card.details.owner].filter(Boolean).join(" · ") }
+        Line { visible: !!card.details.result; text: card.details.result || "" }
+        Flow {
+            Layout.fillWidth: true; spacing: Tokens.space2
+            KitButton { objectName: "claimAlert"; visible: card.actions.includes("claim"); enabled: card.ready && !card.controller.retryPending; primary: true; text: AlertLabels.action("claim"); onClicked: card.controller.apply("claim", qsTr("Taken for review"), card.details.version) }
+            KitButton { id: archiveLink; objectName: "alertArchive"; text: qsTr("Event recording"); symbol: "archive"; display: AbstractButton.TextBesideIcon; enabled: card.ready; onClicked: card.controller.archive() }
+            KitButton { objectName: "alertJournalLink"; text: qsTr("Journal for this alert"); symbol: "clipboard-list"; enabled: card.ready; onClicked: card.journalRequested() }
+        }
+        Line { visible: !!card.archiveNotice; text: card.archiveNotice }
+        KitField {
+            id: note; objectName: "alertNote"; Layout.fillWidth: true
+            visible: card.actions.includes("record_result") || card.actions.includes("close") || !!text
+            enabled: !card.controller.retryPending; maximumLength: 1024
+            label: qsTr("Result or reason"); placeholderText: label
+            onTextEdited: if (card.noteVersion < 0 || !text) card.noteVersion = text ? card.details.version : -1
+        }
+        KitButton {
+            visible: !!note.text && card.noteVersion >= 0 && card.noteVersion !== card.details.version && !card.controller.retryPending
+            text: qsTr("Use updated version"); enabled: card.ready
+            onClicked: card.noteVersion = card.details.version
+        }
+        Flow {
+            visible: note.visible || card.controller.retryPending
+            Layout.fillWidth: true; spacing: Tokens.space2
+            Repeater {
+                model: ["record_result","close"]
+                delegate: KitButton {
+                    required property string modelData; text: AlertLabels.action(modelData); objectName: "alert-" + modelData
+                    visible: card.actions.includes(modelData); enabled: card.ready && !card.controller.retryPending && !!note.text.trim() && (card.noteVersion < 0 || card.noteVersion === card.details.version)
+                    onClicked: card.controller.apply(modelData,note.text,card.noteVersion >= 0 ? card.noteVersion : card.details.version)
+                }
+            }
+            KitButton { visible: card.controller.retryPending; text: qsTr("Retry sending"); enabled: card.ready; onClicked: card.controller.retry() }
+        }
+        AdminDisclosure { id: history; text: qsTr("History (%1)").arg(card.details.history?.length || 0); visible: (card.details.history?.length || 0) > 0 }
+        Repeater {
+            model: history.checked ? card.details.history || [] : []
+            delegate: Line {
+                required property var modelData
+                text: [card.workspace.alertTime(card.site,modelData.recorded_at), modelData.initiator, AlertLabels.action(modelData.action),
+                       AlertLabels.outcome(modelData.outcome), modelData.reason].filter(Boolean).join(" · ")
+            }
+        }
+        AdminDisclosure { id: delegations; objectName: "alertDelegations"; text: qsTr("Delegations (%1)").arg(card.details.delegations?.length || 0); onToggled: if (!checked) card.controller.conceal() }
+        ColumnLayout {
+            visible: delegations.checked; Layout.fillWidth: true
+            Repeater {
+                model: card.details.delegations || []
+                delegate: RowLayout {
+                    id: grant; required property var modelData; Layout.fillWidth: true
+                    Line { text: [grant.modelData.service,AlertLabels.action(grant.modelData.action),card.workspace.alertTime(card.site,grant.modelData.expires_at)].join(" · ") }
+                    KitButton { objectName: "revoke-" + grant.modelData.id; text: AlertLabels.action("revoke"); enabled: card.ready; onClicked: card.controller.revoke(grant.modelData.id) }
+                }
+            }
+            Flow {
+                Layout.fillWidth: true; spacing: Tokens.space2
+                KitField { id: service; objectName: "delegationService"; width: Tokens.scaled(160); label: qsTr("Service"); placeholderText: label; maximumLength: 128 }
+                KitChoice {
+                    id: action; objectName: "delegationAction"; label: qsTr("Permitted action"); symbol: "key-round"
+                    model: ["claim","record_result","close"].map(a => ({text:AlertLabels.action(a),value:a}))
+                }
+            }
+            RowLayout {
+                KitLabel { text: minutes.label }
+                KitField { id: minutes; objectName: "delegationMinutes"; label: qsTr("Duration (min)"); Layout.preferredWidth: Tokens.scaled(78); text: "15"; validator: IntValidator { bottom: 1; top: 1440 } }
+                KitButton { objectName: "issueDelegation"; text: AlertLabels.action("delegate"); enabled: card.ready && !!service.text.trim() && minutes.acceptableInput; onClicked: card.controller.issue(service.text,action.currentValue,Number(minutes.text)*60) }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true; visible: !!card.controller.token
+                Line { text: qsTr("Service token · available once") }
+                KitField { objectName: "issuedToken"; Layout.fillWidth: true; readOnly: true; label: qsTr("Service token"); text: card.controller.token; onActiveFocusChanged: if (activeFocus) selectAll() }
+                KitButton { text: qsTr("Hide token"); onClicked: card.controller.conceal() }
+            }
+        }
+    }
+}

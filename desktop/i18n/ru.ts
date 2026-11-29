@@ -202,6 +202,7 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Alerts</source><translation>Тревоги</translation></message>
         <message><source>Select an interval of up to one hour.</source><translation>Выберите интервал длительностью до часа.</translation></message>
         <message><source>Help</source><translation>Помощь</translation></message>
         <message><source>Window menu</source><translation>Меню окна</translation></message>
@@ -1366,5 +1367,83 @@
         <message><source>Save policy</source><translation>Сохранить политику</translation></message>
         <message><source>Confirm deletion</source><translation>Подтвердить удаление</translation></message>
         <message><source>Delete policy</source><translation>Удалить политику</translation></message>
+    </context>
+    <context>
+        <name>AlertCard</name>
+        <message><source>Loading alert</source><translation>Загрузка тревоги</translation></message>
+        <message><source>Refresh</source><translation>Обновить</translation></message>
+        <message><source>Taken for review</source><translation>Принято в работу</translation></message>
+        <message><source>Event recording</source><translation>Запись события</translation></message>
+        <message><source>Journal for this alert</source><translation>Журнал этой тревоги</translation></message>
+        <message><source>Result or reason</source><translation>Результат или основание</translation></message>
+        <message><source>Use updated version</source><translation>Использовать обновлённую версию</translation></message>
+        <message><source>Retry sending</source><translation>Повторить отправку</translation></message>
+        <message><source>History (%1)</source><translation>История (%1)</translation></message>
+        <message><source>Delegations (%1)</source><translation>Поручения (%1)</translation></message>
+        <message><source>Service</source><translation>Сервис</translation></message>
+        <message><source>Permitted action</source><translation>Разрешённое действие</translation></message>
+        <message><source>Duration (min)</source><translation>Срок (мин)</translation></message>
+        <message><source>Service token · available once</source><translation>Токен сервиса доступен один раз</translation></message>
+        <message><source>Service token</source><translation>Токен сервиса</translation></message>
+        <message><source>Hide token</source><translation>Скрыть токен</translation></message>
+    </context>
+    <context>
+        <name>AlertJournal</name>
+        <message><source>Reason or result</source><translation>Основание или результат</translation></message>
+        <message><source>Search</source><translation>Найти</translation></message>
+        <message><source>Clear alert filter</source><translation>Снять фильтр по тревоге</translation></message>
+        <message><source>Searching</source><translation>Идёт поиск</translation></message>
+        <message><source>No matching actions</source><translation>Действий по этому запросу нет</translation></message>
+        <message><source>Action details</source><translation>Подробности действия</translation></message>
+        <message><source>Open alert</source><translation>Открыть тревогу</translation></message>
+        <message><source>Earlier actions</source><translation>Предыдущие действия</translation></message>
+    </context>
+    <context>
+        <name>AlertLabels</name>
+        <message><source>New</source><translation>Новая</translation></message>
+        <message><source>In progress</source><translation>В работе</translation></message>
+        <message><source>Closed</source><translation>Закрыта</translation></message>
+        <message><source>Take ownership</source><translation>Взять в работу</translation></message>
+        <message><source>Record result</source><translation>Записать результат</translation></message>
+        <message><source>Close alert</source><translation>Закрыть тревогу</translation></message>
+        <message><source>Issue delegation</source><translation>Выдать поручение</translation></message>
+        <message><source>Revoke delegation</source><translation>Отозвать поручение</translation></message>
+        <message><source>Export</source><translation>Экспорт</translation></message>
+        <message><source>Camera control</source><translation>Управление камерой</translation></message>
+        <message><source>Recording policy</source><translation>Политика записи</translation></message>
+        <message><source>Manual recording</source><translation>Ручная запись</translation></message>
+        <message><source>Archive storage</source><translation>Хранение архива</translation></message>
+        <message><source>Node acceleration</source><translation>Ускорение на узле</translation></message>
+        <message><source>Applied</source><translation>Выполнено</translation></message>
+        <message><source>Denied</source><translation>Отказано</translation></message>
+        <message><source>Conflict</source><translation>Конфликт</translation></message>
+        <message><source>Sent</source><translation>Отправлено</translation></message>
+        <message><source>Unknown</source><translation>Состояние неизвестно</translation></message>
+        <message><source>Rejected</source><translation>Отклонено</translation></message>
+        <message><source>Waiting for the archive catalog</source><translation>Ожидание каталога архива</translation></message>
+        <message><source>Event time is uncertain</source><translation>Время события не определено точно</translation></message>
+        <message><source>Recording gap at the event</source><translation>В момент события запись отсутствует</translation></message>
+        <message><source>Recording unavailable</source><translation>Запись недоступна</translation></message>
+        <message><source>Source offline</source><translation>Источник недоступен</translation></message>
+        <message><source>Storage failure</source><translation>Ошибка хранилища</translation></message>
+        <message><source>Overload</source><translation>Перегрузка</translation></message>
+        <message><source>Keyframe interval</source><translation>Разрыв между ключевыми кадрами</translation></message>
+        <message><source>Coverage unknown</source><translation>Нет данных о записи</translation></message>
+        <message><source>Media offline</source><translation>Носитель недоступен</translation></message>
+        <message><source>Recording damaged</source><translation>Запись повреждена</translation></message>
+        <message><source>Outside retention</source><translation>Срок хранения истёк</translation></message>
+    </context>
+    <context>
+        <name>AlertPage</name>
+        <message><source>Motion</source><translation>Движение</translation></message>
+        <message><source>Alerts</source><translation>Тревоги</translation></message>
+        <message><source>Feed</source><translation>Лента</translation></message>
+        <message><source>Action journal</source><translation>Журнал действий</translation></message>
+        <message><source>Site</source><translation>Площадка</translation></message>
+        <message><source>Access denied</source><translation>Доступ запрещён</translation></message>
+        <message><source>Reconnecting to the alert feed</source><translation>Восстанавливается связь с лентой</translation></message>
+        <message><source>Loading alerts</source><translation>Загрузка ленты</translation></message>
+        <message><source>No alerts</source><translation>Тревог нет</translation></message>
+        <message><source>Alert</source><translation>Тревога</translation></message>
     </context>
 </TS>

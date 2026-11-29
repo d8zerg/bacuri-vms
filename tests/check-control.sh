@@ -99,6 +99,9 @@ case "${2:-control}" in
         export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128"
         export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
         python3 -B tests/desktop/administration_site.py "$test_dir" ;;
+    desktop-alerts)
+        export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
+        python3 -B tests/desktop/alerts_site.py "$test_dir" ;;
     desktop-commissioning|desktop-fleet)
         export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
         export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128${BACURI_DEVELOPMENT_CAMERA_NETWORK:+,$BACURI_DEVELOPMENT_CAMERA_NETWORK}"

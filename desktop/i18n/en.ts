@@ -202,6 +202,7 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Alerts</source><translation>Alerts</translation></message>
         <message><source>Select an interval of up to one hour.</source><translation>Select an interval of up to one hour.</translation></message>
         <message><source>Help</source><translation>Help</translation></message>
         <message><source>Window menu</source><translation>Window menu</translation></message>
@@ -1366,5 +1367,83 @@
         <message><source>Save policy</source><translation>Save policy</translation></message>
         <message><source>Confirm deletion</source><translation>Confirm deletion</translation></message>
         <message><source>Delete policy</source><translation>Delete policy</translation></message>
+    </context>
+    <context>
+        <name>AlertCard</name>
+        <message><source>Loading alert</source><translation>Loading alert</translation></message>
+        <message><source>Refresh</source><translation>Refresh</translation></message>
+        <message><source>Taken for review</source><translation>Taken for review</translation></message>
+        <message><source>Event recording</source><translation>Event recording</translation></message>
+        <message><source>Journal for this alert</source><translation>Journal for this alert</translation></message>
+        <message><source>Result or reason</source><translation>Result or reason</translation></message>
+        <message><source>Use updated version</source><translation>Use updated version</translation></message>
+        <message><source>Retry sending</source><translation>Retry sending</translation></message>
+        <message><source>History (%1)</source><translation>History (%1)</translation></message>
+        <message><source>Delegations (%1)</source><translation>Delegations (%1)</translation></message>
+        <message><source>Service</source><translation>Service</translation></message>
+        <message><source>Permitted action</source><translation>Permitted action</translation></message>
+        <message><source>Duration (min)</source><translation>Duration (min)</translation></message>
+        <message><source>Service token · available once</source><translation>Service token · available once</translation></message>
+        <message><source>Service token</source><translation>Service token</translation></message>
+        <message><source>Hide token</source><translation>Hide token</translation></message>
+    </context>
+    <context>
+        <name>AlertJournal</name>
+        <message><source>Reason or result</source><translation>Reason or result</translation></message>
+        <message><source>Search</source><translation>Search</translation></message>
+        <message><source>Clear alert filter</source><translation>Clear alert filter</translation></message>
+        <message><source>Searching</source><translation>Searching</translation></message>
+        <message><source>No matching actions</source><translation>No matching actions</translation></message>
+        <message><source>Action details</source><translation>Action details</translation></message>
+        <message><source>Open alert</source><translation>Open alert</translation></message>
+        <message><source>Earlier actions</source><translation>Earlier actions</translation></message>
+    </context>
+    <context>
+        <name>AlertLabels</name>
+        <message><source>New</source><translation>New</translation></message>
+        <message><source>In progress</source><translation>In progress</translation></message>
+        <message><source>Closed</source><translation>Closed</translation></message>
+        <message><source>Take ownership</source><translation>Take ownership</translation></message>
+        <message><source>Record result</source><translation>Record result</translation></message>
+        <message><source>Close alert</source><translation>Close alert</translation></message>
+        <message><source>Issue delegation</source><translation>Issue delegation</translation></message>
+        <message><source>Revoke delegation</source><translation>Revoke delegation</translation></message>
+        <message><source>Export</source><translation>Export</translation></message>
+        <message><source>Camera control</source><translation>Camera control</translation></message>
+        <message><source>Recording policy</source><translation>Recording policy</translation></message>
+        <message><source>Manual recording</source><translation>Manual recording</translation></message>
+        <message><source>Archive storage</source><translation>Archive storage</translation></message>
+        <message><source>Node acceleration</source><translation>Node acceleration</translation></message>
+        <message><source>Applied</source><translation>Applied</translation></message>
+        <message><source>Denied</source><translation>Denied</translation></message>
+        <message><source>Conflict</source><translation>Conflict</translation></message>
+        <message><source>Sent</source><translation>Sent</translation></message>
+        <message><source>Unknown</source><translation>Unknown</translation></message>
+        <message><source>Rejected</source><translation>Rejected</translation></message>
+        <message><source>Waiting for the archive catalog</source><translation>Waiting for the archive catalog</translation></message>
+        <message><source>Event time is uncertain</source><translation>Event time is uncertain</translation></message>
+        <message><source>Recording gap at the event</source><translation>Recording gap at the event</translation></message>
+        <message><source>Recording unavailable</source><translation>Recording unavailable</translation></message>
+        <message><source>Source offline</source><translation>Source offline</translation></message>
+        <message><source>Storage failure</source><translation>Storage failure</translation></message>
+        <message><source>Overload</source><translation>Overload</translation></message>
+        <message><source>Keyframe interval</source><translation>Keyframe interval</translation></message>
+        <message><source>Coverage unknown</source><translation>Coverage unknown</translation></message>
+        <message><source>Media offline</source><translation>Media offline</translation></message>
+        <message><source>Recording damaged</source><translation>Recording damaged</translation></message>
+        <message><source>Outside retention</source><translation>Outside retention</translation></message>
+    </context>
+    <context>
+        <name>AlertPage</name>
+        <message><source>Motion</source><translation>Motion</translation></message>
+        <message><source>Alerts</source><translation>Alerts</translation></message>
+        <message><source>Feed</source><translation>Feed</translation></message>
+        <message><source>Action journal</source><translation>Action journal</translation></message>
+        <message><source>Site</source><translation>Site</translation></message>
+        <message><source>Access denied</source><translation>Access denied</translation></message>
+        <message><source>Reconnecting to the alert feed</source><translation>Reconnecting to the alert feed</translation></message>
+        <message><source>Loading alerts</source><translation>Loading alerts</translation></message>
+        <message><source>No alerts</source><translation>No alerts</translation></message>
+        <message><source>Alert</source><translation>Alert</translation></message>
     </context>
 </TS>
