@@ -67,6 +67,16 @@ QStringList Workspace::adminSites() const
     return result;
 }
 
+QString Workspace::siteTimeZone(const QString& site) const
+{
+    for (const auto& entry : session_.site_roles) {
+        const auto role = entry.toObject();
+        if (role.value("site_id") == site)
+            return role.value("time_zone").toString();
+    }
+    return {};
+}
+
 QString Workspace::adminNode(const QString& site) const
 {
     for (const auto& entry : session_.site_roles) {

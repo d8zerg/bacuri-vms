@@ -38,11 +38,27 @@ class SiteAdministration : public QObject
     Q_INVOKABLE void searchAudit(const QString& actor, const QString& from, const QString& until);
     Q_INVOKABLE double projectedDays(int days, int reserve) const;
     Q_INVOKABLE QVariantList retentionImpact(int days) const;
+    Q_PROPERTY(QVariantList channels READ channels NOTIFY changed FINAL)
+    Q_PROPERTY(QString batchId READ batchId NOTIFY changed FINAL)
+    QVariantList channels() const;
+    QString batchId() const
+    {
+        return batchId_;
+    }
+    Q_INVOKABLE QString newId() const;
+    Q_INVOKABLE void openBatch(const QString& id);
+    Q_INVOKABLE void addChannels(const QVariantMap& inspection, const QString& username, const QString& password);
+    Q_INVOKABLE void previewChannels(const QVariantList& selection, const QString& templateId,
+                                     const QString& revision);
+    Q_INVOKABLE void changeBatch(const QString& action, const QStringList& items);
+    Q_INVOKABLE void refreshRecorder();
+    Q_INVOKABLE void readPolicy(const QString& id);
     Q_INVOKABLE void probe(const QString& action);
     Q_INVOKABLE void previewNode(const QVariantMap& selection);
   signals:
     void changed();
     void loaded();
+    void policyReady(QVariantMap policy);
     void saved(const QString& operation, const QString& id);
 
   private:
@@ -50,7 +66,22 @@ class SiteAdministration : public QObject
     void fail(const QString& cause);
     void readNext();
     void request(const QString& path, const QByteArray& method, const QJsonObject& body,
-                 const QByteArray& condition, std::function<void(const QJsonDocument&)> done);
+                 const QByteArray& condition, std::function<void(const QJsonDocument&)> done,
+                 std::function<void(const QString&)> rejected = {});
+    void nextBatchItem();
+    QVariantList reconcileBatch(const QJsonArray& rows);
+    struct Draft {
+        QVariantMap channel;
+        QJsonObject credentials;
+    };
+    QMap<QString, Draft> drafts_;
+    QMap<QString, QString> itemErrors_;
+    struct Operation {
+        QString item, action;
+        QJsonObject body;
+    };
+    QList<Operation> operations_;
+    QString batchId_;
     QPointer<SiteAccess> workspace_;
     QPointer<QNetworkReply> reply_;
     QString site_, section_, nodePath_, cause_, revision_;

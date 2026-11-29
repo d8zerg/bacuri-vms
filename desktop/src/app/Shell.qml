@@ -128,7 +128,7 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing
+        modal: helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -569,9 +569,10 @@ ApplicationWindow {
             spacing: Tokens.space3
             Loader {
                 Layout.fillWidth: true
+                id: fleetPage
                 active: nav.page === Navigation.Fleet && win.workspace.adminSites.length > 0
                 visible: active
-                sourceComponent: CameraSetupPage {
+                sourceComponent: FleetPage {
                     workspace: win.workspace
                     onHelpRequested: cause => win.requestHelp("connect-camera", cause)
                 }

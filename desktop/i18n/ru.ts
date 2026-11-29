@@ -1215,4 +1215,156 @@
         <message><source>Expanded</source><translation>Развёрнуто</translation></message>
         <message><source>Collapsed</source><translation>Свёрнуто</translation></message>
     </context>
+    <context>
+        <name>FleetPage</name>
+        <message><source>Camera setup</source><translation>Настройка камер</translation></message>
+        <message><source>Camera</source><translation>Камера</translation></message>
+        <message><source>Batch setup</source><translation>Массовая настройка</translation></message>
+        <message><source>Recording policies</source><translation>Политики записи</translation></message>
+        <message><source>Site</source><translation>Площадка</translation></message>
+    </context>
+    <context>
+        <name>BatchChannels</name>
+        <message><source>No cameras found</source><translation>Камеры не найдены</translation></message>
+        <message><source>Find ONVIF cameras</source><translation>Найти камеры ONVIF</translation></message>
+        <message><source>Device</source><translation>Устройство</translation></message>
+        <message><source>Username</source><translation>Имя пользователя</translation></message>
+        <message><source>Password</source><translation>Пароль</translation></message>
+        <message><source>Read channels</source><translation>Получить каналы</translation></message>
+        <message><source>Group</source><translation>Группа</translation></message>
+        <message><source>All channels</source><translation>Все каналы</translation></message>
+        <message><source>Events</source><translation>События</translation></message>
+        <message><source>Channel</source><translation>Канал</translation></message>
+        <message><source>Two stream profiles required</source><translation>Нужны два профиля потока</translation></message>
+        <message><source>Camera name</source><translation>Название камеры</translation></message>
+        <message><source>Observation point</source><translation>Точка наблюдения</translation></message>
+        <message><source>New point</source><translation>Новая точка</translation></message>
+        <message><source>Camera template</source><translation>Шаблон камеры</translation></message>
+        <message><source>New template</source><translation>Новый шаблон</translation></message>
+        <message><source>Preview changes (%1)</source><translation>Сравнить изменения (%1)</translation></message>
+    </context>
+    <context>
+        <name>BatchReceipt</name>
+        <message><source>Observation point</source><translation>Точка наблюдения</translation></message>
+        <message><source>Camera name</source><translation>Название камеры</translation></message>
+        <message><source>Recording stream</source><translation>Поток записи</translation></message>
+        <message><source>Live stream</source><translation>Поток эфира</translation></message>
+        <message><source>Events</source><translation>События</translation></message>
+        <message><source>Brightness</source><translation>Яркость</translation></message>
+        <message><source>Original revision</source><translation>Исходная версия</translation></message>
+        <message><source>Saved revision</source><translation>Сохранённая версия</translation></message>
+        <message><source>Current revision</source><translation>Текущая версия</translation></message>
+        <message><source>Recorder revision</source><translation>Версия на рекордере</translation></message>
+        <message><source>Cancel channel change</source><translation>Отменить изменение канала</translation></message>
+        <message><source>Roll back channel</source><translation>Откатить изменение канала</translation></message>
+        <message><source>New point</source><translation>Новая точка</translation></message>
+        <message><source>Before</source><translation>До изменения</translation></message>
+        <message><source>After</source><translation>После изменения</translation></message>
+        <message><source>Device details</source><translation>Сведения об устройстве</translation></message>
+        <message><source>Template · %1 (v%2)</source><translation>Шаблон · %1 (версия %2)</translation></message>
+        <message><source>Observed brightness · %1</source><translation>Подтверждённая яркость · %1</translation></message>
+    </context>
+    <context>
+        <name>BatchForm</name>
+        <message><source>Applied by recorder · %1/%2</source><translation>Применено рекордером · %1/%2</translation></message>
+        <message><source>Camera offline</source><translation>Камера недоступна</translation></message>
+        <message><source>Camera request failed</source><translation>Ошибка ответа камеры</translation></message>
+        <message><source>Version conflict</source><translation>Конфликт версий</translation></message>
+        <message><source>Newer revision</source><translation>Есть более новая версия</translation></message>
+        <message><source>Recorder rejected</source><translation>Отклонено рекордером</translation></message>
+        <message><source>Applied by recorder</source><translation>Применено рекордером</translation></message>
+        <message><source>Waiting for recorder</source><translation>Ожидает рекордер</translation></message>
+        <message><source>Prepared</source><translation>Готово к применению</translation></message>
+        <message><source>Applying</source><translation>Применяется</translation></message>
+        <message><source>Saved</source><translation>Сохранено</translation></message>
+        <message><source>Failed</source><translation>Ошибка</translation></message>
+        <message><source>Rolling back</source><translation>Выполняется откат</translation></message>
+        <message><source>Rolled back</source><translation>Изменение отменено</translation></message>
+        <message><source>Rollback failed</source><translation>Ошибка отката</translation></message>
+        <message><source>Batch</source><translation>Пакет</translation></message>
+        <message><source>New batch</source><translation>Новый пакет</translation></message>
+        <message><source>Select channels</source><translation>Выбрать каналы</translation></message>
+        <message><source>Templates</source><translation>Шаблоны</translation></message>
+        <message><source>Refresh</source><translation>Обновить</translation></message>
+        <message><source>Select channels to preview their changes.</source><translation>Выберите каналы, чтобы сравнить изменения.</translation></message>
+        <message><source>Channels · %1</source><translation>Каналы · %1</translation></message>
+        <message><source>Retry unfinished</source><translation>Повторить незавершённые</translation></message>
+        <message><source>Apply batch</source><translation>Применить пакет</translation></message>
+        <message><source>View changes</source><translation>Посмотреть изменения</translation></message>
+        <message><source>Channel changes</source><translation>Изменения канала</translation></message>
+        <message><source>New template</source><translation>Новый шаблон</translation></message>
+        <message><source>Revision %1</source><translation>Версия %1</translation></message>
+        <message><source>Edit template</source><translation>Изменить шаблон</translation></message>
+        <message><source>Template name</source><translation>Название шаблона</translation></message>
+        <message><source>Recording stream</source><translation>Поток записи</translation></message>
+        <message><source>High resolution</source><translation>Высокое разрешение</translation></message>
+        <message><source>Low resolution</source><translation>Низкое разрешение</translation></message>
+        <message><source>Brightness</source><translation>Яркость</translation></message>
+        <message><source>Keep current</source><translation>Без изменений</translation></message>
+        <message><source>Save template</source><translation>Сохранить шаблон</translation></message>
+    </context>
+    <context>
+        <name>RecordingForm</name>
+        <message><source>Continuous</source><translation>Непрерывная</translation></message>
+        <message><source>Manual</source><translation>Ручная</translation></message>
+        <message><source>Event</source><translation>По событию</translation></message>
+        <message><source>Schedule</source><translation>По расписанию</translation></message>
+        <message><source>Disabled</source><translation>Отключён</translation></message>
+        <message><source>No camera bound</source><translation>Камера не привязана</translation></message>
+        <message><source>Source offline</source><translation>Источник недоступен</translation></message>
+        <message><source>Waiting for policy</source><translation>Ожидает политику</translation></message>
+        <message><source>Recording</source><translation>Идёт запись</translation></message>
+        <message><source>Waiting for event</source><translation>Ожидание события</translation></message>
+        <message><source>Outside schedule</source><translation>Вне расписания</translation></message>
+        <message><source>Waiting for manual start</source><translation>Ожидает ручного запуска</translation></message>
+        <message><source>Recording stopped</source><translation>Запись остановлена</translation></message>
+        <message><source>Recorder unavailable</source><translation>Рекордер недоступен</translation></message>
+        <message><source>No recorder observation</source><translation>Нет данных от рекордера</translation></message>
+        <message><source>Policy scope</source><translation>Область действия</translation></message>
+        <message><source>Camera</source><translation>Камера</translation></message>
+        <message><source>Group</source><translation>Группа</translation></message>
+        <message><source>Policy target</source><translation>Объект политики</translation></message>
+        <message><source>Edit policy</source><translation>Изменить</translation></message>
+        <message><source>Refresh</source><translation>Обновить</translation></message>
+        <message><source>Site time zone · %1</source><translation>Часовой пояс площадки · %1</translation></message>
+        <message><source>Unknown</source><translation>Состояние неизвестно</translation></message>
+        <message><source>No camera groups</source><translation>Нет групп камер</translation></message>
+        <message><source>No observation points</source><translation>Нет точек наблюдения</translation></message>
+        <message><source>No group policy</source><translation>Политика группы не задана</translation></message>
+        <message><source>With audio</source><translation>Со звуком</translation></message>
+        <message><source>Without audio</source><translation>Без звука</translation></message>
+        <message><source>%1 s before / %2 s after</source><translation>До события %1 с, после %2 с</translation></message>
+        <message><source>Recording policy</source><translation>Политика записи</translation></message>
+    </context>
+    <context>
+        <name>RecordingEditor</name>
+        <message><source>Edit interval</source><translation>Изменить интервал</translation></message>
+        <message><source>Update interval</source><translation>Обновить интервал</translation></message>
+        <message><source>Cancel</source><translation>Отмена</translation></message>
+        <message><source>Mon</source><translation>Пн</translation></message>
+        <message><source>Tue</source><translation>Вт</translation></message>
+        <message><source>Wed</source><translation>Ср</translation></message>
+        <message><source>Thu</source><translation>Чт</translation></message>
+        <message><source>Fri</source><translation>Пт</translation></message>
+        <message><source>Sat</source><translation>Сб</translation></message>
+        <message><source>Sun</source><translation>Вс</translation></message>
+        <message><source>Continuous</source><translation>Непрерывная</translation></message>
+        <message><source>Manual</source><translation>Ручная</translation></message>
+        <message><source>Event</source><translation>По событию</translation></message>
+        <message><source>Audio</source><translation>Звук</translation></message>
+        <message><source>Before event (s)</source><translation>До события (с)</translation></message>
+        <message><source>After event (s)</source><translation>После события (с)</translation></message>
+        <message><source>Priority</source><translation>Приоритет</translation></message>
+        <message><source>Retention (days)</source><translation>Хранение (дни)</translation></message>
+        <message><source>Site default</source><translation>На площадке</translation></message>
+        <message><source>Weekly schedule (%1)</source><translation>Недельное расписание (%1)</translation></message>
+        <message><source>Schedule time zone</source><translation>Часовой пояс расписания</translation></message>
+        <message><source>Remove interval</source><translation>Удалить интервал</translation></message>
+        <message><source>Start time</source><translation>Начало</translation></message>
+        <message><source>End time</source><translation>Окончание</translation></message>
+        <message><source>Add interval</source><translation>Добавить интервал</translation></message>
+        <message><source>Save policy</source><translation>Сохранить политику</translation></message>
+        <message><source>Confirm deletion</source><translation>Подтвердить удаление</translation></message>
+        <message><source>Delete policy</source><translation>Удалить политику</translation></message>
+    </context>
 </TS>

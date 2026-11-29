@@ -10,7 +10,7 @@ ColumnLayout {
     objectName: "cameraSetupPage"
     required property Workspace workspace
     signal helpRequested(string cause)
-    property string site: workspace.adminSites[0] || ""
+    required property string site
     property bool onvif: false
     property bool replacing: false
     property bool dirty: false
@@ -81,18 +81,6 @@ ColumnLayout {
         Layout.fillWidth: true
         font.weight: Font.DemiBold
         textFormat: Text.PlainText
-    }
-    KitChoice {
-        label: qsTr("Site")
-        symbol: "link-2"
-        visible: page.workspace.adminSites.length > 1
-        Layout.fillWidth: true
-        model: page.workspace.adminSites.map(s => ({text: s, value: s}))
-        onActivated: {
-            page.site = currentValue
-            setup.attach(page.workspace, page.site)
-            page.loadForm()
-        }
     }
     KitChoice {
         id: cameraChoice

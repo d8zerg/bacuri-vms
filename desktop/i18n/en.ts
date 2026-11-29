@@ -1215,4 +1215,156 @@
         <message><source>Expanded</source><translation>Expanded</translation></message>
         <message><source>Collapsed</source><translation>Collapsed</translation></message>
     </context>
+    <context>
+        <name>FleetPage</name>
+        <message><source>Camera setup</source><translation>Camera setup</translation></message>
+        <message><source>Camera</source><translation>Camera</translation></message>
+        <message><source>Batch setup</source><translation>Batch setup</translation></message>
+        <message><source>Recording policies</source><translation>Recording policies</translation></message>
+        <message><source>Site</source><translation>Site</translation></message>
+    </context>
+    <context>
+        <name>BatchChannels</name>
+        <message><source>No cameras found</source><translation>No cameras found</translation></message>
+        <message><source>Find ONVIF cameras</source><translation>Find ONVIF cameras</translation></message>
+        <message><source>Device</source><translation>Device</translation></message>
+        <message><source>Username</source><translation>Username</translation></message>
+        <message><source>Password</source><translation>Password</translation></message>
+        <message><source>Read channels</source><translation>Read channels</translation></message>
+        <message><source>Group</source><translation>Group</translation></message>
+        <message><source>All channels</source><translation>All channels</translation></message>
+        <message><source>Events</source><translation>Events</translation></message>
+        <message><source>Channel</source><translation>Channel</translation></message>
+        <message><source>Two stream profiles required</source><translation>Two stream profiles required</translation></message>
+        <message><source>Camera name</source><translation>Camera name</translation></message>
+        <message><source>Observation point</source><translation>Observation point</translation></message>
+        <message><source>New point</source><translation>New point</translation></message>
+        <message><source>Camera template</source><translation>Camera template</translation></message>
+        <message><source>New template</source><translation>New template</translation></message>
+        <message><source>Preview changes (%1)</source><translation>Preview changes (%1)</translation></message>
+    </context>
+    <context>
+        <name>BatchReceipt</name>
+        <message><source>Observation point</source><translation>Observation point</translation></message>
+        <message><source>Camera name</source><translation>Camera name</translation></message>
+        <message><source>Recording stream</source><translation>Recording stream</translation></message>
+        <message><source>Live stream</source><translation>Live stream</translation></message>
+        <message><source>Events</source><translation>Events</translation></message>
+        <message><source>Brightness</source><translation>Brightness</translation></message>
+        <message><source>Original revision</source><translation>Original revision</translation></message>
+        <message><source>Saved revision</source><translation>Saved revision</translation></message>
+        <message><source>Current revision</source><translation>Current revision</translation></message>
+        <message><source>Recorder revision</source><translation>Recorder revision</translation></message>
+        <message><source>Cancel channel change</source><translation>Cancel channel change</translation></message>
+        <message><source>Roll back channel</source><translation>Roll back channel</translation></message>
+        <message><source>New point</source><translation>New point</translation></message>
+        <message><source>Before</source><translation>Before</translation></message>
+        <message><source>After</source><translation>After</translation></message>
+        <message><source>Device details</source><translation>Device details</translation></message>
+        <message><source>Template · %1 (v%2)</source><translation>Template · %1 (v%2)</translation></message>
+        <message><source>Observed brightness · %1</source><translation>Observed brightness · %1</translation></message>
+    </context>
+    <context>
+        <name>BatchForm</name>
+        <message><source>Applied by recorder · %1/%2</source><translation>Applied by recorder · %1/%2</translation></message>
+        <message><source>Camera offline</source><translation>Camera offline</translation></message>
+        <message><source>Camera request failed</source><translation>Camera request failed</translation></message>
+        <message><source>Version conflict</source><translation>Version conflict</translation></message>
+        <message><source>Newer revision</source><translation>Newer revision</translation></message>
+        <message><source>Recorder rejected</source><translation>Recorder rejected</translation></message>
+        <message><source>Applied by recorder</source><translation>Applied by recorder</translation></message>
+        <message><source>Waiting for recorder</source><translation>Waiting for recorder</translation></message>
+        <message><source>Prepared</source><translation>Prepared</translation></message>
+        <message><source>Applying</source><translation>Applying</translation></message>
+        <message><source>Saved</source><translation>Saved</translation></message>
+        <message><source>Failed</source><translation>Failed</translation></message>
+        <message><source>Rolling back</source><translation>Rolling back</translation></message>
+        <message><source>Rolled back</source><translation>Rolled back</translation></message>
+        <message><source>Rollback failed</source><translation>Rollback failed</translation></message>
+        <message><source>Batch</source><translation>Batch</translation></message>
+        <message><source>New batch</source><translation>New batch</translation></message>
+        <message><source>Select channels</source><translation>Select channels</translation></message>
+        <message><source>Templates</source><translation>Templates</translation></message>
+        <message><source>Refresh</source><translation>Refresh</translation></message>
+        <message><source>Select channels to preview their changes.</source><translation>Select channels to preview their changes.</translation></message>
+        <message><source>Channels · %1</source><translation>Channels · %1</translation></message>
+        <message><source>Retry unfinished</source><translation>Retry unfinished</translation></message>
+        <message><source>Apply batch</source><translation>Apply batch</translation></message>
+        <message><source>View changes</source><translation>View changes</translation></message>
+        <message><source>Channel changes</source><translation>Channel changes</translation></message>
+        <message><source>New template</source><translation>New template</translation></message>
+        <message><source>Revision %1</source><translation>Revision %1</translation></message>
+        <message><source>Edit template</source><translation>Edit template</translation></message>
+        <message><source>Template name</source><translation>Template name</translation></message>
+        <message><source>Recording stream</source><translation>Recording stream</translation></message>
+        <message><source>High resolution</source><translation>High resolution</translation></message>
+        <message><source>Low resolution</source><translation>Low resolution</translation></message>
+        <message><source>Brightness</source><translation>Brightness</translation></message>
+        <message><source>Keep current</source><translation>Keep current</translation></message>
+        <message><source>Save template</source><translation>Save template</translation></message>
+    </context>
+    <context>
+        <name>RecordingForm</name>
+        <message><source>Continuous</source><translation>Continuous</translation></message>
+        <message><source>Manual</source><translation>Manual</translation></message>
+        <message><source>Event</source><translation>Event</translation></message>
+        <message><source>Schedule</source><translation>Schedule</translation></message>
+        <message><source>Disabled</source><translation>Disabled</translation></message>
+        <message><source>No camera bound</source><translation>No camera bound</translation></message>
+        <message><source>Source offline</source><translation>Source offline</translation></message>
+        <message><source>Waiting for policy</source><translation>Waiting for policy</translation></message>
+        <message><source>Recording</source><translation>Recording</translation></message>
+        <message><source>Waiting for event</source><translation>Waiting for event</translation></message>
+        <message><source>Outside schedule</source><translation>Outside schedule</translation></message>
+        <message><source>Waiting for manual start</source><translation>Waiting for manual start</translation></message>
+        <message><source>Recording stopped</source><translation>Recording stopped</translation></message>
+        <message><source>Recorder unavailable</source><translation>Recorder unavailable</translation></message>
+        <message><source>No recorder observation</source><translation>No recorder observation</translation></message>
+        <message><source>Policy scope</source><translation>Policy scope</translation></message>
+        <message><source>Camera</source><translation>Camera</translation></message>
+        <message><source>Group</source><translation>Group</translation></message>
+        <message><source>Policy target</source><translation>Policy target</translation></message>
+        <message><source>Edit policy</source><translation>Edit policy</translation></message>
+        <message><source>Refresh</source><translation>Refresh</translation></message>
+        <message><source>Site time zone · %1</source><translation>Site time zone · %1</translation></message>
+        <message><source>Unknown</source><translation>Unknown</translation></message>
+        <message><source>No camera groups</source><translation>No camera groups</translation></message>
+        <message><source>No observation points</source><translation>No observation points</translation></message>
+        <message><source>No group policy</source><translation>No group policy</translation></message>
+        <message><source>With audio</source><translation>With audio</translation></message>
+        <message><source>Without audio</source><translation>Without audio</translation></message>
+        <message><source>%1 s before / %2 s after</source><translation>%1 s before / %2 s after</translation></message>
+        <message><source>Recording policy</source><translation>Recording policy</translation></message>
+    </context>
+    <context>
+        <name>RecordingEditor</name>
+        <message><source>Edit interval</source><translation>Edit interval</translation></message>
+        <message><source>Update interval</source><translation>Update interval</translation></message>
+        <message><source>Cancel</source><translation>Cancel</translation></message>
+        <message><source>Mon</source><translation>Mon</translation></message>
+        <message><source>Tue</source><translation>Tue</translation></message>
+        <message><source>Wed</source><translation>Wed</translation></message>
+        <message><source>Thu</source><translation>Thu</translation></message>
+        <message><source>Fri</source><translation>Fri</translation></message>
+        <message><source>Sat</source><translation>Sat</translation></message>
+        <message><source>Sun</source><translation>Sun</translation></message>
+        <message><source>Continuous</source><translation>Continuous</translation></message>
+        <message><source>Manual</source><translation>Manual</translation></message>
+        <message><source>Event</source><translation>Event</translation></message>
+        <message><source>Audio</source><translation>Audio</translation></message>
+        <message><source>Before event (s)</source><translation>Before event (s)</translation></message>
+        <message><source>After event (s)</source><translation>After event (s)</translation></message>
+        <message><source>Priority</source><translation>Priority</translation></message>
+        <message><source>Retention (days)</source><translation>Retention (days)</translation></message>
+        <message><source>Site default</source><translation>Site default</translation></message>
+        <message><source>Weekly schedule (%1)</source><translation>Weekly schedule (%1)</translation></message>
+        <message><source>Schedule time zone</source><translation>Schedule time zone</translation></message>
+        <message><source>Remove interval</source><translation>Remove interval</translation></message>
+        <message><source>Start time</source><translation>Start time</translation></message>
+        <message><source>End time</source><translation>End time</translation></message>
+        <message><source>Add interval</source><translation>Add interval</translation></message>
+        <message><source>Save policy</source><translation>Save policy</translation></message>
+        <message><source>Confirm deletion</source><translation>Confirm deletion</translation></message>
+        <message><source>Delete policy</source><translation>Delete policy</translation></message>
+    </context>
 </TS>

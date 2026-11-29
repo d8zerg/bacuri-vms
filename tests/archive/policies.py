@@ -1,6 +1,8 @@
 """Exercise real recording decisions using an RTSP feed with numbered pixels and a microphone tone."""
 
 from contextlib import ExitStack
+from datetime import datetime, timezone
+import array
 import base64
 import json
 import os
@@ -115,6 +117,32 @@ def numbered_frames(block):
         sum((raw[off + 8 * 256 + 16 * bit + 8] > 128) << bit for bit in range(16))
         for off in range(0, len(raw), 4096)
     ]
+
+
+def check_schedule_edges(point, admin):
+    # Leave time to distribute the rule before the next whole minute.
+    start = (int(time.time() + 12) // 60 + 1) * 60
+    end = start + 60
+    local = datetime.fromtimestamp(start, timezone.utc)
+    minute = local.hour * 60 + local.minute
+    window = {"day": local.isoweekday(), "start": minute, "end": minute + 1}
+    policy_id = str(uuid.uuid4())
+    path = "recording-policies/" + policy_id
+    api("PUT", path, admin, {
+        "scope": "point", "target": point, "revision": "0", "priority": 50,
+        "rule": {**rule, "event": False, "manual": False, "zone": "UTC", "schedule": [window]},
+    })
+    wait(lambda: applied(point, policy_id, "1"), "minute schedule applied")
+    time.sleep(max(0, end + 4 - time.time()))
+    blocks = manifests(point, (start - 3) * 1_000_000)
+    assert blocks and abs(blocks[0]["begin_utc_us"] - start * 1_000_000) < 1_100_000, blocks[:1]
+    assert abs(blocks[-1]["end_utc_us"] - end * 1_000_000) < 100_000, blocks[-1:]
+    assert len(numbered_frames(blocks[0])) > 0 and len(numbered_frames(blocks[-1])) > 0
+    for block in (blocks[0], blocks[-1]):
+        samples = array.array("h", (root / "blocks" / block["block_id"] / "audio.pcm").read_bytes())
+        assert min(samples) < -100 and max(samples) > 100
+    api("DELETE", path, admin, status=204, **{"If-Match": '"1"'})
+    print("Schedule start and end verified against decoded video and PCM audio", flush=True)
 
 
 def run():
@@ -236,8 +264,6 @@ def run():
         assert all(b == (a + 1) % 65536 for a, b in zip(frames, frames[1:])), frames
         audio = [m for m in blocks if "audio" in m]
         assert len(audio) >= len(blocks) - 2, (len(audio), len(blocks))
-        import array
-
         sample = array.array("h", (root / "blocks" / audio[0]["block_id"] / "audio.pcm").read_bytes())
         assert max(sample) > 100 and min(sample) < -100
         print(
@@ -303,6 +329,7 @@ def run():
             if os.environ.get("BACURI_WORKSPACE_RESULTS")
             else None
         )
+        check_schedule_edges(point, admin)
         raw = report / "chrome" if report else None
         if raw:
             raw.mkdir(parents=True, exist_ok=True)

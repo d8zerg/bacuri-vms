@@ -1901,6 +1901,136 @@ class ShellTest : public QObject
         QVERIFY(save("node", "", {{"mode", "cpu_only"}}));
     }
 
+    void cameraFleet()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        QFile secret(shared.filePath("password"));
+        QVERIFY(secret.open(QFile::ReadOnly));
+        const QString address = "https://localhost:8443";
+        WindowGroup windows({QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45},
+                            false);
+        auto* window = windows.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        windows.engine()
+            .singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences")
+            ->setLanguage("ru");
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn(address);
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }, 45000));
+        auto* root = window->contentItem();
+        const auto click = [&](const QString& name) {
+            auto* control = item(root, name, true);
+            return control && control->isEnabled() && QMetaObject::invokeMethod(control, "click");
+        };
+        const auto field = [&](const char* name, const QString& text) {
+            auto* control = item(root, name, true);
+            return control && control->setProperty("text", text);
+        };
+        const auto stage = [&](const QString& request, const QString& ack) {
+            QFile file(shared.filePath(request));
+            if (!file.open(QFile::WriteOnly))
+                return false;
+            file.close();
+            return QTest::qWaitFor([&] { return shared.exists(ack); }, 35000);
+        };
+        window->findChild<WindowCommands*>("commandRegistry")->invoke("camera-setup");
+        QVERIFY(click("fleetSections-1"));
+        auto* batch = window->findChild<SiteAdministration*>("batchAdministration");
+        QVERIFY(batch && QTest::qWaitFor([&] { return batch->editable(); }));
+        QVERIFY(click("batchTemplates"));
+        QVERIFY(QTest::qWaitFor([&] { return item(root, "addTemplate", true); }));
+        QVERIFY(click("addTemplate"));
+        QVERIFY(field("templateName", "Entrances"));
+        selectOption(window, item(root, "templateQuality", true), 1);
+        QVERIFY(field("templateBrightness", "65"));
+        QVERIFY(click("saveTemplate"));
+        QVERIFY(QTest::qWaitFor([&] { return batch->data().value("camera-templates").toList().size() == 1; }));
+        const auto cameraTemplate = batch->data().value("camera-templates").toList().first().toMap();
+        batch->save("template", cameraTemplate.value("id").toString(),
+                    {{"name", "Stale edit"}, {"record_quality", "high"}, {"expected_revision", "0"}});
+        QVERIFY(QTest::qWaitFor([&] { return batch->cause() == "revision_conflict"; }));
+        batch->reload();
+        QVERIFY(QTest::qWaitFor([&] { return batch->editable(); }));
+        QCOMPARE(batch->data().value("camera-templates").toList().first().toMap(), cameraTemplate);
+        QVERIFY(click("selectBatchChannels"));
+        QVERIFY(QTest::qWaitFor([&] { return click("batchDiscover"); }));
+        auto* discovery = window->findChild<CameraSetup*>("batchDiscovery");
+        QVERIFY(discovery && QTest::qWaitFor([&] { return !discovery->devices().isEmpty(); }, 15000));
+        QVERIFY(field("batchUsername", "fixture") && field("batchPassword", QString::fromUtf8(secret.readAll())));
+        QVERIFY(click("inspectChannels"));
+        QVERIFY(QTest::qWaitFor([&] { return batch->channels().size() == 3; }, 15000));
+        selectOption(window, item(root, "channelGroup", true), 1);
+        capture(window, "channels", "Получить каналы");
+        QVERIFY(click("previewChannels"));
+        auto receipt = [&](const QString& channel) {
+            for (const auto& value : batch->data().value("receipts").toList()) {
+                const auto row = value.toMap();
+                if (row.value("camera").toMap().value("channel_token") == channel)
+                    return row;
+            }
+            return QVariantMap{};
+        };
+        QVERIFY(QTest::qWaitFor([&] { return batch->data().value("receipts").toList().size() == 3; }, 20000));
+        QCOMPARE(receipt("channel2").value("expected_revision"), "1");
+        QVERIFY(stage("interrupt", "interrupted"));
+        QVERIFY(click("applyBatch"));
+        QVERIFY(QTest::qWaitFor([&] { return receipt("channel2").value("state") == "failed"; }, 20000));
+        QCOMPARE(receipt("channel1").value("state"), "saved");
+        QCOMPARE(receipt("channel3").value("error"), "revision_conflict");
+        QVERIFY(!receipt("channel3").value("canApply").toBool());
+        capture(window, "partial-batch", "Повторить незавершённые");
+        QVERIFY(stage("reconnect", "reconnected"));
+        QVERIFY(click("applyBatch"));
+        QVERIFY(QTest::qWaitFor([&] { return receipt("channel2").value("revision") == "2"; }, 20000));
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return batch->editable() &&
+                       receipt("channel2").value("current").toMap().value("applied_revision") == "2";
+            },
+            30000));
+        QVERIFY(click("inspect-channel1"));
+        QVERIFY(QTest::qWaitFor([&] { return item(root, "rollbackChannel", true); }));
+        capture(window, "channel-revisions", "Версия на рекордере");
+        QVERIFY(click("rollbackChannel"));
+        QVERIFY(QTest::qWaitFor([&] { return receipt("channel1").value("state") == "rolled_back"; }, 20000));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(QTest::qWaitFor([&] { return click("fleetSections-2"); }));
+        auto* policies = window->findChild<SiteAdministration*>("recordingAdministration");
+        QVERIFY(policies && QTest::qWaitFor([&] { return policies->editable(); }));
+        QVERIFY(click("recordingScope-1"));
+        QVERIFY(click("editRecordingPolicy"));
+        QVERIFY(QTest::qWaitFor([&] { return item(root, "policyEvent", true); }));
+        QVERIFY(click("policyContinuous") && click("policyEvent") && click("policyAudio"));
+        QVERIFY(click("policySchedule") && click("scheduleDay0") && click("addScheduleInterval"));
+        QVERIFY(click("editInterval-540") && field("scheduleEnd", "19:00") && click("addScheduleInterval"));
+        capture(window, "group-policy", "Недельное расписание");
+        QVERIFY(click("saveRecordingPolicy"));
+        auto allPolicies = [&] {
+            return policies->data().value("recording-policies").toMap().value("policies").toList();
+        };
+        QVERIFY(QTest::qWaitFor([&] { return allPolicies().size() == 1; }));
+        auto duplicate = allPolicies().first().toMap();
+        for (const auto* key : {"id", "since"})
+            duplicate.remove(key);
+        duplicate["revision"] = "0";
+        policies->save("policy", policies->newId(), duplicate);
+        QVERIFY(QTest::qWaitFor([&] { return policies->cause() == "revision_conflict"; }));
+        policies->reload();
+        QVERIFY(QTest::qWaitFor([&] { return policies->editable(); }));
+        QCOMPARE(allPolicies().size(), 1);
+        QVERIFY(click("editRecordingPolicy"));
+        QVERIFY(QTest::qWaitFor([&] { return item(root, "saveRecordingPolicy", true); }));
+        QVERIFY(stage("edit-policy", "policy-edited"));
+        QVERIFY(click("saveRecordingPolicy"));
+        QVERIFY(QTest::qWaitFor([&] { return policies->cause() == "revision_conflict"; }));
+        policies->reload();
+        QVERIFY(QTest::qWaitFor([&] { return allPolicies().first().toMap().value("priority").toInt() == 45; }));
+        QVERIFY(click("editRecordingPolicy"));
+        QVERIFY(QTest::qWaitFor([&] { return click("deleteRecordingPolicy"); }));
+        QVERIFY(click("deleteRecordingPolicy"));
+        QVERIFY(QTest::qWaitFor([&] { return allPolicies().isEmpty() && policies->editable(); }));
+    }
+
     void cameraCommissioning()
     {
         const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));

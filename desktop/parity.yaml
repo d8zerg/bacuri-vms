@@ -514,6 +514,7 @@ scenarios:
     test: desktop/fleet/replacement
     material: Frames before and after the replacement
   inventory-batches:
+    status: ready
     function: inventory
     area: fleet
     role: administrator
@@ -528,6 +529,7 @@ scenarios:
     test: desktop/fleet/batches
     material: Batch result per channel
   inventory-templates:
+    status: ready
     function: inventory
     area: fleet
     role: administrator
@@ -542,6 +544,7 @@ scenarios:
     test: desktop/fleet/templates
     material: Template revision
   recording-policies:
+    status: ready
     function: recording
     area: fleet
     role: administrator

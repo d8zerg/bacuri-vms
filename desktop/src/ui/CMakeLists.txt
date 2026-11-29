@@ -18,7 +18,7 @@ qt_add_qml_module(bacuri-vms-client-ui
 )
 target_link_libraries(bacuri-vms-client-ui PUBLIC Qt6::QuickControls2 bacuri-vms-client-settingsplugin)
 set(assets brand/mark.svg assets/inter-latin.woff2 assets/inter-cyrillic.woff2 assets/Inter-LICENSE.txt icons/LICENSE.txt)
-foreach(icon play pause radio archive expand move scan-line file-down map-pin clipboard-list archive-x bell-ring cctv circle-x hard-drive layers link-2 list-filter log-in log-out monitor moon rotate-cw search settings-2 sun unplug user-round)
+foreach(icon play pause radio archive expand move scan-line file-down map-pin clipboard-list archive-x bell-ring cctv circle-x hard-drive layers link-2 list-filter log-in log-out monitor moon rotate-cw search settings-2 sun unplug user-round users-round)
     list(APPEND assets icons/${icon}.svg)
 endforeach()
 list(TRANSFORM assets PREPEND "${design_dir}/")

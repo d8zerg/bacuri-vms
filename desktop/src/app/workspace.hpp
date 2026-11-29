@@ -105,6 +105,7 @@ class Workspace : public SiteAccess
         return &registry_;
     }
     QStringList adminSites() const;
+    Q_INVOKABLE QString siteTimeZone(const QString& site) const;
     Q_INVOKABLE QString adminNode(const QString& site) const;
     QNetworkReply* inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
                                     const QJsonObject& body = {}, const QByteArray& condition = {}) override;

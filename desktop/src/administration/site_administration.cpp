@@ -8,14 +8,17 @@ namespace bacuri::vms::client
 {
 namespace
 {
-const QMap<QString, QStringList> sections{{"users", {"users"}},
-                                          {"groups", {"points", "resource-groups"}},
-                                          {"grants", {"points", "users", "resource-groups", "grants"}},
-                                          {"identity", {"users", "identity/provider"}},
-                                          {"privacy", {"points", "privacy-policies"}},
-                                          {"audit", {"points", "users", "resource-groups", "audit/search"}},
-                                          {"storage", {"points", "storage/volumes"}},
-                                          {"node", {"settings", "probe"}}};
+const QMap<QString, QStringList> sections{
+    {"users", {"users"}},
+    {"groups", {"points", "resource-groups"}},
+    {"grants", {"points", "users", "resource-groups", "grants"}},
+    {"identity", {"users", "identity/provider"}},
+    {"privacy", {"points", "privacy-policies"}},
+    {"audit", {"points", "users", "resource-groups", "audit/search"}},
+    {"storage", {"points", "storage/volumes"}},
+    {"batch", {"points", "resource-groups", "cameras", "camera-templates", "camera-batches"}},
+    {"recording", {"points", "resource-groups", "recording-policies", "storage/volumes"}},
+    {"node", {"settings", "probe"}}};
 QByteArray tag(const QString& revision)
 {
     return '"' + revision.toLatin1() + '"';
@@ -38,6 +41,10 @@ void SiteAdministration::open(QObject* source, const QString& site, const QStrin
     workspace_ = qobject_cast<SiteAccess*>(source);
     site_ = site;
     section_ = section;
+    operations_.clear();
+    drafts_.clear();
+    itemErrors_.clear();
+    batchId_ = section == "batch" ? newId() : QString{};
     nodePath_ = validMediaId(node) ? "nodes/" + node + "/acceleration" : QString{};
     data_.clear();
     reload();
@@ -48,7 +55,8 @@ void SiteAdministration::fail(const QString& code)
     emit changed();
 }
 void SiteAdministration::request(const QString& path, const QByteArray& method, const QJsonObject& body,
-                                 const QByteArray& condition, std::function<void(const QJsonDocument&)> done)
+                                 const QByteArray& condition, std::function<void(const QJsonDocument&)> done,
+                                 std::function<void(const QString&)> rejected)
 {
     auto* reply = workspace_ ? workspace_->inventoryRequest(site_, path, method, body, condition) : nullptr;
     if (!reply)
@@ -56,34 +64,41 @@ void SiteAdministration::request(const QString& path, const QByteArray& method, 
     reply_ = reply;
     cause_.clear();
     connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, done = std::move(done), method] {
-        if (reply_ != reply)
-            return;
-        reply_.clear();
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const auto bytes = reply->read(4 * 1024 * 1024 + 1);
-        if (bytes.size() > 4 * 1024 * 1024)
-            return fail("invalid_request");
-        const auto doc = QJsonDocument::fromJson(bytes);
-        if (reply->error() || status < 200 || status >= 300) {
-            if (method == "GET" && section_ == "node" && staged_.contains("settings") && status == 503) {
-                readNext();
-                return fail(doc.object().value("code").toString("media_service_unavailable"));
-            }
-            if (status == 401 || status == 403) {
-                loaded_ = false;
-                data_.clear();
-            }
-            if (status == 409 || status == 412 || (!status && method != "GET"))
-                loaded_ = false;
-            return fail(
-                doc.object().value("code").toString(status == 412 ? "revision_conflict" : "site_unreachable"));
-        }
-        if (doc.isNull() && status != 204)
-            return fail("invalid_request");
-        done(doc);
-        emit changed();
-    });
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, done = std::move(done), rejected = std::move(rejected), method] {
+                if (reply_ != reply)
+                    return;
+                reply_.clear();
+                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const auto bytes = reply->read(4 * 1024 * 1024 + 1);
+                if (bytes.size() > 4 * 1024 * 1024)
+                    return fail("invalid_request");
+                const auto doc = QJsonDocument::fromJson(bytes);
+                if (reply->error() || status < 200 || status >= 300) {
+                    if (method == "GET" && section_ == "node" && staged_.contains("settings") && status == 503) {
+                        readNext();
+                        return fail(doc.object().value("code").toString("media_service_unavailable"));
+                    }
+                    if (status == 401 || status == 403) {
+                        loaded_ = false;
+                        data_.clear();
+                        drafts_.clear();
+                        operations_.clear();
+                    } else if (rejected && status >= 400) {
+                        rejected(doc.object().value("code").toString("invalid_request"));
+                        emit changed();
+                        return;
+                    }
+                    if (status == 409 || status == 412 || (!status && method != "GET"))
+                        loaded_ = false;
+                    return fail(doc.object().value("code").toString(status == 412 ? "revision_conflict"
+                                                                                  : "site_unreachable"));
+                }
+                if (doc.isNull() && status != 204)
+                    return fail("invalid_request");
+                done(doc);
+                emit changed();
+            });
     emit changed();
 }
 void SiteAdministration::reload()
@@ -95,7 +110,10 @@ void SiteAdministration::reload()
     staged_.clear();
     revision_.clear();
     nodeSelection_.clear();
+    operations_.clear();
     reads_ = sections.value(section_);
+    if (section_ == "batch")
+        reads_.append("camera-batches/" + batchId_);
     if (section_ == "node" && nodePath_.isEmpty())
         return fail("media_service_unavailable");
     if (reads_.isEmpty() || site_.isEmpty())
@@ -115,9 +133,12 @@ void SiteAdministration::readNext()
     const QString path = section_ != "node" ? key : key == "probe" ? nodePath_ + "/probe" : nodePath_;
     request(path, key == "audit/search" ? "POST" : "GET", {}, {}, [this, key](const auto& doc) {
         const auto row = doc.object();
-        if (key == "points" && doc.isArray())
+        if (key.startsWith("camera-batches/") && doc.isArray()) {
+            staged_["receipts"] = reconcileBatch(doc.array());
+        } else if ((key == "points" || key == "cameras" || key == "camera-batches" || key == "camera-templates") &&
+                   doc.isArray())
             staged_[key] = doc.array().toVariantList();
-        else if (section_ == "node" || key == "storage/volumes") {
+        else if (section_ == "node" || key == "storage/volumes" || key == "recording-policies") {
             if (row.isEmpty())
                 return fail("invalid_request");
             staged_[key] = row.toVariantMap();
@@ -169,6 +190,16 @@ void SiteAdministration::save(const QString& op, const QString& id, const QVaria
         path = "storage/volumes";
         condition.clear();
         body["revision"] = data_.value(path).toMap().value("revision").toString();
+    } else if (section_ == "batch" && op == "template" && !id.isEmpty()) {
+        path = "camera-templates/" + id;
+        condition.clear();
+    } else if (section_ == "recording" && !id.isEmpty() && (op == "policy" || op == "removePolicy")) {
+        path = "recording-policies/" + id;
+        condition.clear();
+        if (op == "removePolicy") {
+            condition = tag(fields.value("revision").toString());
+            method = "DELETE";
+        }
     } else if (section_ == "node" && op == "node") {
         if (fields.value("mode") != "cpu_only" &&
             (fields != nodeSelection_ || !data_.value("preview").toMap().value("applicable").toBool()))
@@ -178,7 +209,8 @@ void SiteAdministration::save(const QString& op, const QString& id, const QVaria
     } else
         return fail("invalid_request");
     request(path, method, body, condition, [this, op](const auto& doc) {
-        emit saved(op, doc.object().value("data").toObject().value("id").toString());
+        emit saved(
+            op, doc.object().value("id").toString(doc.object().value("data").toObject().value("id").toString()));
         reload();
     });
 }
