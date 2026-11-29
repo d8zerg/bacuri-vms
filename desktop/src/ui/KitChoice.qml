@@ -40,6 +40,7 @@ ComboBox {
         Text {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+            textFormat: Text.PlainText
             text: choice.displayText
             font: choice.font
             color: Tokens.ink
@@ -58,6 +59,7 @@ ComboBox {
         font.weight: choice.currentIndex === index ? Font.DemiBold : Font.Normal
         padding: Tokens.space2
         contentItem: Text {
+            textFormat: Text.PlainText
             text: option.text
             font: option.font
             color: Tokens.ink

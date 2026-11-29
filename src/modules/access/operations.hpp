@@ -32,6 +32,12 @@ bool allowed(postgresql::QuerySession&, const std::string& site, const std::stri
 std::vector<std::string> granted_point_ids(postgresql::Database&, const std::string& site, const std::string& user,
                                            const std::string& action = "view", bool include_intervals = false);
 std::vector<std::string> export_point_ids(postgresql::Database&, const std::string& site, const std::string& user);
+struct ImagePermissions {
+    bool snapshot{}, preview{};
+};
+std::map<std::string, ImagePermissions> image_permissions(postgresql::QuerySession&, const std::string& site,
+                                                          const std::string& user,
+                                                          const std::vector<std::string>& points);
 std::vector<std::string> viewer_ids(postgresql::Database&, const std::string& site, const std::string& point);
 struct MaterialAccess {
     std::string point;

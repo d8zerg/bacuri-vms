@@ -127,9 +127,9 @@ After the configuration is applied, the recording process opens both profiles. `
 
 ## Control server
 
-`task control:up` starts the API at `https://localhost:8443/api/v1`. The port is set with `BACURI_HTTPS_PORT`, the permitted camera networks with a list of CIDRs in `BACURI_CAMERA_NETWORKS`. HTTPS uses Boost.Asio, Boost.Beast and OpenSSL. The "Cameras" wizard gets the profile addresses through ONVIF or accepts addresses manually. The open streams of the synthetic stand require an explicit exception by IP. The trust, exception and segment connection settings are described in the guide. [Connecting cameras](rtsp-compatibility.md#connection-wizard)
+On first start `task control:up` prompts for the server DNS name or LAN IP and saves it in `.env.site`. Set `BACURI_SITE_HOST` for unattended setup and `BACURI_SITE_NAME` for the display name. Obtain the public CA with `tools/site-compose cp core:/site-tls/site-ca.crt build/site-ca.crt`. The API is at `/api/v1` on the selected HTTPS endpoint. Manage this Compose site with `tools/site-compose`. The port is set with `BACURI_HTTPS_PORT`, the permitted camera networks with a list of CIDRs in `BACURI_CAMERA_NETWORKS`. HTTPS uses Boost.Asio, Boost.Beast and OpenSSL. The "Cameras" wizard gets the profile addresses through ONVIF or accepts addresses manually. The open streams of the synthetic stand require an explicit exception by IP. The trust, exception and segment connection settings are described in the guide. [Connecting cameras](rtsp-compatibility.md#connection-wizard)
 
-At the first start the stand creates a local certificate and separate encryption keys of the core and the recording node. The public certificate can be obtained with `docker compose exec -T core cat /identity/tls.crt` and used to verify TLS. The volume of each key must be kept together with the corresponding database. The processes run under different UIDs and pass configuration snapshots through gRPC over a Unix socket. The node restores the last applied revision from the encrypted snapshot in SQLite.
+At the first start the stand creates a local certificate and separate encryption keys of the core and the recording node. The volume of each key must be kept together with the corresponding database. The processes run under different UIDs and pass configuration snapshots through gRPC over a Unix socket. The node restores the last applied revision from the encrypted snapshot in SQLite.
 
 To create an account, use `task control:create-user USERNAME=admin ROLE=administrator` and pass the password as one line on stdin. Before the first administrator sign-in, run `task control:enroll-admin USERNAME=admin` in the local console. Open `/cameras` over trusted HTTPS, enter the password and the code, then confirm the registration and the sign-in with the WebAuthn key. For an operator, give `ROLE=operator` and grant access to a registered point with `task control:grant-point USERNAME=operator POINT=<UUID>`. To sign in, the browser sends JSON to `POST /api/v1/session` with the current HTTPS Origin. Writing the configuration uses the session cookie and the CSRF token. [Contracts and access model](adr/001-api-contracts.md)
 
@@ -137,7 +137,7 @@ The administrator opens the "Access" section at `/access`. It configures the per
 
 ## Administrator and operator workplace
 
-After `task control:up`, open the [Bacuri VMS workplace](https://localhost:8443/). The administrator has the "Cameras" section. Enter the name and the addresses of the main and secondary streams. After the configuration is applied, the client checks a fresh recording block and a frame of the secondary stream. Choose "Create a test recording", open the new fragment and confirm the result when the frame appears.
+After `task control:up`, open the Bacuri VMS workplace at the configured address. The administrator has the "Cameras" section. Enter the name and the addresses of the main and secondary streams. After the configuration is applied, the client checks a fresh recording block and a frame of the secondary stream. Choose "Create a test recording", open the new fragment and confirm the result when the frame appears.
 
 In "Monitoring" the operator selects a permitted point, watches live video and opens the recording from an alarm card. "Back to the selected alarm" returns the focus to the feed. The page address keeps the site, the point and the viewing context. For the test source the addresses inside Compose are `rtsp://rtsp-camera:8554/main` and `rtsp://rtsp-camera:8554/sub`. Accounts and permissions are granted with the commands from the "Control server" section. [Interface scenarios and verification protocol](ui.md)
 
@@ -151,7 +151,7 @@ After `task control:up`, register a camera through the registry. The recording n
 
 ## Archive search and playback
 
-After `task control:up`, open `https://localhost:8443/archive/`, sign in with a local account, choose the site, the point and the UTC bounds. Search shows a recording, a confirmed gap with its reason, a block waiting for registration and an interval with unknown coverage. "Play" opens the recording, and the "Position (UTC)" field lets you go to a frame. Search and opening are available for intervals of up to one hour. One browser can open up to 16 media sessions at a time.
+After `task control:up`, open `/archive/`, sign in with a local account, choose the site, the point and the UTC bounds. Search shows a recording, a confirmed gap with its reason, a block waiting for registration and an interval with unknown coverage. "Play" opens the recording, and the "Position (UTC)" field lets you go to a frame. Search and opening are available for intervals of up to one hour. One browser can open up to 16 media sessions at a time.
 
 The manifest includes whole H.264 blocks starting at a keyframe. When a position inside a block is selected, the player loads it and seeks to the required frame. When the interval starts or ends inside a block, widen the request to the block bounds to view this block. The session expires after five minutes or earlier when the browser session ends.
 
@@ -159,7 +159,7 @@ The manifest includes whole H.264 blocks starting at a keyframe. When a position
 
 ## Alarms and the transition to the recording
 
-After `task control:up`, open the [monitor](https://localhost:8443/monitor). The alarm feed shows the operator the last 100 alarms of the own points and is updated over WSS. Selecting an alarm opens the archive at the frame of the event. When the block is still being registered, the player checks the same interval again on "Retry".
+After `task control:up`, open the monitor at `/monitor` on the site. The alarm feed shows the operator the last 100 alarms of the own points and is updated over WSS. Selecting an alarm opens the archive at the frame of the event. When the block is still being registered, the player checks the same interval again on "Retry".
 
 The local test source creates a `motion` observation for an already configured point and binding revision. Put the point UUID instead of `POINT_UUID` and the current revision instead of `1`. Keep the message to send it again.
 
@@ -173,7 +173,7 @@ The first response is `REGISTRATION_STATE_COMMITTED`, the repeated one `REGISTRA
 
 ## Live video
 
-After `task control:up`, open the [monitor](https://localhost:8443/monitor), sign in and choose the observation point. The player starts live video, "Archive" switches to the recording. The operator needs the permission for the point. Leaving the point closes the media session. After a lost connection, press "Retry" to connect again.
+After `task control:up`, open the monitor at `/monitor` on the site, sign in and choose the observation point. The player starts live video, "Archive" switches to the recording. The operator needs the permission for the point. Leaving the point closes the media session. After a lost connection, press "Retry" to connect again.
 
 The core negotiates WebRTC over HTTPS. The `bacuri-vms-media` process gets the secondary H.264 stream from the recording node through a Unix socket and sends it to the browser over DTLS-SRTP without re-encoding. On a Linux host the browser needs a direct UDP route to the container address in the `live-media` network. The stand profile uses local ICE candidates. Viewing requires WebRTC H.264 support. The test Firefox image contains OpenH264 with a checksum check.
 

@@ -37,8 +37,9 @@ void installShellCommands(CommandRegistry& registry)
          {"settings", "Settings", "settings-2", keys(K::Preferences, K("Ctrl+,")), S::Global, P::None, always,
           trigger("settings")},
          {"find", "Find", "search", keys(K::Find), S::Global, P::None,
-          [overview](const W& w) {
-              return overview(w) && w.workspace_->signedIn() && w.workspace_->points()->count();
+          [](const W& w) {
+              return w.navigation_->page() != Navigation::Settings && w.workspace_->signedIn() &&
+                     w.workspace_->points()->count();
           },
           trigger("find")},
          {"refresh", "Refresh", "rotate-cw", keys(K::Refresh, K("F5")), S::Global, P::None,

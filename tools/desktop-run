@@ -24,7 +24,9 @@ if [ -d "$runtime/at-spi" ]; then
 fi
 bus_dir=$(mktemp -d "$runtime/bacuri-desktop.XXXXXX")
 proxy=
+system_proxy=
 cleanup() {
+    if [ -n "$system_proxy" ]; then kill "$system_proxy" 2>/dev/null || :; wait "$system_proxy" 2>/dev/null || :; fi
     if [ -n "$proxy" ]; then kill "$proxy" 2>/dev/null || :; wait "$proxy" 2>/dev/null || :; fi
     rm -rf "$bus_dir"
 }
@@ -48,6 +50,22 @@ for attempt in $(seq 100); do
     sleep 0.02
 done
 test -S "$bus_dir/bus"
+if [ -S /run/dbus/system_bus_socket ]; then
+    avahi=org.freedesktop.Avahi
+    xdg-dbus-proxy unix:path=/run/dbus/system_bus_socket "$bus_dir/system" --filter \
+        "--call=$avahi=$avahi.Server2.ServiceBrowserPrepare" "--call=$avahi=$avahi.Server.ResolveService" \
+        "--call=$avahi=$avahi.ServiceBrowser.Start" "--call=$avahi=$avahi.ServiceBrowser.Free" \
+        "--broadcast=$avahi=$avahi.ServiceBrowser.*" &
+    system_proxy=$!
+    for attempt in $(seq 100); do [ ! -S "$bus_dir/system" ] || break; sleep 0.02; done
+    if [ -S "$bus_dir/system" ]; then
+        set -- -e DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/bacuri-system-bus -v "$bus_dir/system:/tmp/bacuri-system-bus" "$@"
+    fi
+fi
+if [ -S /run/avahi-daemon/socket ]; then set -- -v /run/avahi-daemon/socket:/run/avahi-daemon/socket:ro "$@"; fi
+if [ -f /etc/ssl/certs/ca-certificates.crt ]; then
+    set -- -v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro "$@"
+fi
 docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" \
     -e DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/bacuri-session-bus -v "$bus_dir/bus:/tmp/bacuri-session-bus" \
     -e XDG_CONFIG_HOME=/tmp/bacuri-config -e XDG_CURRENT_DESKTOP \

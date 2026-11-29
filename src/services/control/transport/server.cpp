@@ -1,5 +1,6 @@
 #include "modules/events/alert_json.hpp"
 #include "services/control/transport/server.hpp"
+#include "services/control/transport/site_discovery.hpp"
 #include "services/control/transport/https.hpp"
 #include "modules/events/video_rules.hpp"
 #include "modules/inventory/telemetry.hpp"
@@ -355,7 +356,25 @@ void serve()
     ArchiveCatalog catalog{{setting("BACURI_SITE_ID"), setting("BACURI_NODE_ID")}};
     MediaAuthority authority;
     Observations observations;
-    const Sessions sessions{key, origin};
+    std::unique_ptr<GUri, decltype(&g_uri_unref)> uri{g_uri_parse(origin.c_str(), G_URI_FLAGS_NONE, nullptr),
+                                                      g_uri_unref};
+    if (!uri || !g_uri_get_host(uri.get()))
+        throw std::runtime_error("Invalid site origin");
+    const std::string host = g_uri_get_host(uri.get());
+    const auto browser_host = optional_setting("BACURI_BROWSER_HOST").value_or(host);
+    auto browser_origin = origin;
+    if (browser_host != host) {
+        const auto port = g_uri_get_port(uri.get());
+        browser_origin = "https://" + browser_host + (port < 0 || port == 443 ? "" : ":" + std::to_string(port));
+    }
+    std::jthread discovery;
+    std::unique_ptr<GInetAddress, decltype(&g_object_unref)> ip{g_inet_address_new_from_string(host.c_str()),
+                                                                g_object_unref};
+    if (host != "localhost" && !host.ends_with(".localhost") && (!ip || !g_inet_address_get_is_loopback(ip.get())))
+        discovery =
+            std::jthread(publish_site, origin, browser_host,
+                         optional_setting("BACURI_DISCOVERY_NAME").value_or(host), setting("BACURI_SITE_ID"));
+    const Sessions sessions{key, browser_origin};
     std::jthread identities{[&](const std::stop_token& stop) { access::refresh_identities(stop, key); }};
     const Playback playback{sessions, key};
     auto networks = CameraNetworks::configured();
@@ -386,7 +405,16 @@ void serve()
             if (req.version() == 11 && (req.count(http::field::host) != 1 || req[http::field::host].empty())) {
                 throw Failure{ErrorCode::invalid_request};
             }
-            route(req, res, peer, sessions, registry, playback, key, origin);
+            const std::string_view target{req.target()};
+            if (browser_origin != origin && req.method() == http::verb::get &&
+                req[http::field::host] == std::string_view(origin).substr(8) &&
+                workspace_page(target.substr(0, target.find('?')))) {
+                res.result(http::status::temporary_redirect);
+                res.set(http::field::location, browser_origin + std::string(target));
+                res.set(http::field::cache_control, "no-store");
+            } else {
+                route(req, res, peer, sessions, registry, playback, key, browser_origin);
+            }
         } catch (const HttpProblem& failure) {
             problem(res, failure);
         } catch (const Failure& failure) {

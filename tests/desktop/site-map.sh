@@ -10,18 +10,18 @@ rm -f "$out/url" "$out/report.json" "$out/window.png"
 user="map-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 password="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 printf '%s\n' "$password" | docker compose exec -T core /opt/bacuri/bacuri-vms-core create-user "$user" operator >/dev/null
-docker compose exec -T core cat /identity/tls.crt > "$out/site.crt"
+. tests/desktop/running-site.sh
 
-client=$(docker run -d --network host --gpus all --device /dev/dri --group-add "${BACURI_VIDEO_GID:-44}" \
+client=$(site_container -d --network host --gpus all --device /dev/dri --group-add "${BACURI_VIDEO_GID:-44}" \
   --group-add "${BACURI_RENDER_GID:-991}" --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace \
   -e DISPLAY="${DISPLAY:-:0}" -e XAUTHORITY=/tmp/bacuri-xauthority -e QT_QPA_PLATFORM=xcb \
   -e NVIDIA_DRIVER_CAPABILITIES=graphics,video,compute,utility -e BACURI_SIGNIN_URL_FILE="$out/url" \
   -e XDG_RUNTIME_DIR=/tmp -v /tmp/.X11-unix:/tmp/.X11-unix:ro -v "${XAUTHORITY:-/dev/null}:/tmp/bacuri-xauthority:ro" \
   bacuri-vms-desktop build/desktop/gcc/bacuri-vms-client-bench \
   --source build/desktop/reference/h264-1080p25.mp4 --codec h264 --cells 4 --seconds 14 \
-  --site https://localhost:8443 --ca "$out/site.crt" --browser tests/desktop/hand-over-url \
+  --site "$site_origin" --ca "$out/site.crt" --browser tests/desktop/hand-over-url \
   --screenshot "$out/window.png" --report "$out/report.json")
-docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/$out:/out" \
+site_container --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/$out:/out" \
   -v "$PWD/tests/desktop/browser.mjs:/workspace/web/client/desktop-browser.mjs:ro" \
   -e URL_FILE=/out/url -e USERNAME="$user" -e PASSWORD="$password" -e ACTION=allow \
   bacuri-vms-ui-kit-check node desktop-browser.mjs

@@ -60,6 +60,7 @@ def check(http, query, login, user):
     status, headers, session = exchange(http, code(http, browser, challenge), verifier)
     assert status == 201, (status, session)
     assert headers.get("Cache-Control") == "no-store" and "Set-Cookie" not in headers
+    assert session["api_major"] == 1
     assert session["token"].startswith("d1.") and "csrf_token" not in session
     assert [role["role"] for role in session["site_roles"]] == ["operator"]
     desktop = {"Authorization": "Bearer " + session["token"]}

@@ -152,7 +152,8 @@ def main():
             wait(lambda: "Full screen" in announcements)
             press(selected)
             listener.deregister("object:announcement")
-            press(named("Settings", Atspi.Role.PUSH_BUTTON))
+            press(named("Window menu", Atspi.Role.PUSH_BUTTON))
+            press(named("Settings", Atspi.Role.MENU_ITEM))
             en = named("English", Atspi.Role.RADIO_BUTTON)
             ru = named("Русский", Atspi.Role.RADIO_BUTTON)
             def checked(node):
@@ -177,7 +178,7 @@ def main():
             wait(recording)
             press(shortcuts)
             press(back)
-            named("Настройки", Atspi.Role.PUSH_BUTTON)
+            named("Меню окна", Atspi.Role.PUSH_BUTTON)
             Path(report).write_text(json.dumps({"bridge":"AT-SPI2","names":names,"selected":"Русский","announcements":announcements},
                                               ensure_ascii=False, indent=2)+"\n")
         finally:

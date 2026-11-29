@@ -24,6 +24,14 @@ bool has_binding(postgresql::Database&, const std::string& site, const std::stri
 bool lock_camera_revision(postgresql::Database&, const std::string& site, const std::string& point,
                           const std::string& device, const std::string& revision);
 
+struct SitePreferences {
+    std::string time_zone, keymap, revision;
+};
+std::map<std::string, SitePreferences> site_preferences(postgresql::QuerySession&,
+                                                        const std::vector<std::string>& sites);
+std::optional<std::string> publish_keymap(postgresql::QuerySession&, const std::string& site,
+                                          const std::string& bindings, const std::string& revision);
+
 struct NodeAcceleration {
     domain::AccelerationSettings settings;
     std::int64_t revision{};

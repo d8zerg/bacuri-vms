@@ -16,6 +16,16 @@ mkdir -p "$BACURI_ACCESS_STAND/keycloak"
 touch "$BACURI_ACCESS_STAND/keycloak/realm.json"
 "${project[@]}" run --rm --no-deps -T --user "$(id -u):$(id -g)" runner python3 tests/access/realm.py
 "${project[@]}" up -d --wait postgres keycloak rtsp-camera playback-chrome
+# The loopback belongs to the machine running Chromium. Serve only the test callback there.
+"${project[@]}" exec -d -T playback-chrome sh -ec '
+    dir=$(mktemp -d)
+    echo "Desktop callback" >"$dir/callback"
+    cd "$dir"
+    exec python3 -c "import http.server as h
+h.SimpleHTTPRequestHandler.extensions_map = {\"\": \"text/plain\"}
+h.HTTPServer((\"127.0.0.1\",49152), h.SimpleHTTPRequestHandler).serve_forever()" >/dev/null 2>&1
+'
+
 "${project[@]}" run --rm --use-aliases --no-deps -T --user "$(id -u):$(id -g)" runner sh tests/check-control.sh "${1:-gcc-debug}" access &
 runner=$!
 while kill -0 "$runner" 2>/dev/null && ! test -f "$BACURI_ACCESS_STAND/outage"; do sleep 1; done

@@ -7,6 +7,7 @@ add_executable(bacuri-vms-core
     transport/https.cpp
     transport/node_probe.cpp
     transport/node_settings.cpp
+    transport/site_discovery.cpp
     transport/server.cpp)
 target_link_libraries(bacuri-vms-core PRIVATE bacuri-acceleration-settings bacuri-vms-export bacuri-vms-configuration-recovery bacuri-vms-investigations
     bacuri-vms-access bacuri-vms-events bacuri-vms-inventory bacuri-vms-maps

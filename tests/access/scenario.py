@@ -3,7 +3,7 @@
 from contextlib import ExitStack
 from pathlib import Path
 from urllib.error import URLError
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 import hmac
 import json
@@ -16,6 +16,7 @@ import time
 import uuid
 
 sys.path[:0] = [str(Path("tests") / name) for name in ("control", "archive", "live")]
+import desktop_session
 import registry as c
 import playback
 import streaming
@@ -82,8 +83,16 @@ def enabled(value):
         assert reply.status == 204
 
 
-def corporate(name, accepted=True, otp=False):
-    with browser_session("chrome", None, "/monitor") as (call, _):
+def corporate(name, accepted=True, otp=False, desktop=False):
+    path = "/monitor"
+    if desktop:
+        verifier, challenge = desktop_session.pkce()
+        state = uuid.uuid4().hex
+        path = "/desktop-sign-in?" + urlencode({
+            "code_challenge": challenge, "code_challenge_method": "S256",
+            "redirect_uri": desktop_session.REDIRECT, "state": state,
+        })
+    with browser_session("chrome", None, path) as (call, _):
 
         def js(script, args=None):
             return call("POST", "/execute/sync", {"script": script, "args": args or []})
@@ -121,11 +130,15 @@ def corporate(name, accepted=True, otp=False):
                 "unbound identity or absent MFA",
             )
             return None
-        wait(
-            lambda: js("return location.pathname==='/monitor' && !!document.querySelector('.ws-brand')"),
-            15,
-            "corporate Bacuri session",
-        )
+        if desktop:
+            wait(lambda: js("return location.pathname==='/desktop-sign-in' && !!document.querySelector('.ws-actions button')"),
+                 15, "desktop confirmation after Keycloak")
+        else:
+            wait(
+                lambda: js("return location.pathname==='/monitor' && !!document.querySelector('.ws-brand')"),
+                15,
+                "corporate Bacuri session",
+            )
         identity = call(
             "POST",
             "/execute/async",
@@ -136,7 +149,49 @@ def corporate(name, accepted=True, otp=False):
         )
         cookie = call("GET", "/cookie/__Host-bacuri_session")
         assert cookie["httpOnly"] and cookie["secure"]
-        return {"Cookie": cookie["name"] + "=" + cookie["value"], "X-CSRF-Token": identity["csrf_token"]}
+        browser = {"Cookie": cookie["name"] + "=" + cookie["value"], "X-CSRF-Token": identity["csrf_token"]}
+        if desktop:
+            allow = call("POST", "/element", {"using": "css selector", "value": "main.ws-login .ws-actions button"})
+            call("POST", "/element/" + next(iter(allow.values())) + "/click", {})
+            try:
+                wait(lambda: call("GET", "/url").startswith(desktop_session.REDIRECT + "?"), 10, "desktop loopback")
+            except AssertionError:
+                raise AssertionError(js("return [location.pathname,document.title,document.querySelector('[role=alert]')?.textContent,document.querySelector('[role=status]')?.textContent]")) from None
+            callback = parse_qs(urlsplit(call("GET", "/url")).query)
+            assert callback["state"] == [state]
+            session = check(201, desktop_session.exchange(c.http, callback["code"][0], verifier))
+            assert session["api_major"] == 1 and session["user_id"] == identity["user_id"]
+            return browser, {"Authorization": "Bearer " + session["token"]}
+        return browser
+
+
+def local_desktop_during_outage():
+    _, challenge = desktop_session.pkce()
+    query = urlencode({"code_challenge": challenge, "code_challenge_method": "S256",
+                       "redirect_uri": desktop_session.REDIRECT, "state": uuid.uuid4().hex})
+    with browser_session("chrome", None, "/desktop-sign-in?" + query) as (call, _):
+        def js(script, *args):
+            return call("POST", "/execute/sync", {"script": script, "args": list(args)})
+        wait(lambda: js("const a=document.querySelector('a[href*=oidc]');if(a){a.click();return true}"),
+             10, "corporate sign-in link")
+        wait(lambda: js("return !!new URLSearchParams(location.search).get('sign_in_error') && "
+                        "!!document.querySelector('#login-notice')?.textContent && "
+                        "!!document.querySelector('input[name=password]')"),
+             15, "provider error and local sign-in form")
+        js("document.querySelector('input[name=username]').value=arguments[0];"
+           "document.querySelector('input[name=password]').value=arguments[1];"
+           "document.querySelector('form').requestSubmit()", "operator", c.PASSWORD)
+        wait(lambda: js("return location.pathname==='/desktop-sign-in' && "
+                        "!!document.querySelector('main.ws-login .ws-actions button')"),
+             10, "local desktop confirmation during provider outage")
+
+
+def desktop_from(browser):
+    verifier, challenge = desktop_session.pkce()
+    value = desktop_session.code(c.http, browser, challenge)
+    session = check(201, desktop_session.exchange(c.http, value, verifier))
+    assert session["api_major"] == 1
+    return {"Authorization": "Bearer " + session["token"]}
 
 
 def run():
@@ -211,7 +266,7 @@ def run():
         corporate_admin = corporate("mfa-admin", otp=True)
         check(200, c.http("GET", BASE + "users", headers=corporate_admin))
         check(204, c.http("DELETE", "session", headers=corporate_admin))
-        remote = corporate("operator")
+        remote, desktop = corporate("operator", desktop=True)
         issued = time.monotonic()
         with browser_session("chrome", admin, "/access") as (call, _):
             wait(
@@ -382,11 +437,13 @@ def run():
         print("Checking renewal before blocking the corporate subject in Keycloak", flush=True)
         time.sleep(max(0, issued + 56 - time.monotonic()))
         check(200, c.http("GET", "session", headers=remote))
+        check(200, c.http("GET", "session", headers=desktop, origin=False))
         with VideoLink("chrome") as link, browser_session("chrome", remote, f"/monitor?point={point}&mode=archive") as (call, _):
             streaming.linked(call, link)
             started = time.monotonic()
             enabled(False)
             wait(lambda: c.http("GET", "session", headers=remote)[0] == 401, 59, "Keycloak block deadline")
+            check(401, c.http("GET", "session", headers=desktop, origin=False))
             elapsed = time.monotonic() - started
             assert elapsed <= 60
             time.sleep(5.3)
@@ -399,13 +456,17 @@ def run():
         check(200, c.http("GET", "session", headers=local))
         enabled(True)
         remote = corporate("operator")
+        desktop = desktop_from(remote)
+        check(204, c.http("DELETE", "session", headers=remote))
+        check(200, c.http("GET", "session", headers=desktop, origin=False))
         Path("/stand/outage").touch()
         wait(lambda: Path("/stand/offline").exists(), 30, "provider stopped")
         assert not ready()
         check(503, c.http("GET", "session/oidc/start"))
+        local_desktop_during_outage()
         c.login("admin")
         wait(
-            lambda: c.http("GET", "session", headers=remote)[0] == 401,
+            lambda: c.http("GET", "session", headers=desktop, origin=False)[0] == 401,
             60,
             "offline corporate session expired",
         )

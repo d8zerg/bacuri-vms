@@ -11,6 +11,31 @@ QString message(const char* source)
 {
     return QCoreApplication::translate("Shell", source);
 }
+// Coverage can change its clock estimate inside a recording block. The playback endpoint
+// authorizes whole blocks, so present each contiguous recorded range as one playable interval.
+QVariantList displayIntervals(const QJsonArray& items)
+{
+    QVariantList result;
+    for (const auto& value : items) {
+        const auto row = value.toObject();
+        const auto interval = row.value("interval").toObject();
+        if (row.value("state") == "recorded" && !result.isEmpty()) {
+            auto previous = result.last().toMap();
+            auto range = previous.value("interval").toMap();
+            if (previous.value("state") == "recorded" &&
+                range.value("end").toString() == interval.value("start").toString()) {
+                range["end"] = interval.value("end").toString();
+                previous["interval"] = range;
+                result.last() = previous;
+                continue;
+            }
+        }
+        result.append(QVariantMap{{"state", row.value("state").toString()},
+                                  {"interval", interval.toVariantMap()},
+                                  {"reason", row.value("reason").toString()}});
+    }
+    return result;
+}
 } // namespace
 void ArchiveCommands::open(const CommandInput& input, bool showIntervals)
 {
@@ -25,8 +50,11 @@ void ArchiveCommands::open(const CommandInput& input, bool showIntervals)
     data["at"] = at;
     if (showIntervals)
         context_.tool("intervals", data);
-    auto* reply = context_.site().pointRequest(
-        id, "archive", QUrlQuery{{"start", at}, {"end", from.addSecs(60).toUTC().toString(Qt::ISODateWithMs)}});
+    auto* reply =
+        context_.site().pointRequest(id, "archive",
+                                     QUrlQuery{{"presentation", "masked"},
+                                               {"start", at},
+                                               {"end", from.addSecs(60).toUTC().toString(Qt::ISODateWithMs)}});
     if (!reply) {
         context_.feedback(message("This action is unavailable."));
         return;
@@ -47,7 +75,7 @@ void ArchiveCommands::open(const CommandInput& input, bool showIntervals)
             return;
         }
         setTime(at);
-        emit loaded(id, at, rows.toArray().toVariantList());
+        emit loaded(id, at, displayIntervals(rows.toArray()));
     });
 }
 ArchiveCommands::~ArchiveCommands()

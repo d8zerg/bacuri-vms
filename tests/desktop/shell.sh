@@ -67,13 +67,23 @@ if [ "$scale" = 1 ]; then
     export BACURI_TEST_PEER="$(dirname "$binary")/bacuri-preview-test-peer"
     export BACURI_COMMAND_FILES="$temp/files" BACURI_EXPORT_DIRECTORY="$temp/files" BACURI_CAPTURE_DIRECTORY="$temp/files"
     mkdir -p "$BACURI_COMMAND_FILES"
-    python3 "$(dirname "$0")/workspace_site.py" "$BACURI_TEST_CA" "$temp/site.key" > "$temp/origin" &
+    gst-launch-1.0 -qe videotestsrc num-buffers=150 ! video/x-raw,width=320,height=180,framerate=25/1 \
+        ! x264enc key-int-max=25 bframes=0 speed-preset=ultrafast ! h264parse ! mp4mux fragment-duration=1000 \
+        ! filesink location="$BACURI_COMMAND_FILES/recording.mp4"
+    python3 "$(dirname "$0")/workspace_site.py" "$BACURI_TEST_CA" "$temp/site.key" 28443 > "$temp/origin" &
     server=$!
     trap 'publish; kill "$portal_pid" "$server" 2>/dev/null || :; wait "$server" 2>/dev/null || :; rm -rf "$temp"' EXIT
     for iteration in $(seq 100); do [ -s "$temp/origin" ] && break; sleep 0.05; done
     BACURI_TEST_SITE=$(cat "$temp/origin")
     export BACURI_TEST_SITE
-    run commandTimes commandProfiles siteSession commandWorkflow largePalette
+    run commandTimes commandProfiles siteSession commandWorkflow largePalette archiveTransport
+    python3 "$(dirname "$0")/workspace_site.py" "$BACURI_TEST_CA" "$temp/site.key" 28444 > "$temp/other-origin" &
+    other=$!
+    trap 'publish; kill "$portal_pid" "$server" "$other" 2>/dev/null || :; wait "$server" "$other" 2>/dev/null || :; rm -rf "$temp"' EXIT
+    for iteration in $(seq 100); do [ -s "$temp/other-origin" ] && break; sleep 0.05; done
+    BACURI_TEST_OTHER_SITE=$(cat "$temp/other-origin")
+    export BACURI_TEST_OTHER_SITE
+    run serverWindows
     xvfb-run -a python3 "$(dirname "$0")/atspi.py" "$(dirname "$binary")/bacuri-vms-client-catalog" "$BACURI_SHELL_REPORT/atspi.json"
 fi
 if [ "$scale" != workstation ]; then

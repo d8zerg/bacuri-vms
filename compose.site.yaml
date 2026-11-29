@@ -1,0 +1,31 @@
+services:
+  site-mdns:
+    profiles: ["control"]
+    build: {context: ., target: site-mdns}
+    network_mode: host
+    environment: {BACURI_SITE_ID: "${BACURI_SITE_ID}"}
+    volumes: [discovery-bus:/run/bacuri-discovery]
+  control-init:
+    environment:
+      BACURI_SITE_HOST: ${BACURI_SITE_HOST:?select the site endpoint}
+    volumes:
+      - ./build/gcc-debug:/opt/bacuri:ro
+      - site-tls:/site-tls
+  core:
+    environment:
+      DBUS_SYSTEM_BUS_ADDRESS: unix:path=/run/bacuri-discovery/bus
+      BACURI_ORIGIN: https://${BACURI_SITE_AUTHORITY}:${BACURI_HTTPS_PORT:-8443}
+      BACURI_BROWSER_HOST: ${BACURI_BROWSER_HOST}
+      BACURI_DISCOVERY_NAME: ${BACURI_DISCOVERY_NAME}
+      BACURI_TLS_CERT: /site-tls/tls.crt
+      BACURI_TLS_KEY: /site-tls/tls.key
+    volumes:
+      - site-tls:/site-tls:ro
+      - discovery-bus:/run/bacuri-discovery:ro
+    ports: !override
+      - "${BACURI_HTTPS_PORT:-8443}:8443"
+    healthcheck:
+      test: ["CMD-SHELL", "openssl s_client -connect 127.0.0.1:8443 -verify_return_error -CAfile /site-tls/site-ca.crt </dev/null >/dev/null 2>&1"]
+volumes:
+  site-tls:
+  discovery-bus:

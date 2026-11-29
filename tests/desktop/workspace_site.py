@@ -12,6 +12,7 @@ from hashlib import sha1
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from time import monotonic, sleep
+from struct import unpack_from
 from urllib.parse import parse_qs, urlsplit
 
 
@@ -19,6 +20,7 @@ site_id = "00000000-0000-4000-8000-000000000001"
 point = "00000000-0000-4000-8000-000000000003"
 point_path = f"/api/v1/sites/{site_id}/points/{point}"
 second_site = "00000000-0000-4000-8000-000000000004"
+archive_ids = [str(uuid.uuid4()), str(uuid.uuid4())]
 
 
 files = Path(os.environ["BACURI_COMMAND_FILES"])
@@ -97,8 +99,13 @@ class Site(BaseHTTPRequestHandler):
                 if not self.headers.get("Idempotency-Key") or body.get("accept_masked") is not True:
                     return self.respond(400, {})
                 sid = str(uuid.uuid4())
+                if body.get("mode") == "archive":
+                    if (files / "delay-archive").exists():
+                        sleep(.4)
+                    self.server.archives[sid] = body["interval"]
+                    (files / "archive-created").write_text(sid)
                 self.server.media[sid] = None
-                return self.respond(201, {"id": sid, "video": {"codec": "h264"}, "expires_at":
+                return self.respond(201, {"id": sid, "point_id": point, "selection": body, "video": {"codec": "h264"}, "expires_at":
                                     (datetime.now(UTC) + timedelta(minutes=1)).isoformat()})
             if self.path == point_path + "/snapshot-receipts" and body.get("access_revision") == "1":
                 if body.get("width") == 320 and body.get("height") == 180 and len(body.get("sha256_rgba8","")) == 64:
@@ -119,9 +126,10 @@ class Site(BaseHTTPRequestHandler):
         if self.path != "/api/v1/session/desktop" or body.get("code") != "test-code":
             return self.respond(400, {})
         self.server.active = True
-        self.respond(201, {"token": self.server.token, "site_roles": [{"site_id": site_id, "role": "operator", "time_zone": "Europe/Moscow"}, {"site_id": second_site, "role": "viewer"}],
+        self.server.session = {"site_roles": [{"site_id": site_id, "role": "operator", "time_zone": "Europe/Moscow"}, {"site_id": second_site, "role": "viewer"}],
                            "user_id": "00000000-0000-4000-8000-000000000002",
-                           "expires_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat()})
+                           "expires_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat()}
+        self.respond(201, {"token": self.server.token, "api_major": 2 if (files / "incompatible").exists() else 1, **self.server.session})
 
     def authorized(self):
         return self.server.active and self.headers.get("Authorization") == "Bearer " + self.server.token
@@ -129,6 +137,28 @@ class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.authorized():
             return self.respond(401, {})
+        if self.path == "/api/v1/session":
+            if (files / "session-expired").exists():
+                return self.respond(401, {"code": "unauthenticated"})
+            if (files / "site-offline").exists():
+                self.close_connection = True
+                return
+            return self.respond(200, self.server.session)
+        path = self.path.split("/")
+        if len(path) >= 6 and path[3] == "media-sessions" and path[4] in self.server.archives:
+            if (files / "archive-revoked").exists():
+                return self.respond(410, {"code": "media_session_closed"})
+            if path[5:] == ["manifest"]:
+                start = datetime.fromisoformat(self.server.archives[path[4]]["start"])
+                bounds = [(start + timedelta(seconds=s)).isoformat().replace("+00:00", "Z") for s in (0, 1, 6)]
+                return self.respond(200, {"mime_type": "video/mp4", "parts": [
+                    {"init_id": site_id, "media_id": media, "codec": "h264",
+                     "interval": {"start": bounds[i], "end": bounds[i+1]}}
+                    for i, media in enumerate(archive_ids)]})
+            if path[5:] == ["parts", site_id]:
+                return self.send_body(200, "video/mp4", self.server.init)
+            if len(path) == 7 and path[5] == "parts" and path[6] in archive_ids:
+                return self.send_body(200, "video/mp4", self.server.fragments[archive_ids.index(path[6])])
         if self.path == point_path + "/ptz":
             actions = [{"command": "preset_goto", "target": f"position-{i}", "label": f"Position {i}"} for i in range(1, 10)]
             return self.respond(200, {"device_id": "device", "actions": actions, "inputs": [], "history": []})
@@ -164,6 +194,8 @@ class Site(BaseHTTPRequestHandler):
     def do_DELETE(self):
         sid = self.path.split("/")[-1]
         if self.authorized() and self.path == f"/api/v1/media-sessions/{sid}" and sid in self.server.media:
+            if self.server.archives.pop(sid, None) is not None:
+                (files / ("released-" + sid)).touch()
             peer = self.server.media.pop(sid)
             if peer:
                 peer.stdin.close()
@@ -175,12 +207,26 @@ class Site(BaseHTTPRequestHandler):
         self.respond(204, None)
 
 
-with ThreadingHTTPServer(("127.0.0.1", 0), Site) as site:
+with ThreadingHTTPServer(("127.0.0.1", int(sys.argv[3]) if len(sys.argv) > 3 else 0), Site) as site:
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(sys.argv[1], sys.argv[2])
     site.socket = tls.wrap_socket(site.socket, server_side=True)
-    site.token = "d1." + "a" * 64
+    site.token = "d1." + f"{site.server_port:064x}"
     site.media = {}
+    site.archives = {}
+    recording = (files / "recording.mp4").read_bytes()
+    offset = 0
+    fragments = []
+    while offset < len(recording):
+        size = unpack_from(">I", recording, offset)[0]
+        assert 8 <= size <= len(recording) - offset
+        if recording[offset+4:offset+8] == b"moof":
+            fragments.append(offset)
+        offset += size
+    assert len(fragments) >= 2
+    first, second = fragments[:2]
+    site.init = recording[:first]
+    site.fragments = [recording[first:second], recording[second:]]
     site.active = False
     site.reads = 0
     print(f"https://127.0.0.1:{site.server_port}", flush=True)

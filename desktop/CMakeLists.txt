@@ -13,7 +13,7 @@ add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conver
 include(CTest)
 find_package(Qt6 6.8 REQUIRED COMPONENTS WebSockets Concurrent DBus Gui Network OpenGL Qml Quick QuickControls2)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.26 gstreamer-video-1.0 gstreamer-webrtc-1.0 gstreamer-sdp-1.0)
+pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.26 gstreamer-app-1.0 gstreamer-video-1.0 gstreamer-webrtc-1.0 gstreamer-sdp-1.0)
 find_package(QMapLibre 3.0 REQUIRED COMPONENTS Core)
 qt_standard_project_setup(REQUIRES 6.8)
 

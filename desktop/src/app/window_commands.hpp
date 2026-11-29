@@ -10,6 +10,7 @@
 #include <QShortcut>
 #include <QTimer>
 #include <QScreen>
+#include <optional>
 
 namespace bacuri::vms::client
 {
@@ -25,6 +26,7 @@ class WindowCommands : public QObject, private WindowContext
     Q_PROPERTY(QVariantList ptzOptions READ ptzOptions NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList presets READ presets NOTIFY changed FINAL)
     Q_PROPERTY(bool hints READ hints NOTIFY hintsChanged FINAL)
+    Q_PROPERTY(bool playerFullScreen READ playerFullScreen NOTIFY playerFullScreenChanged FINAL)
     Q_PROPERTY(QString archiveTime READ archiveTime NOTIFY archiveTimeChanged FINAL)
     Q_PROPERTY(QVariantMap layout READ layout NOTIFY layoutChanged FINAL)
   public:
@@ -35,6 +37,11 @@ class WindowCommands : public QObject, private WindowContext
         return frame_;
     }
     Q_INVOKABLE void publishKeymap();
+    bool playerFullScreen() const
+    {
+        return fullScreenOrigin_.has_value();
+    }
+    Q_INVOKABLE void leavePlayerFullScreen();
     bool hints() const
     {
         return hints_;
@@ -98,6 +105,7 @@ class WindowCommands : public QObject, private WindowContext
     }
   signals:
     void hintsChanged();
+    void playerFullScreenChanged();
     void triggered(QString id);
     void tool(QString kind, QVariantMap data) override;
     void pointChosen(QString id, bool live);
@@ -129,6 +137,7 @@ class WindowCommands : public QObject, private WindowContext
         QPointer<QScreen> screen;
         QRect geometry;
         QWindow::Visibility visibility;
+        std::optional<QWindow::Visibility> fullScreenOrigin;
         QVariantMap layout;
         QString archiveTime;
         QString alert;
@@ -159,7 +168,7 @@ class WindowCommands : public QObject, private WindowContext
     QSet<QString> customized_;
     CommandRegistry* catalog_{};
     QString profile_;
-    QWindow::Visibility previousVisibility_{QWindow::Windowed};
+    std::optional<QWindow::Visibility> fullScreenOrigin_;
     mutable ArchiveCommands archive_{*this};
     mutable LiveCommands live_{*this};
 };

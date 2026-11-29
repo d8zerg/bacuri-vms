@@ -93,6 +93,22 @@ std::vector<std::string> export_point_ids(postgresql::Database& db, const std::s
 {
     return granted_point_ids(db, site, user, "export", true);
 }
+std::map<std::string, ImagePermissions> image_permissions(postgresql::QuerySession& db, const std::string& site,
+                                                          const std::string& user,
+                                                          const std::vector<std::string>& points)
+{
+    std::map<std::string, ImagePermissions> result;
+    if (points.empty())
+        return result;
+    auto rows =
+        db.exec("SELECT point,bacuri_access.can_use($1,$2,point,'export',NULL,NULL,'export') "
+                "AND bacuri_access.can_use($1,$2,point,'view',NULL,NULL,''),"
+                "bacuri_access.can_use($1,$2,point,'view',NULL,NULL,'thumbnail') FROM unnest($3::uuid[]) AS point",
+                {site, user, postgresql::array_parameter(points)});
+    for (int i = 0; i < rows.size(); ++i)
+        result.emplace(rows.get(i), ImagePermissions{rows.get(i, 1) == "t", rows.get(i, 2) == "t"});
+    return result;
+}
 std::vector<std::string> viewer_ids(postgresql::Database& db, const std::string& site, const std::string& point)
 {
     return db
@@ -171,8 +187,9 @@ std::optional<ExportLease> export_lease(postgresql::Database& db, const std::str
     auto rows =
         db.exec(R"sql(
         SELECT g.site_id,g.point_id,least(1000,floor(extract(epoch FROM
-            least(b.expires_at,b.last_active+interval '30 minutes',b.oidc_until)-clock_timestamp())*1000))::bigint
-        FROM bacuri_access.browser_sessions b JOIN bacuri_access.effective_grants g USING(user_id)
+            least(b.expires_at,b.last_active+interval '30 minutes',oidc.valid_until)-clock_timestamp())*1000))::bigint
+        FROM bacuri_access.browser_sessions b LEFT JOIN bacuri_access.oidc_grants oidc ON oidc.grant_hash=b.oidc_grant_hash
+        JOIN bacuri_access.effective_grants g USING(user_id)
         WHERE b.token_hash=$1 AND (b.oidc_site IS NULL OR b.oidc_site=g.site_id) AND g.grant_id=$2 AND g.point_id=$3
             AND (g.action='export' OR ($6::boolean AND g.action='export_masked'))
             AND (g.begin_us IS NULL OR (g.begin_us<=$4 AND g.end_us>=$5))
@@ -278,8 +295,10 @@ std::optional<std::string> browser_point_expiry(postgresql::Database& db, const 
                                                 const std::string& end)
 {
     auto row =
-        db.exec("SELECT least(b.expires_at,b.last_active+interval '30 minutes',b.oidc_until) "
-                "FROM bacuri_access.browser_sessions b WHERE token_hash=$1 AND (b.oidc_site IS NULL OR "
+        db.exec("SELECT least(b.expires_at,b.last_active+interval '30 minutes',oidc.valid_until) "
+                "FROM bacuri_access.browser_sessions b LEFT JOIN bacuri_access.oidc_grants oidc ON "
+                "oidc.grant_hash=b.oidc_grant_hash "
+                "WHERE token_hash=$1 AND (b.oidc_site IS NULL OR "
                 "b.oidc_site=$2) AND "
                 "bacuri_access.can_use($2,b.user_id,$3,'view',nullif($4,'')::bigint,nullif($5,'')::bigint,$6)",
                 {browser, site, point, begin, end, surface});

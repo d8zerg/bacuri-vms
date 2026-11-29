@@ -2,9 +2,26 @@
 
 #include <QCoreApplication>
 #include <QJsonDocument>
+#include <QUuid>
 
 namespace bacuri::vms::client
 {
+bool validMediaId(const QString& id)
+{
+    return !id.isEmpty() && QUuid::fromString(id).toString(QUuid::WithoutBraces) == id;
+}
+void boundReply(QNetworkReply* reply, qint64 limit)
+{
+    reply->setReadBufferSize(limit + 1);
+    const auto enforce = [reply, limit] {
+        if (reply->isRunning() && (reply->bytesAvailable() > limit ||
+                                   reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > limit))
+            reply->abort();
+    };
+    QObject::connect(reply, &QIODevice::readyRead, reply, enforce);
+    QObject::connect(reply, &QNetworkReply::metaDataChanged, reply, enforce);
+}
+
 QString SiteAccess::actionFailure(QNetworkReply* reply) const
 {
     const auto code = QJsonDocument::fromJson(reply->readAll()).object().value("code").toString();

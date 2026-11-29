@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+mkdir -p /run/dbus
+dbus-daemon --system --nopidfile --fork --address=unix:path=/run/bacuri-discovery/bus
+cat >/run/bacuri-avahi.conf <<CONF
+[server]
+host-name=bacuri-$BACURI_SITE_ID
+disallow-other-stacks=no
+[publish]
+publish-workstation=no
+publish-hinfo=no
+CONF
+exec avahi-daemon --no-chroot --file=/run/bacuri-avahi.conf

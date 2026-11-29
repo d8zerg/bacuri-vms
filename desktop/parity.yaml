@@ -5,9 +5,9 @@
 
 reference:
   # Revision of the public contracts the register was reconciled with.
-  api_version: 1.13.0
+  api_version: 1.14.0
   contracts:
-    contracts/v1/openapi.yaml: 198b3ce06018590186f067c68d76f1d87b5cf8c74be8c9ebeab4641ce4dc10bb
+    contracts/v1/openapi.yaml: 7b333db554f62267ee08325defd69c5230cbebf6b57f213b5940cfc495104512
     contracts/v1/alerts.schema.yaml: 02cfa6ca964a90f60bc6e4c282981010bf7dc09d07c3d009c641af83d82870b7
     contracts/v1/errors.yaml: 53c1575bb6d61d6c91e149c594f7eb0c70052fec3cfb918e61e93e83c25550a2
 
@@ -36,7 +36,7 @@ areas:
 functions:
   identity:
     owner: "1.2"
-    criterion: The same sign-in methods, factor checks, session lifetime and revocation as the web client, applied to all windows of the client
+    criterion: The same sign-in methods, factor checks, session lifetime and revocation as the web client, applied to the windows connected to that site
   access:
     owner: "3.3"
     criterion: Users, point groups, grants, privacy policies and the access audit give the same effect and the same audit records from the web and the desktop
@@ -290,7 +290,7 @@ scenarios:
     role: operator
     precondition: A local operator account with a grant on one point
     action: Sign in through the system browser with a name and a password, confirm the desktop sign-in, open the permitted point in two windows
-    result: Both windows share one session, the point list contains only the permitted point
+    result: Windows on the same site share its session, the point list contains only the permitted point
     failure: A wrong password, an expired session and an untrusted certificate show the cause from the error catalog without opening the workspace
     steps: ["1.2", "2.2"]
     platform: ["1.2"]
@@ -334,7 +334,7 @@ scenarios:
     role: operator
     precondition: A session with live video in two windows
     action: Sign out in one window, revoke the session from another client
-    result: All windows close the media sessions and return to the sign-in screen within the server budget
+    result: Windows connected to the affected site close its media sessions and return to sign-in within the server budget
     failure: A lost network during sign-out still clears local state and the next sign-in starts a new session
     steps: ["2.2", "6.2"]
     platform: ["1.2"]
@@ -406,7 +406,7 @@ scenarios:
     role: administrator
     precondition: An operator with live video open on the point
     action: Grant and revoke live video, sound, PTZ, protection and export permissions
-    result: A revoked permission stops the media in all windows of the operator within the server budget
+    result: A revoked permission stops the media in the operator windows on the affected site within the server budget
     failure: An operator receives a refusal for administrative operations
     steps: ["3.3", "6.2"]
     platform: ["9.1"]

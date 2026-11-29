@@ -179,7 +179,7 @@ RUN sed -i '/^add_subdirectory(test)$/d' /src/maplibre-native-qt/CMakeLists.txt 
 FROM desktop-base AS desktop
 RUN apt-get -o Acquire::Retries=3 update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-        at-spi2-core libnss-wrapper python3-dbus python3-gi gir1.2-atspi-2.0 libicu76 libqt6sql6-sqlite osmium-tool python3-pil python3-pyosmium qt6-l10n-tools qt6-svg-plugins \
+        at-spi2-core libnss-mdns libnss-wrapper python3-dbus python3-gi gir1.2-atspi-2.0 libicu76 libqt6sql6-sqlite osmium-tool python3-pil python3-pyosmium qt6-l10n-tools qt6-svg-plugins \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=maplibre-qt /opt/maplibre-native-qt /opt/maplibre-native-qt
 ENV QMapLibre_DIR=/opt/maplibre-native-qt \
@@ -225,6 +225,14 @@ RUN apt-get -o Acquire::Retries=3 update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends clang-format-19 gcovr \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=go-tools /out/gitleaks /usr/local/bin/gitleaks
+
+FROM debian-base AS site-mdns
+RUN apt-get update && apt-get install -y --no-install-recommends avahi-daemon dbus \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 11001 --no-create-home bacuri-core
+COPY tools/site-mdns /usr/local/bin/site-mdns
+ENV DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/bacuri-discovery/bus
+ENTRYPOINT ["sh", "/usr/local/bin/site-mdns"]
 
 FROM debian-base AS offline-dependencies
 COPY packaging/debian/runtime-packages /tmp/runtime-packages

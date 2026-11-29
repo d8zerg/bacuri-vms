@@ -1,4 +1,5 @@
 #include "app/workspace.hpp"
+#include "app/server_directory.hpp"
 #include "app/window_commands.hpp"
 
 #include <QFile>
@@ -36,6 +37,8 @@ QString replyCause(const QNetworkReply& reply, const QJsonObject& problem)
 } // namespace
 Workspace::Workspace(SignInOptions options, QObject* parent) : SiteAccess{parent}, options_{std::move(options)}
 {
+    accessPoll_.setInterval(3000);
+    connect(&accessPoll_, &QTimer::timeout, this, [this] { readSession(true); });
     WindowCommands::registerCommands(registry_);
     connect(this, &Workspace::changed, this, &SiteAccess::accessChanged);
     connect(&points_, &PointModel::revised, this, &SiteAccess::pointsChanged);
@@ -47,8 +50,9 @@ Workspace::Workspace(SignInOptions options, QObject* parent) : SiteAccess{parent
         index_.setPoints(rows);
     });
     connect(this, &Workspace::changed, this, &Workspace::messageChanged);
-    if (options_.site.isEmpty())
-        options_.site = QUrl(QSettings().value("site/origin").toString());
+    const auto savedAddress = options_.site.isEmpty() ? QSettings().value("site/origin").toString()
+                                                      : options_.site.toString();
+    options_.site = ServerDirectory::origin(savedAddress);
 }
 
 QVariantMap Workspace::siteRole(const QString& pointId) const
@@ -134,7 +138,16 @@ QTimeZone Workspace::timeZone(const QString& pointId) const
 
 void Workspace::update(State state, const QString& cause)
 {
+    if (state == Failed && pending_) {
+        auto* previous = pending_.data();
+        pending_.clear();
+        previous->abort();
+    }
     state_ = state;
+    if (state == Ready && !session_.token.isEmpty())
+        accessPoll_.start();
+    else
+        accessPoll_.stop();
     if (state != Ready)
         clearCommandObjects();
     cause_ = cause;
@@ -145,20 +158,19 @@ void Workspace::signIn(const QString& address)
 {
     if (signedIn() || sign_in_)
         return;
-    const QUrl url(address.trimmed(), QUrl::StrictMode);
-    if (!url.isValid() || url.scheme() != "https" || url.host().isEmpty() || !url.userInfo().isEmpty() ||
-        url.hasQuery() || url.hasFragment() || (!url.path().isEmpty() && url.path() != "/")) {
+    const auto url = ServerDirectory::origin(address);
+    if (url.isEmpty()) {
         update(Failed, "invalid_site");
         return;
     }
     options_.site = url;
-    QSettings().setValue("site/origin", url.toString());
     auto* attempt = new SignIn(options_, this);
     sign_in_ = attempt;
     connect(attempt, &SignIn::signed_in, this, [this, attempt](const DesktopSession& session) {
         attempt->deleteLater();
         sign_in_.clear();
         session_ = session;
+        emit authenticated(this->address());
         refresh();
     });
     connect(attempt, &SignIn::failed, this, [this, attempt](const QString& cause) {
@@ -183,27 +195,62 @@ void Workspace::cancel()
 QNetworkRequest Workspace::request(const QString& path) const
 {
     auto req = site_request(options_.site.resolved(QUrl(path)), options_.ca_file, session_.token);
-    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     req.setTransferTimeout(15000);
     return req;
 }
 
 void Workspace::refresh()
 {
-    if (!signedIn() || pending_)
+    readSession(false);
+}
+
+void Workspace::readSession(bool background)
+{
+    if (session_.token.isEmpty() || signingOut() || pending_ || (background && !ready()))
         return;
-    retry_sign_out_ = false;
-    sites_.clear();
-    received_.clear();
-    for (const auto role : session_.site_roles) {
-        const auto id = role.toObject().value("site_id").toString();
-        if (!id.isEmpty() && !sites_.contains(id))
-            sites_.append(id);
+    if (!background) {
+        retry_sign_out_ = false;
+        if (ready())
+            emit leavingReady();
+        update(Loading);
     }
-    if (state_ == Ready)
-        emit leavingReady();
-    update(Loading);
-    fetchSite();
+    auto* reply = network_.get(request("/api/v1/session"));
+    boundReply(reply, 1024 * 1024);
+    pending_ = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        reply->deleteLater();
+        if (pending_ != reply)
+            return;
+        pending_.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const auto data = QJsonDocument::fromJson(reply->readAll()).object();
+        const auto expiry = QDateTime::fromString(data.value("expires_at").toString(), Qt::ISODateWithMs);
+        if (reply->error() != QNetworkReply::NoError || status != 200 || data.value("user_id").toString() != session_.user_id ||
+            !data.value("site_roles").isArray() || !expiry.isValid() ||
+            expiry <= QDateTime::currentDateTimeUtc()) {
+            if (status == 401 || status == 200) {
+                session_ = {};
+                points_.apply({});
+            }
+            update(Failed, status == 200 ? QStringLiteral("unauthenticated") : replyCause(*reply, data));
+            return;
+        }
+        const auto roles = data.value("site_roles").toArray();
+        if (ready() && roles != session_.site_roles) {
+            emit leavingReady();
+            update(Loading);
+        }
+        session_.site_roles = roles;
+        session_.expires_at = data.value("expires_at").toString();
+        sites_.clear();
+        received_.clear();
+        for (const auto role : roles) {
+            const auto id = role.toObject().value("site_id").toString();
+            if (!id.isEmpty() && !sites_.contains(id))
+                sites_.append(id);
+        }
+        fetchSite();
+    });
 }
 
 void Workspace::fetchSite()
@@ -211,7 +258,8 @@ void Workspace::fetchSite()
     if (sites_.isEmpty()) {
         points_.apply(received_);
         received_.clear();
-        update(Ready);
+        if (!ready())
+            update(Ready);
         return;
     }
     const auto site = sites_.takeFirst();
@@ -224,7 +272,7 @@ void Workspace::fetchSite()
         pending_.clear();
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto json = QJsonDocument::fromJson(reply->readAll());
-        if (status == 200 && json.isArray()) {
+        if (reply->error() == QNetworkReply::NoError && status == 200 && json.isArray()) {
             for (const auto point : json.array()) {
                 auto row = point.toObject().toVariantMap();
                 row.insert("site_id", site);
@@ -274,6 +322,8 @@ void Workspace::signOut()
 
 QString Workspace::failureText() const
 {
+    if (cause_ == "incompatible_api")
+        return tr("The site API version is incompatible with this client.");
     if (cause_ == "invalid_site")
         return tr("Enter the HTTPS address of the site.");
     if (cause_ == "certificate_untrusted")
@@ -455,6 +505,15 @@ void Workspace::followAlerts(const QString& site, const QString& cursor)
     socket->open(req, options);
 }
 
+QNetworkReply* Workspace::readMedia(const QString& session, const QString& part)
+{
+    if (!ready() || !signedIn() || session.isEmpty())
+        return nullptr;
+    const auto path = "/api/v1/media-sessions/" + QUrl::toPercentEncoding(session);
+    return network_.get(
+        request(part.isEmpty() ? path + "/manifest" : path + "/parts/" + QUrl::toPercentEncoding(part)));
+}
+
 void Workspace::releaseMedia(const QString& session)
 {
     if (!signedIn() || session.isEmpty())
@@ -468,7 +527,9 @@ QNetworkReply* Workspace::offerMedia(const QString& session, const QByteArray& s
         return nullptr;
     auto req = request("/api/v1/media-sessions/" + QUrl::toPercentEncoding(session) + "/offer");
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/sdp");
-    return network_.post(req, sdp);
+    auto* reply = network_.post(req, sdp);
+    boundReply(reply, 65536);
+    return reply;
 }
 QNetworkReply* Workspace::pointRequest(const QString& id, const QString& action, const QUrlQuery& query,
                                        const QJsonObject& body)
@@ -500,6 +561,8 @@ QNetworkReply* Workspace::pointRequest(const QString& id, const QString& action,
             req.setRawHeader("Idempotency-Key", QUuid::createUuid().toString(QUuid::WithoutBraces).toLatin1());
         reply = network_.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     }
+    if (action == "media-sessions" || action == "archive")
+        boundReply(reply, 1024 * 1024);
     connect(reply, &QNetworkReply::finished, this, [this, reply, token = session_.token] {
         if (session_.token != token || state_ != Ready)
             return;

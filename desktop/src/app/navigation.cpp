@@ -80,6 +80,13 @@ void Navigation::push(Page next, const QString& id, const QVariantMap& focus)
     stack_.append(intent(next, id));
     emit changed();
 }
+void Navigation::replacePoint(const QString& id)
+{
+    if (page() == Point && !id.isEmpty() && currentId() != id) {
+        stack_.last() = intent(Point, id);
+        emit changed();
+    }
+}
 void Navigation::back()
 {
     if (stack_.size() > 1) {

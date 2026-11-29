@@ -28,6 +28,35 @@ build:
     desktop-cpu: The stand display without the GPU, Mesa llvmpipe and software decoding
 
 stations:
+  m6s:
+    kind: physical
+    hostname: m6s
+    role: Development and testing of the Linux desktop client
+    model: Lenovo IdeaPad Pro 5 16IRH8
+    os:
+      name: Ubuntu 26.10
+      kernel: 7.3.0-11-generic
+      session: wayland
+    cpu: 13th Gen Intel(R) Core(TM) i7-13700H
+    threads: 20
+    memory_gib: 15
+    integrated_gpu: Intel Iris Xe Graphics
+    gpu:
+      model: NVIDIA GeForce RTX 3050 6GB Laptop GPU
+      memory_mib: 6144
+      driver: 580.178.04
+    container_gpu: The dev image sees the RTX 3050 with --gpus all. CUDA initializes one device and libnvcuvid.so.1 loads.
+    graphics:
+      api: OpenGL 4.6 in the desktop image with NVIDIA PRIME render offload
+      renderer: NVIDIA GeForce RTX 3050 6GB Laptop GPU/PCIe/SSE2
+    decoders:
+      hardware: [nvh264dec, nvh265dec, nvav1dec]
+      software: [avdec_h264, avdec_h265]
+    displays:
+      - output: eDP-1
+        resolution: 2560x1600
+        refresh_hz: 120
+        scale: 1.6666666269302368
   stand:
     kind: physical
     role: Reference station of the Linux target and the candidate recommended configuration
@@ -61,7 +90,7 @@ stations:
     security_key: none
     network: Wi-Fi to the camera network, the server stand runs on the same host
 
-# Equipment the plan needs that the stand does not have yet. The scenarios that depend on it
+# Equipment the reference station lacks. The scenarios that depend on it
 # stay open and are measured when the equipment is connected.
 missing:
   second_display: Moving windows between screens, different scales, disconnecting a display and the video wall
@@ -108,7 +137,7 @@ media:
     clock: Set manually without NTP, 2.2 s behind the stand host, read over ONVIF with a 0.06 s round trip
 
 server:
-  profile: Compose stand on the stand host, one node
+  profile: Compose stand on the reference station, one node
   base_passport: 8 cameras and one live viewer
   limits: 16 WebRTC connections per media delivery process, 16 subscriptions per recorder
   workstations: 1
@@ -125,5 +154,6 @@ configurations:
 
 # Results of emulated and physical sources are reported separately.
 measurement:
+  station: stand
   emulated: [stand_camera, webcam, reference_recordings]
   physical: [physical_camera]

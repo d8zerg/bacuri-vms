@@ -18,6 +18,7 @@ Popup {
     property bool showPreview: false
     property string hoveredPoint: ""
     signal inspectPoint(string point)
+    signal playRecording(string point, var interval)
     Timer { id: hoverDelay; interval: 240; onTriggered: if (panel.visible && panel.searching) panel.inspectPoint(panel.hoveredPoint) }
     function hover(key) {
         hoveredPoint = !query.text.includes("@") && key?.startsWith("point/") ? key.slice(6) : "";
@@ -28,15 +29,26 @@ Popup {
     property string lastAnnouncement: ""
     readonly property bool searching: mode === "search"
     readonly property bool editing: ["archive", "export", "bookmark", "ptz", "layout"].includes(mode)
-    readonly property string title: searching ? registry.entries.palette.name : mode === "layout" ? qsTr("Apply layout") : mode === "intervals" ? registry.entries.archive.name : mode === "case" ? data.name || "" : registry.entries[mode]?.name || ""
+    readonly property string title: searching ? registry.entries.palette.name : mode === "layout" ? qsTr("Apply layout") : mode === "intervals" ? qsTr("Recordings") : mode === "case" ? data.name || "" : registry.entries[mode]?.name || ""
     parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(parent.width - Tokens.space3 * 2, Tokens.scaled(560))
-    height: Math.min(parent.height - Tokens.space3 * 2, body.implicitHeight + padding * 2)
+    required property real headerOffset
+    required property bool allowDocking
+    required property real transportHeight
+    readonly property bool sideTool: ["archive", "intervals", "export", "bookmark", "ptz"].includes(mode)
+    readonly property bool docked: allowDocking && sideTool && parent.width >= Tokens.scaled(1020)
+    Shortcut {
+        sequences: (panel.registry.entries.expand?.bindings || []).filter(key => key.includes("+") || /^F\d+$/.test(key))
+        enabled: panel.visible && panel.sideTool && !!panel.registry.entries.expand?.available
+        onActivated: panel.registry.invoke("expand")
+    }
+    x: sideTool ? parent.width - width : (parent.width - width) / 2
+    y: sideTool ? headerOffset : (parent.height - height) / 2
+    width: Math.min(parent.width - Tokens.space3 * 2, Tokens.scaled(sideTool ? 312 : 560))
+    height: sideTool ? Math.max(0, parent.height - headerOffset - (docked ? 0 : transportHeight)) : Math.min(parent.height - Tokens.space3 * 2, body.implicitHeight + padding * 2)
     padding: Tokens.space3
-    modal: true
+    modal: !sideTool
     focus: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: sideTool ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     palette.window: Tokens.surface
     palette.windowText: Tokens.ink
     palette.base: Tokens.surface
@@ -58,7 +70,7 @@ Popup {
         border.color: Tokens.control
     }
 
-    onClosed: {
+    onAboutToHide: {
         hoverDelay.stop();
         registry.stopMotion();
         if (mode === "intervals") registry.cancelRead();
@@ -304,6 +316,8 @@ Popup {
             id: scroll
             visible: !panel.searching
             Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            Layout.fillHeight: panel.sideTool
             Layout.preferredHeight: form.implicitHeight
             Layout.minimumHeight: 0
             contentWidth: availableWidth
@@ -313,7 +327,7 @@ Popup {
                 width: scroll.availableWidth
                 spacing: Tokens.space2
                 KitLabel {
-                    visible: !!panel.data.name && panel.mode !== "case"
+                    visible: !!panel.data.name && !panel.sideTool && panel.mode !== "case"
                     text: panel.data.name || ""
                     Layout.fillWidth: true
                     font.bold: true
@@ -357,17 +371,59 @@ Popup {
                         text: [modelData.point_id, modelData.interval?.start, modelData.interval?.end].filter(Boolean).join(" · ")
                     }
                 }
-                KitLabel {
+                RowLayout {
                     visible: panel.mode === "intervals"
-                    text: panel.data.at || ""
                     Layout.fillWidth: true
+                    KitLabel {
+                        Layout.fillWidth: true
+                        typeSize: Tokens.textControl
+                        text: panel.data.at ? panel.data.at.slice(0, 10) + "  " + panel.data.at.slice(11, 16) + " UTC" : ""
+                    }
+                    KitButton {
+                        text: qsTr("Select time")
+                        symbol: "clock"
+                        onClicked: panel.show("archive", panel.data)
+                    }
                 }
                 Repeater {
                     model: panel.intervals
-                    KitLabel {
+                    ItemDelegate {
+                        id: intervalRow
                         required property var modelData
+                        readonly property bool recorded: modelData.state === "recorded"
+                        objectName: recorded ? "recordingInterval" : ""
                         Layout.fillWidth: true
-                        text: [modelData.interval?.start, modelData.interval?.end, panel.archiveState(modelData.state)].join(" · ")
+                        enabled: recorded
+                        focusPolicy: recorded ? Qt.StrongFocus : Qt.NoFocus
+                        function displayTime(utc: string): string {
+                            const time = utc.slice(11, 19)
+                            const sameSecond = modelData.interval.start.slice(0, 19) === modelData.interval.end.slice(0, 19)
+                            const precise = sameSecond ? utc.slice(11, -1) : time
+                            return utc.slice(0, 10) === panel.data.at?.slice(0, 10) ? precise : utc.slice(0, 10) + " " + precise
+                        }
+                        text: displayTime(modelData.interval.start) + " - " + displayTime(modelData.interval.end)
+                              + " · " + panel.archiveState(modelData.state)
+                        Accessible.role: recorded ? Accessible.Button : Accessible.StaticText
+                        Accessible.name: recorded ? qsTr("Open recording") + " · " + text : text
+                        onClicked: panel.playRecording(panel.data.id, modelData.interval)
+                        background: Rectangle {
+                            color: intervalRow.hovered || intervalRow.down ? Tokens.raised : Tokens.surface
+                            radius: Tokens.radius / 2
+                            border.width: intervalRow.visualFocus ? Tokens.lineFocus : 0
+                            border.color: Tokens.focus
+                        }
+                        contentItem: RowLayout {
+                            KitLabel { Layout.fillWidth: true; text: intervalRow.text; secondary: !intervalRow.recorded }
+                            IconLabel {
+                                visible: intervalRow.recorded
+                                icon.source: "qrc:/design/icons/chevron-down.svg"
+                                icon.width: Tokens.scaled(16)
+                                icon.height: Tokens.scaled(16)
+                                icon.color: Tokens.muted
+                                rotation: -90
+                                Accessible.ignored: true
+                            }
+                        }
                     }
                 }
                 GridLayout {

@@ -304,8 +304,9 @@ FocusScope {
         acceptedButtons: Qt.AllButtons
         hoverEnabled: true
         onPositionChanged: event => {
+            if (menu.tracking) return;
             const id = menu.sectorAt(event.x, event.y);
-            if (!menu.tracking && id) menu.selection = id;
+            if (id) menu.selection = id;
             else if (!id) presetDelay.stop();
         }
         onClicked: event => {

@@ -101,11 +101,16 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
                 const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
                 const auto session = obj.value("id").toString();
                 if (!guard || guard->generation_ != generation) {
-                    if (!session.isEmpty())
+                    if (validMediaId(session))
                         workspace->releaseMedia(session);
                     return;
                 }
-                if (reply->error() != QNetworkReply::NoError || session.isEmpty()) {
+                if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 201 ||
+                    reply->error() != QNetworkReply::NoError || !validMediaId(session) ||
+                    obj.value("point_id").toString() != guard->point_ ||
+                    obj.value("selection").toObject().value("mode") != "live") {
+                    if (validMediaId(session))
+                        workspace->releaseMedia(session);
                     guard->close();
                     return;
                 }

@@ -292,16 +292,17 @@ tasks:
     cmd: '{{.DEV_RUN}} sh tests/check-schemas.sh'
 
   control:up:
+    interactive: true
     desc: Start the local HTTPS control, recorder and media delivery services
     deps:
       - web:build
       - task: build
         vars: {PRESET: gcc-debug}
     cmds:
-      - docker compose up --wait postgres
-      - docker compose run --rm --no-deps control-init
-      - docker compose run --rm --no-deps core /opt/bacuri/bacuri-vms-core migrate
-      - docker compose up --wait core recorder media
+      - tools/site-compose up --wait postgres
+      - tools/site-compose run --rm --no-deps control-init
+      - tools/site-compose run --rm --no-deps core /opt/bacuri/bacuri-vms-core migrate
+      - tools/site-compose up --wait site-mdns core recorder media
 
   control:create-user:
     desc: Create a local account with a password read from stdin
@@ -583,9 +584,18 @@ tasks:
     cmds:
       - docker compose build ui-kit-check
       # The running core picks up a rebuilt executable only after a restart.
-      - docker compose restart core
-      - docker compose up --wait core
+      - tools/site-compose restart core
+      - tools/site-compose up --wait core
       - sh tests/desktop/sign-in.sh
+
+  desktop:site-transport:
+    desc: Check live video, archive playback, idle timeout and revocation on the running workstation and site
+    deps: [desktop:build]
+    requires:
+      vars: [POINT, START]
+    cmds:
+      - docker compose build ui-kit-check
+      - bash tests/desktop/site-transport.sh {{.POINT | shellQuote}} {{.START | shellQuote}}
 
   desktop:site-map:
     desc: Show the map of the running stand in the client bench after a sign-in through Chromium

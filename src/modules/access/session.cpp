@@ -1,6 +1,7 @@
 #include "modules/access/session.hpp"
 #include "application/control_api/http_json.hpp"
 #include "modules/access/desktop.hpp"
+#include "modules/inventory/operations.hpp"
 #include "modules/access/webauthn.hpp"
 
 #include "platform/settings.hpp"
@@ -68,9 +69,8 @@ Json session_body(postgresql::Database& db, const Key& key, const Identity& iden
 {
     const auto rows = db.exec(R"sql(
         SELECT to_char(expires_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-            (SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('site_id',r.site_id,'role',r.role,'time_zone',i.time_zone,
-                 'keymap',i.keymap,'keymap_revision',i.keymap_revision::text)) ORDER BY r.site_id),'[]')
-             FROM bacuri_access.site_roles r LEFT JOIN bacuri_inventory.sites i USING(site_id)
+            (SELECT coalesce(jsonb_agg(jsonb_build_object('site_id',r.site_id,'role',r.role) ORDER BY r.site_id),'[]')
+             FROM bacuri_access.site_roles r
              WHERE r.user_id=s.user_id AND r.enabled AND (s.oidc_site IS NULL OR r.site_id=s.oidc_site)),
             u.username
         FROM bacuri_access.browser_sessions s JOIN bacuri_access.local_users u ON u.user_id=s.user_id
@@ -80,10 +80,20 @@ Json session_body(postgresql::Database& db, const Key& key, const Identity& iden
     auto roles = Json::parse(rows.get(0, 1));
     const auto site = platform::optional_setting("BACURI_SITE_ID");
     const auto node = platform::optional_setting("BACURI_NODE_ID");
-    if (site && node)
-        for (auto& role : roles)
-            if (role.at("site_id") == *site && role.at("role") == "administrator")
-                role["node_id"] = *node;
+    std::vector<std::string> site_ids;
+    for (const auto& role : roles)
+        site_ids.push_back(role.at("site_id"));
+    const auto preferences = inventory::site_preferences(db, site_ids);
+    for (auto& role : roles) {
+        const auto id = role.at("site_id").get<std::string>();
+        if (auto it = preferences.find(id); it != preferences.end()) {
+            role["time_zone"] = it->second.time_zone;
+            role["keymap"] = Json::parse(it->second.keymap);
+            role["keymap_revision"] = it->second.revision;
+        }
+        if (site && node && id == *site && role.at("role") == "administrator")
+            role["node_id"] = *node;
+    }
     return {{"user_id", identity.user},
             {"username", rows.get(0, 2)},
             {"expires_at", rows.get(0)},
@@ -128,11 +138,13 @@ Identity Sessions::authenticate(postgresql::QuerySession& db, const Request& req
     const auto rows =
         db.exec(activity ? "UPDATE bacuri_access.browser_sessions SET last_active=now() WHERE token_hash=$1 AND "
                            "client=$2 AND expires_at>now() "
-                           "AND (oidc_until IS NULL OR oidc_until>clock_timestamp()) AND "
+                           "AND (oidc_grant_hash IS NULL OR EXISTS (SELECT FROM bacuri_access.oidc_grants "
+                           "WHERE grant_hash=oidc_grant_hash AND valid_until>clock_timestamp())) AND "
                            "last_active>now()-interval '30 minutes' RETURNING user_id,oidc_site"
                          : "SELECT user_id,oidc_site FROM bacuri_access.browser_sessions WHERE token_hash=$1 AND "
                            "client=$2 AND expires_at>now() "
-                           "AND (oidc_until IS NULL OR oidc_until>clock_timestamp()) AND "
+                           "AND (oidc_grant_hash IS NULL OR EXISTS (SELECT FROM bacuri_access.oidc_grants "
+                           "WHERE grant_hash=oidc_grant_hash AND valid_until>clock_timestamp())) AND "
                            "last_active>now()-interval '30 minutes'",
                 {fingerprint(key_, "session", value), desktop_client ? "desktop" : "browser"});
     if (!rows.size()) {
@@ -224,13 +236,14 @@ void Sessions::issue(postgresql::Database& db, const Request& request, Response&
             {fingerprint(key_, "session", previous)});
     const Identity identity{user_id, token()};
     const auto hash = fingerprint(key_, "session", identity.cookie);
+    if (!site.empty())
+        db.exec("INSERT INTO bacuri_access.oidc_grants(grant_hash,site_id,valid_until,sealed_refresh_token) "
+                "VALUES($1,$2,now()+interval '55 seconds',$3)",
+                {hash, site, seal(key_, "oidc-session/" + hash, refresh)});
     db.exec("INSERT INTO "
-            "bacuri_access.browser_sessions(token_hash,user_id,expires_at,login_method,oidc_site,oidc_until,"
-            "sealed_refresh_token) "
-            "VALUES($1,$2,now()+interval '8 hours',$3,nullif($4,'')::uuid,CASE WHEN $3='oidc' THEN now()+interval "
-            "'55 seconds' END,nullif($5,''))",
-            {hash, user_id, site.empty() ? "local" : "oidc", site,
-             site.empty() ? "" : seal(key_, "oidc-session/" + hash, refresh)});
+            "bacuri_access.browser_sessions(token_hash,user_id,expires_at,login_method,oidc_site,oidc_grant_hash) "
+            "VALUES($1,$2,now()+interval '8 hours',$3,nullif($4,'')::uuid,nullif($5,''))",
+            {hash, user_id, site.empty() ? "local" : "oidc", site, site.empty() ? "" : hash});
     db.exec("INSERT INTO bacuri_access.access_audit(site_id,actor,method,action,resource) SELECT "
             "site_id,$1::uuid::text,$2,'session.login',$1::uuid::text "
             "FROM bacuri_access.site_roles WHERE user_id=$1::uuid AND enabled AND ($3='' OR "
@@ -353,30 +366,32 @@ void Sessions::desktop_session(const Request& request, Response& response) const
         throw Failure{ErrorCode::desktop_code_invalid};
     }
     // The browser session that issued the code must still be valid.
-    const auto parent = db.exec("SELECT user_id,login_method,coalesce(oidc_site::text,''),"
-                                "least(expires_at,now()+interval '8 hours') "
-                                "FROM bacuri_access.browser_sessions WHERE token_hash=$1 AND "
-                                "client='browser' AND expires_at>now() AND "
-                                "(oidc_until IS NULL OR oidc_until>clock_timestamp()) AND "
-                                "last_active>now()-interval '30 minutes'",
-                                {issued.get(0)});
+    const auto secret = token();
+    const auto parent = db.exec(
+        "INSERT INTO "
+        "bacuri_access.browser_sessions(token_hash,user_id,expires_at,login_method,oidc_site,oidc_grant_hash,"
+        "client) "
+        "SELECT $2,user_id,least(expires_at,now()+interval '8 "
+        "hours'),login_method,oidc_site,oidc_grant_hash,'desktop' "
+        "FROM bacuri_access.browser_sessions WHERE token_hash=$1 AND client='browser' AND expires_at>now() "
+        "AND last_active>now()-interval '30 minutes' AND (oidc_grant_hash IS NULL OR EXISTS ("
+        "SELECT FROM bacuri_access.oidc_grants WHERE grant_hash=oidc_grant_hash AND "
+        "valid_until>clock_timestamp())) "
+        "FOR SHARE RETURNING user_id,coalesce(oidc_site::text,'')",
+        {issued.get(0), fingerprint(key_, "session", secret)});
     if (!parent.size()) {
         db.exec("COMMIT");
         throw Failure{ErrorCode::desktop_code_invalid};
     }
-    const Identity identity{parent.get(0), token()};
-    db.exec(
-        "INSERT INTO bacuri_access.browser_sessions(token_hash,user_id,expires_at,login_method,oidc_site,client) "
-        "VALUES($1,$2,$3,$4,nullif($5,'')::uuid,'desktop')",
-        {fingerprint(key_, "session", identity.cookie), identity.user, parent.get(0, 3), parent.get(0, 1),
-         parent.get(0, 2)});
+    const Identity identity{parent.get(0), secret};
     db.exec("INSERT INTO bacuri_access.access_audit(site_id,actor,method,action,resource) SELECT "
             "site_id,$1::uuid::text,'desktop','session.login',$1::uuid::text "
             "FROM bacuri_access.site_roles WHERE user_id=$1::uuid AND enabled AND ($2='' OR "
             "site_id=nullif($2,'')::uuid)",
-            {identity.user, parent.get(0, 2)});
+            {identity.user, parent.get(0, 1)});
     auto result = session_body(db, key_, identity);
     result.erase("csrf_token");
+    result["api_major"] = 1;
     result["token"] = std::string{desktop::token_prefix} + identity.cookie;
     db.exec("COMMIT");
     response.set(http::field::cache_control, "no-store");

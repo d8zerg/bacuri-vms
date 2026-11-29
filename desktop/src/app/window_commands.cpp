@@ -77,16 +77,23 @@ void WindowCommands::registerCommands(CommandRegistry& registry)
     installShellCommands(registry);
     addCameraCommand(registry, context, "context", "Camera actions", "ellipsis", {K("Shift+F10"), K(Qt::Key_Menu)},
                      ParameterType::None, [](WindowCommands& w) { emit w.triggered("context"); });
-    addCameraCommand(registry, context, "expand", "Full screen", "expand", {K("F11")}, ParameterType::None,
-                     [](WindowCommands& w) {
-                         w.saveView();
-                         if (w.window_->visibility() == QWindow::FullScreen)
-                             w.window_->setVisibility(w.previousVisibility_);
-                         else {
-                             w.previousVisibility_ = w.window_->visibility();
-                             w.window_->showFullScreen();
-                         }
-                     });
+    registry.add({"expand",
+                  "Full screen",
+                  "expand",
+                  {K("F11")},
+                  CommandScope::Video,
+                  ParameterType::None,
+                  [](const WindowCommands& w) { return w.playerFullScreen() || !w.camera().isEmpty(); },
+                  [](WindowCommands& w) {
+                      w.saveView();
+                      if (w.playerFullScreen()) {
+                          w.leavePlayerFullScreen();
+                          return;
+                      }
+                      w.fullScreenOrigin_ = w.window_->visibility();
+                      w.window_->showFullScreen();
+                      emit w.playerFullScreenChanged();
+                  }});
     LiveCommands::install(registry, context, [](const WindowCommands& w) -> LiveCommands& { return w.live_; });
     ArchiveCommands::install(registry, context,
                              [](const WindowCommands& w) -> ArchiveCommands& { return w.archive_; });
@@ -120,6 +127,13 @@ void WindowCommands::attach(QQuickWindow* window, Navigation* navigation, Worksp
     workspace_ = workspace;
     catalog_ = workspace->registry();
     window->installEventFilter(this);
+    connect(this, &WindowCommands::playerFullScreenChanged, this, &WindowCommands::changed);
+    connect(window, &QWindow::visibilityChanged, this, [this](QWindow::Visibility visibility) {
+        if (playerFullScreen() && (visibility == QWindow::Windowed || visibility == QWindow::Maximized)) {
+            fullScreenOrigin_.reset();
+            emit playerFullScreenChanged();
+        }
+    });
     connect(&archive_, &ArchiveCommands::timeChanged, this, &WindowCommands::archiveTimeChanged);
     connect(&archive_, &ArchiveCommands::marksChanged, this, &WindowCommands::resultsChanged);
     connect(&archive_, &ArchiveCommands::loaded, this, &WindowCommands::archiveLoaded);
@@ -287,13 +301,19 @@ void WindowCommands::updateShortcuts()
     if (!window_ || !catalog_)
         return;
     const auto scope = focusedScope();
+    const bool expandFromTimeline =
+        scope == CommandScope::Timeline && std::ranges::none_of(catalog_->commands(), [&](const Command& command) {
+            return command.scope == scope && available(command.id) &&
+                   shortcuts_.value(command.id)->keys().contains(shortcuts_.value("expand")->key());
+        });
     for (const auto& cmd : catalog_->commands()) {
         const auto* shortcut = shortcuts_.value(cmd.id);
-        // Modified camera commands are also available from the camera page toolbar.
+        // Keep timeline bindings first when a profile assigns the same key in both scopes.
         const auto keys = shortcut->keys();
         const bool pageCommand =
-            scope == CommandScope::Global && cmd.scope == CommandScope::Video &&
-            navigation_->page() == Navigation::Point && std::ranges::all_of(keys, [](const K& key) {
+            (scope == CommandScope::Global || (expandFromTimeline && cmd.id == "expand")) &&
+            cmd.scope == CommandScope::Video && navigation_->page() == Navigation::Point &&
+            std::ranges::all_of(keys, [](const K& key) {
                 return !key.isEmpty() && (key[0].keyboardModifiers() != Qt::NoModifier ||
                                           (key[0].key() >= Qt::Key_F1 && key[0].key() <= Qt::Key_F35) ||
                                           key[0].key() == Qt::Key_Menu);
@@ -305,6 +325,9 @@ void WindowCommands::updateShortcuts()
 }
 void WindowCommands::update()
 {
+    if (playerFullScreen() && (navigation_->page() != Navigation::Point || !workspace_->signedIn() ||
+                               workspace_->points()->lookup(navigation_->pointId()).isEmpty()))
+        leavePlayerFullScreen();
     if (workspace_ && profile_ != workspace_->profile(navigation_->pointId())) {
         syncBindings();
         return;
@@ -376,6 +399,10 @@ QVariantList WindowCommands::radial() const
         entry["startAngle"] = (previous + sector.degrees) / 2.0;
         entry["endAngle"] = (sector.degrees + next) / 2.0;
         entry["description"] = label(sector.description);
+        if (playerFullScreen() && entry.value("id") == "expand") {
+            entry["name"] = entry["description"] = label("Exit full screen");
+            entry["icon"] = "shrink";
+        }
         result.append(entry);
     }
     return result;

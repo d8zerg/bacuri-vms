@@ -10,18 +10,30 @@ ApplicationWindow {
     required property Workspace workspace
     readonly property alias navigation: nav
     readonly property OverviewContent overviewContent: overviewPage.item as OverviewContent
+    readonly property bool working: nav.page === Navigation.Point || nav.page === Navigation.Layout
+    readonly property bool wide: width >= Tokens.scaled(800)
+    property int cameraPanePreference: -1
+    property bool cameraOverlay: false
+    readonly property bool cameraPaneOpen: working && !commands.playerFullScreen && (wide ? cameraPanePreference !== 0 : cameraOverlay)
+    function toggleCameras() {
+        if (wide) cameraPanePreference = cameraPaneOpen ? 0 : 1
+        else {
+            if (!cameraOverlay && panel.sideTool && panel.visible) panel.close()
+            cameraOverlay = !cameraOverlay
+        }
+    }
     property Component overviewTools
     property string overviewTitle: connected ? qsTr("Observation points") : qsTr("Site sign-in")
     readonly property Flickable viewport: scroll.contentItem as Flickable
     signal newWindow
-    property string draftAddress: workspace.address
+    signal connectServer(string address, bool newWindow)
     PointFilterModel {
         id: pointProxy
         sourceModel: win.workspace.points
     }
     readonly property AppearancePage appearance: settingsPage.item as AppearancePage
-    property Item mediaFrame
-    property Item mediaHost
+    readonly property VideoPlayerView viewer: playerView
+    readonly property Item mediaHost: viewer ? viewer.surface : null
     property LivePreview displayedStream
     readonly property LivePreview previewStream: displayedStream === firstStream ? secondStream : firstStream
     Item { id: parking; visible: false }
@@ -36,10 +48,34 @@ ApplicationWindow {
             width: Math.max(1, slot.width)
             height: Math.max(1, slot.height)
         }
-        Rectangle { anchors.fill: parent; color: Tokens.canvas; visible: !slot.ready }
+        Rectangle { anchors.fill: parent; color: win.displayedStream === slot ? Tokens.video : Tokens.canvas; visible: !slot.ready }
     }
     StreamSlot { id: firstStream }
     StreamSlot { id: secondStream }
+    property bool liveRequested: false
+    ArchivePlayer {
+        id: archivePlayer
+        objectName: "archivePlayer"
+        parent: playbackState !== ArchivePlayer.Closed && win.mediaHost ? win.mediaHost : parking
+        anchors.fill: parent
+        surface: GstGLQt6VideoItem {
+            parent: archivePlayer
+            width: Math.max(1, parent.width)
+            height: Math.max(1, parent.height)
+            visible: archivePlayer.playbackState === ArchivePlayer.Playing || archivePlayer.playbackState === ArchivePlayer.Paused
+        }
+    }
+    function showRecordings() {
+        if (!wide) cameraOverlay = false
+        if (panel.visible && panel.mode === "intervals") {
+            panel.close()
+            return
+        }
+        const latest = Date.parse(selected.last_recorded_at || commands.now())
+        const at = commands.archiveTime || (playerView.stamp ? playerView.stamp.toISOString()
+                        : new Date(latest - 60000).toISOString())
+        commands.pointAction("archive", nav.pointId, at)
+    }
     function closeDisplayedStream() {
         if (displayedStream) {
             displayedStream.close();
@@ -50,8 +86,17 @@ ApplicationWindow {
         id: panel
         objectName: "commandPanel"
         registry: commands
+        headerOffset: win.header.visible ? win.header.height : 0
+        allowDocking: !commands.playerFullScreen
+        transportHeight: nav.page === Navigation.Point ? playerView.transportHeight : 0
         workspace: win.workspace
         showPreview: !!win.previewStream.point
+        onPlayRecording: (id, interval) => {
+            panel.close()
+            win.openPoint(id, false)
+            archivePlayer.open(win.workspace, id, interval)
+            win.viewer?.surface.forceActiveFocus(Qt.OtherFocusReason)
+        }
         onInspectPoint: id => win.previewStream.open(win.workspace, id)
         onClosed: Qt.callLater(() => { if (!panel.visible) win.previewStream.close(); })
     }
@@ -59,9 +104,12 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: panel.visible || radial.visible || !!win.appearance?.capturing
-        frame: win.mediaFrame
-        onPointChosen: (id, live) => win.openPoint(id, live)
+        modal: panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing
+        frame: win.viewer ? win.viewer.frame : null
+        onPointChosen: (id, live) => {
+            if (live || nav.page !== Navigation.Point || nav.pointId !== id)
+                win.openPoint(id, live)
+        }
         onSubmitted: panel.close()
         onLayoutApplied: key => {
             panel.close();
@@ -70,7 +118,6 @@ ApplicationWindow {
         }
         onTool: (kind, data) => {
             if (radial.visible || radial.tracking) radial.hideMenu();
-            if (kind === "intervals") win.closeDisplayedStream();
             panel.show(kind, data);
         }
         onResultsChanged: if (panel.visible && panel.searching) panel.refresh(true)
@@ -81,10 +128,18 @@ ApplicationWindow {
         onArchiveLoaded: (id, at, intervals) => {
             if (panel.visible && panel.mode === "intervals" && panel.data.id === id && panel.data.at === at) {
                 panel.intervals = intervals;
-                panel.notify(intervals.length ? qsTr("Archive intervals: %1").arg(intervals.length) : qsTr("No recording at this time."));
+                if (intervals.length)
+                    scroll.announceStatus(qsTr("Archive intervals: %1").arg(intervals.length))
+                else panel.notify(qsTr("No recording at this time."));
             }
         }
         Component.onCompleted: attach(win, nav, win.workspace)
+        onPlayerFullScreenChanged: {
+            if (playerFullScreen) {
+                if (panel.visible) panel.close()
+                playerView.surface.forceActiveFocus(Qt.OtherFocusReason)
+            }
+        }
         onTriggered: id => {
             switch (id) {
             case "bindings":
@@ -111,7 +166,9 @@ ApplicationWindow {
                     win.settings();
                 break;
             case "find":
-                win.overviewContent?.filterPanel.focusSearch();
+                if (commands.playerFullScreen) commands.leavePlayerFullScreen()
+                if (win.working && !win.cameraPaneOpen) win.toggleCameras()
+                cameraList.filterPanel.focusSearch();
                 break;
             }
         }
@@ -166,22 +223,30 @@ ApplicationWindow {
         return workspace.points.lookup(nav.pointId);
     }
     readonly property bool overview: nav.page === Navigation.Overview
-    readonly property string section: nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? qsTr("Observation point") : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
+    readonly property string section: nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
 
     width: 1000
     height: 720
     minimumWidth: 420
     minimumHeight: 350
     visible: true
-    title: section + " | Bacuri VMS"
+    title: section + (connected && workspace.serverLabel ? " | " + workspace.serverLabel : "") + " | Bacuri VMS"
     color: Tokens.canvas
 
     Navigation {
         id: nav
-        onChanged: if (win.displayedStream && (page !== Navigation.Point || pointId !== win.displayedStream.point))
-            win.closeDisplayedStream()
+        onChanged: {
+            win.cameraOverlay = false
+            if (panel.sideTool && panel.visible) panel.close()
+            if (win.displayedStream && (!containsPoint || pointId !== win.displayedStream.point || page === Navigation.Layout))
+                win.closeDisplayedStream()
+            if (!containsPoint || pointId !== archivePlayer.point || page === Navigation.Layout)
+                archivePlayer.close()
+        }
     }
     function back() {
+        if (commands.playerFullScreen) { commands.leavePlayerFullScreen(); return }
+        if (working && !wide && cameraOverlay) { cameraOverlay = false; cameraToggle.forceActiveFocus(); return }
         if (overview)
             return;
         nav.back();
@@ -197,14 +262,14 @@ ApplicationWindow {
             list.forceActiveFocus(Qt.BacktabFocusReason);
         } else {
             const target = focus.id ? nav.findTarget(win.contentItem, focus.id) : null;
-            (target && target.visible ? target : settingsButton).forceActiveFocus(Qt.BacktabFocusReason);
+            (target && target.visible ? target : windowActions).forceActiveFocus(Qt.BacktabFocusReason);
         }
     }
     function currentFocusTarget():var {
         const list = overviewContent?.list
         if (overview && list && activeFocusItem === list && list.currentIndex >= 0)
             return {id: pointProxy.idAt(list.currentIndex), role: "point"}
-        return {id: activeFocusItem?.objectName || (overview ? "settings" : "back"), role: "control"}
+        return {id: activeFocusItem?.objectName || (overview ? "windowMenu" : "back"), role: "control"}
     }
     function saveNavigation():var { return nav.save(currentFocusTarget()) }
     function settings() {
@@ -216,16 +281,20 @@ ApplicationWindow {
     }
     function openPoint(id, live = true) {
         const target = previewStream.point === id ? previewStream : displayedStream?.point === id ? displayedStream : previewStream;
-        nav.push(Navigation.Point, id, {
+        if (nav.page === Navigation.Point && nav.pointId !== id) nav.replacePoint(id);
+        else nav.push(Navigation.Point, id, {
             id: id,
             role: "point"
         });
+        archivePlayer.close()
+        win.liveRequested = live
         if (live) {
             if (displayedStream && displayedStream !== target) closeDisplayedStream();
             target.open(workspace, id);
             if (target.point === id) displayedStream = target;
         } else closeDisplayedStream();
-        backButton.forceActiveFocus(Qt.TabFocusReason);
+        if (commands.playerFullScreen) playerView.surface.forceActiveFocus(Qt.OtherFocusReason)
+        else backButton.forceActiveFocus(Qt.TabFocusReason)
         viewport.contentY = 0;
     }
 
@@ -253,34 +322,80 @@ ApplicationWindow {
         }
     }
     header: Rectangle {
-        implicitHeight: headerRow.implicitHeight + 2 * Tokens.space2
+        visible: !commands.playerFullScreen
+        implicitHeight: headerRow.implicitHeight + 2 * Tokens.space1
         color: Tokens.surface
         RowLayout {
             id: headerRow
             anchors.fill: parent
-            anchors.margins: Tokens.space2
-            spacing: Tokens.space2
+            anchors.margins: Tokens.space1
+            spacing: Tokens.space1
             Image {
                 source: "qrc:/design/brand/mark.svg"
-                readonly property int rasterExtent: Math.ceil(Tokens.scaled(32) * Screen.devicePixelRatio)
-                sourceSize: Qt.size(rasterExtent, rasterExtent)
-                Layout.preferredWidth: Tokens.scaled(32)
-                Layout.preferredHeight: Tokens.scaled(32)
+                sourceSize: Qt.size(Tokens.scaled(26) * Screen.devicePixelRatio, Tokens.scaled(26) * Screen.devicePixelRatio)
+                Layout.preferredWidth: Tokens.scaled(26)
+                Layout.preferredHeight: Layout.preferredWidth
+                visible: win.width >= Tokens.scaled(570)
                 Accessible.role: Accessible.Graphic
                 Accessible.name: "Bacuri VMS"
-                Accessible.ignored: brand.visible
+            }
+            KitButton {
+                id: backButton
+                objectName: "back"
+                visible: !win.overview
+                text: commands.entries.back?.name || ""
+                symbol: "arrow-left"
+                onClicked: commands.invoke("back")
+            }
+            KitButton {
+                id: cameraToggle
+                objectName: "cameraPaneToggle"
+                visible: win.working
+                text: qsTr("Cameras")
+                symbol: "panel-left"
+                checked: win.cameraPaneOpen
+                onClicked: win.toggleCameras()
+            }
+            KitLabel {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: win.section
+                textFormat: Text.PlainText
+                font.weight: Font.DemiBold
+                typeSize: Tokens.textPanelTitle
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+                ToolTip.visible: truncated && titleHover.hovered
+                ToolTip.text: text
+                HoverHandler { id: titleHover }
             }
             Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: brand.implicitHeight
+                id: headerCameraStatus
+                visible: nav.page === Navigation.Point && !!win.selected.id && win.wide
+                Layout.preferredWidth: cameraStatus.implicitWidth
+                Layout.preferredHeight: cameraStatus.implicitHeight
+            }
+            Rectangle {
+                visible: win.connected && !!win.workspace.serverLabel
+                Layout.preferredWidth: Math.min(serverName.implicitWidth + 2 * Tokens.space2, win.width * 0.35)
+                implicitHeight: serverName.implicitHeight + Tokens.space1
+                color: Tokens.raised
+                radius: Tokens.radius / 2
                 KitLabel {
-                    id: brand
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Bacuri VMS"
-                    font.weight: Font.DemiBold
-                    typeSize: Tokens.textPanelTitle
+                    id: serverName
+                    objectName: "connectedServer"
+                    anchors.fill: parent
+                    anchors.leftMargin: Tokens.space2
+                    anchors.rightMargin: Tokens.space2
+                    verticalAlignment: Text.AlignVCenter
+                    text: win.workspace.serverLabel
+                    typeSize: Tokens.textCaption
+                    textFormat: Text.PlainText
                     wrapMode: Text.NoWrap
-                    visible: implicitWidth <= parent.width
+                    elide: Text.ElideMiddle
+                    ToolTip.visible: serverHover.hovered && truncated
+                    ToolTip.text: text
+                    HoverHandler { id: serverHover }
                 }
             }
             KitButton {
@@ -291,20 +406,38 @@ ApplicationWindow {
                 onClicked: commands.invoke("palette")
             }
             KitButton {
-                objectName: "newWindow"
-                text: (commands.entries["new"]?.name || "")
-                symbol: (commands.entries["new"]?.icon || "")
-                shortcutHint: (commands.entries["new"]?.bindings || []).join(" · ")
-                onClicked: commands.invoke("new")
-            }
-            KitButton {
-                id: settingsButton
-                objectName: "settings"
-                text: (commands.entries["settings"]?.name || "")
-                symbol: (commands.entries["settings"]?.icon || "")
-                shortcutHint: (commands.entries["settings"]?.bindings || []).join(" · ")
-                checked: nav.page === Navigation.Settings
-                onClicked: commands.invoke("settings")
+                id: windowActions
+                objectName: "windowMenu"
+                text: qsTr("Window menu")
+                symbol: "ellipsis"
+                onClicked: windowMenu.open()
+                Menu {
+                    id: windowMenu
+                    x: windowActions.width - width
+                    y: windowActions.height
+                    modal: true
+                    popupType: Popup.Item
+                    component WindowAction: MenuItem {
+                        required property string commandId
+                        readonly property var command: commands.entries[commandId]
+                        objectName: "menu-" + commandId
+                        text: command?.name || ""
+                        icon.source: command ? "qrc:/design/icons/" + command.icon + ".svg" : ""
+                        enabled: !!command?.available
+                        Accessible.onPressAction: activateCommand()
+                        onTriggered: activateCommand()
+                        function activateCommand() {
+                            if (!enabled) return
+                            windowMenu.close()
+                            windowActions.forceActiveFocus(Qt.MenuBarFocusReason)
+                            commands.invoke(commandId)
+                        }
+                    }
+                    WindowAction { commandId: "settings" }
+                    WindowAction { commandId: "new" }
+                    WindowAction { commandId: "refresh"; visible: enabled; height: visible ? implicitHeight : 0 }
+                    WindowAction { commandId: "sign-out"; visible: enabled; height: visible ? implicitHeight : 0 }
+                }
             }
         }
         Rectangle {
@@ -317,6 +450,7 @@ ApplicationWindow {
 
     ScrollView {
         id: scroll
+        visible: !win.working
         function announceStatus(message: string) {
             Accessible.announce(message);
         }
@@ -326,26 +460,9 @@ ApplicationWindow {
         ColumnLayout {
             x: Math.max(Tokens.space3, (scroll.availableWidth - width) / 2)
             readonly property real preferredWidth: 880
-            width: Math.min(preferredWidth, scroll.availableWidth - 2 * Tokens.space3)
+            width: win.connected && win.overview && !win.overviewTools ? scroll.availableWidth - 2 * Tokens.space3 : Math.min(preferredWidth, scroll.availableWidth - 2 * Tokens.space3)
+            y: Tokens.space2
             spacing: Tokens.space3
-            Item {
-                Layout.preferredHeight: Tokens.space1
-            }
-            KitButton {
-                id: backButton
-                objectName: "back"
-                visible: !win.overview
-                text: (commands.entries["back"]?.name || "")
-                symbol: (commands.entries["back"]?.icon || "")
-                shortcutHint: (commands.entries["back"]?.bindings || []).join(" · ")
-                onClicked: commands.invoke("back")
-            }
-            KitLabel {
-                Layout.fillWidth: true
-                text: win.section
-                typeSize: Math.min(Tokens.textPageTitleMax, Math.max(Tokens.textPageTitleMin, win.width * 0.027))
-                font.weight: Font.DemiBold
-            }
             Loader {
                 id: settingsPage
                 Layout.fillWidth: true
@@ -353,56 +470,16 @@ ApplicationWindow {
                 visible: active
                 sourceComponent: AppearancePage { registry: commands }
             }
-            GridLayout {
-                id: layoutGrid
-                readonly property bool temporary: commands.layout.temporary === true
-                visible: nav.page === Navigation.Layout
+            Loader {
                 Layout.fillWidth: true
-                columns: temporary || win.width >= Tokens.scaled(650) ? 2 : 1
-                Repeater {
-                    model: layoutGrid.temporary ? 4 : (commands.layout.data?.points?.length || 0)
-                    ColumnLayout {
-                        id: cell
-                        required property int index
-                        readonly property string pointId: commands.layout.data?.points?.[index] || ""
-                        readonly property var point: {
-                            win.workspace.points.version;
-                            return pointId ? win.workspace.points.lookup(pointId) : {};
-                        }
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Loader {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: active ? width * 9 / 16 : 0
-                            active: layoutGrid.temporary
-                            visible: active
-                            sourceComponent: Rectangle {
-                                color: Tokens.canvas
-                                border.color: Tokens.line
-                                LivePreview {
-                                    id: tile
-                                    objectName: "layoutVideo-" + cell.index
-                                    anchors.fill: parent
-                                    preferMain: false
-                                    surface: GstGLQt6VideoItem {
-                                        parent: tile
-                                        width: Math.max(1, tile.width)
-                                        height: Math.max(1, tile.height)
-                                    }
-                                    Rectangle { anchors.fill: parent; color: Tokens.canvas; visible: !tile.ready }
-                                    readonly property string camera: win.workspace.state === Workspace.Ready && cell.point.can_preview && cell.point.connection === "online" ? cell.pointId : ""
-                                    onCameraChanged: open(win.workspace, camera)
-                                    Component.onCompleted: open(win.workspace, camera)
-                                }
-                            }
-                        }
-                        KitButton {
-                            Layout.fillWidth: true
-                            visible: !!cell.pointId || !layoutGrid.temporary
-                            text: cell.point.name || qsTr("This observation point is unavailable.")
-                            enabled: !!cell.point.id
-                            onClicked: win.openPoint(cell.pointId)
-                        }
+                active: nav.page === Navigation.Settings && win.workspace.sessionActions
+                visible: active
+                sourceComponent: ServerPicker {
+                    settings: true
+                    workspace: win.workspace
+                    onConnectTo: (address, newWindow) => {
+                        win.connectServer(address, newWindow)
+                        if (!newWindow && win.visible) nav.reset()
                     }
                 }
             }
@@ -412,153 +489,188 @@ ApplicationWindow {
                 visible: win.overview
                 sourceComponent: OverviewContent {}
             }
-            Loader {
-                Layout.fillWidth: true
-                active: nav.page === Navigation.Point || nav.containsPoint
-                visible: nav.page === Navigation.Point
-                sourceComponent: ColumnLayout {
-                    KitPanel {
-                        id: cameraCard
-                        objectName: "cameraCard"
-                        property string commandScope: "video"
-                        Item {
-                            id: cameraInput
-                            parent: cameraCard
-                            objectName: "cameraInput"
-                            activeFocusOnTab: true
-                        }
-                        TapHandler {
-                            acceptedButtons: Qt.LeftButton
-                            onTapped: cameraInput.forceActiveFocus(Qt.MouseFocusReason)
-                        }
-                        Layout.fillWidth: true
-                        MouseArea {
-                            objectName: "cameraContextArea"
-                            parent: cameraCard
-                            anchors.fill: parent
-                            z: 1
-                            acceptedButtons: Qt.RightButton
-                            preventStealing: true
-                            property point start
-                            onPressed: mouse => {
-                                start = Qt.point(mouse.x, mouse.y);
-                                radial.begin(mapToItem(radial, mouse.x, mouse.y), win.activeFocusItem);
-                            }
-                            onPositionChanged: mouse => radial.hoverAt(mouse.x - start.x, mouse.y - start.y)
-                            onReleased: mouse => radial.finish(mouse.x - start.x, mouse.y - start.y)
-                            onCanceled: if (radial.tracking) radial.hideMenu()
-                        }
-                        visible: !!win.selected.id
-                        contentItem: ColumnLayout {
-                            spacing: Tokens.space3
-                            RowLayout {
-                                Layout.fillWidth: true
-                                KitLabel {
-                                    Layout.fillWidth: true
-                                    text: win.selected.name ?? ""
-                                    font.bold: true
-                                    typeSize: Tokens.textPanelTitle
-                                }
-                                KitButton {
-                                    objectName: "cameraActions"
-                                    text: (commands.entries.context?.name || "")
-                                    symbol: (commands.entries.context?.icon || "")
-                                    shortcutHint: (commands.entries.context?.bindings || []).join(" · ")
-                                    enabled: !!commands.entries.context?.available
-                                    onClicked: commands.invoke("context")
-                                }
-                            }
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: Tokens.space2
-                                PointStatus {
-                                    recording: false
-                                    value: win.selected?.connection ?? "unknown"
-                                }
-                                PointStatus {
-                                    recording: true
-                                    value: win.selected?.recording ?? "unknown"
-                                }
-                                StatusChip {
-                                    visible: !!win.selected?.alarm
-                                    text: qsTr("Alarm")
-                                    severity: StatusChip.Critical
-                                    symbol: "bell-ring"
-                                }
-                            }
-                            KitButton {
-                                objectName: "timelinePosition"
-                                property string commandScope: "timeline"
-                                onClicked: commands.invoke("archive")
-                                visible: !!commands.archiveTime
-                                text: commands.archiveTime ? (commands.entries.archive?.name || "") + " · " + commands.archiveTime : ""
-                                Layout.fillWidth: true
-                            }
-                            Item {
-                                objectName: "mediaSurface"
-                                onChildrenChanged: win.mediaFrame = children.length ? children[0] : null
-                                Component.onCompleted: win.mediaHost = this
-                                Component.onDestruction: { win.mediaHost = null; win.mediaFrame = null; }
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: visible ? width * 9 / 16 : 0
-                                visible: children.length > 0
-                            }
-                        }
-                    }
-                    StatePane {
-                        Layout.fillWidth: true
-                        visible: !win.selected.id
-                        message: qsTr("This observation point is unavailable.")
-                    }
-                }
-            }
             Item {
                 Layout.preferredHeight: Tokens.space3
             }
         }
     }
+    Item {
+        id: work
+        visible: win.working
+        anchors { fill: parent; leftMargin: win.wide && win.cameraPaneOpen ? side.width : 0
+                  rightMargin: panel.visible && panel.docked ? panel.width : 0 }
+        GridLayout {
+            id: layoutGrid
+            readonly property bool temporary: commands.layout.temporary === true
+            visible: nav.page === Navigation.Layout
+            anchors.fill: parent
+            readonly property int count: temporary ? 4 : (commands.layout.data?.points?.length || 0)
+            columns: Math.max(1, Math.ceil(Math.sqrt(count)))
+            rowSpacing: Tokens.space1
+            columnSpacing: Tokens.space1
+            Repeater {
+                model: layoutGrid.count
+                ColumnLayout {
+                    id: cell
+                    required property int index
+                    readonly property string pointId: commands.layout.data?.points?.[index] || ""
+                    readonly property var point: {
+                        win.workspace.points.version;
+                        return pointId ? win.workspace.points.lookup(pointId) : {};
+                    }
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: 1
+                    Loader {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: 1
+                        active: layoutGrid.visible
+                        visible: active
+                        sourceComponent: Rectangle {
+                            color: Tokens.canvas
+                            border.color: Tokens.line
+                            LivePreview {
+                                id: tile
+                                objectName: "layoutVideo-" + cell.index
+                                anchors.fill: parent
+                                preferMain: false
+                                surface: GstGLQt6VideoItem {
+                                    parent: tile
+                                    width: Math.max(1, tile.width)
+                                    height: Math.max(1, tile.height)
+                                }
+                                Rectangle { anchors.fill: parent; color: Tokens.canvas; visible: !tile.ready }
+                                readonly property string camera: win.workspace.state === Workspace.Ready && cell.point.can_preview && cell.point.connection === "online" ? cell.pointId : ""
+                                onCameraChanged: open(win.workspace, camera)
+                                Component.onCompleted: open(win.workspace, camera)
+                            }
+                        }
+                    }
+                    KitButton {
+                        Layout.fillWidth: true
+                        visible: !!cell.pointId || !layoutGrid.temporary
+                        text: cell.point.name || qsTr("This observation point is unavailable.")
+                        Layout.minimumWidth: 0
+                        enabled: !!cell.point.id
+                        onClicked: win.openPoint(cell.pointId)
+                    }
+                }
+            }
+        }
+        Item {
+            id: pointPage
+            objectName: "cameraCard"
+            anchors.fill: parent
+            visible: nav.page === Navigation.Point
+            Item {
+                id: cameraInput
+                parent: pointPage
+                objectName: "cameraInput"
+                property string commandScope: "video"
+                activeFocusOnTab: true
+            }
+            Keys.priority: Keys.AfterItem
+            Keys.onSpacePressed: event => {
+                event.accepted = event.modifiers === Qt.NoModifier
+                    && (win.activeFocusItem === cameraInput || win.activeFocusItem === playerView.surface)
+                    && (archivePlayer.playbackState === ArchivePlayer.Playing || archivePlayer.playbackState === ArchivePlayer.Paused
+                        || archivePlayer.playbackState === ArchivePlayer.Finished)
+                if (event.accepted) archivePlayer.togglePlayback()
+            }
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                onTapped: cameraInput.forceActiveFocus(Qt.MouseFocusReason)
+            }
+            MouseArea {
+                objectName: "cameraContextArea"
+                parent: pointPage
+                anchors.fill: parent
+                z: 1
+                acceptedButtons: Qt.RightButton
+                preventStealing: true
+                property point start
+                onPressed: mouse => {
+                    start = Qt.point(mouse.x, mouse.y);
+                    radial.begin(mapToItem(radial, mouse.x, mouse.y), win.activeFocusItem);
+                }
+                onPositionChanged: mouse => radial.hoverAt(mouse.x - start.x, mouse.y - start.y)
+                onReleased: mouse => radial.finish(mouse.x - start.x, mouse.y - start.y)
+                onCanceled: if (radial.tracking) radial.hideMenu()
+            }
+            VideoPlayerView {
+                id: playerView
+                objectName: "videoPlayerView"
+                anchors.fill: parent
+                visible: !!win.selected.id && (showPicture || showPanel)
+                playback: archivePlayer
+                liveStream: win.displayedStream
+                liveRequested: win.liveRequested
+                siteActions: win.workspace.sessionActions
+                liveAvailable: !!win.selected?.can_preview && win.selected.connection === "online"
+                archiveAvailable: !!commands.entries.archive?.available
+                archiveLabel: commands.entries.archive?.name || ""
+                archiveTime: commands.archiveTime
+                fullScreen: commands.playerFullScreen
+                fullScreenAvailable: !!commands.entries.expand?.available
+                onToggleFullScreen: commands.invoke("expand")
+                onOpenArchive: commands.invoke("archive")
+                onOpenRecords: win.showRecordings()
+                onGoLive: win.openPoint(nav.pointId, true)
+            }
+            RowLayout {
+                id: cameraStatus
+                parent: win.wide ? headerCameraStatus : pointPage
+                anchors { left: parent.left; top: parent.top; right: parent.right; margins: win.wide ? 0 : Tokens.space1 }
+                spacing: Tokens.space1
+                visible: nav.page === Navigation.Point && !!win.selected.id && !commands.playerFullScreen
+                PointStatus { recording: false; value: win.selected.connection ?? "unknown"; compact: win.width < Tokens.scaled(1100) }
+                PointStatus { recording: true; value: win.selected.recording ?? "unknown"; compact: win.width < Tokens.scaled(1100) }
+                StatusChip { visible: !!win.selected.alarm; text: qsTr("Alarm"); severity: StatusChip.Critical; symbol: "bell-ring" }
+                Item { Layout.fillWidth: true }
+                KitButton {
+                    objectName: "cameraActions"
+                    text: commands.entries.context?.name || ""
+                    symbol: "cctv"
+                    enabled: !!commands.entries.context?.available
+                    onClicked: commands.invoke("context")
+                }
+            }
+            StatePane {
+                anchors.centerIn: parent
+                width: parent.width
+                visible: !win.selected.id
+                message: qsTr("This observation point is unavailable.")
+            }
+        }
+    }
+    Pane {
+        id: side
+        objectName: "cameraSidebar"
+        visible: win.cameraPaneOpen
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        anchors.bottomMargin: !win.wide && nav.page === Navigation.Point ? playerView.transportHeight : 0
+        clip: true
+        width: Math.min(win.width - Tokens.scaled(80), Tokens.scaled(258))
+        padding: Tokens.space2
+        background: Rectangle { color: Tokens.surface; border.color: Tokens.line }
+    }
     component OverviewContent: ColumnLayout {
-        property alias list: pointList
-        property alias filterPanel: filters
+        readonly property ListView list: cameraList.list
+        readonly property PointFilters filterPanel: cameraList.filterPanel
+        property alias listHost: placeholder
         spacing: Tokens.space3
         Loader {
             Layout.fillWidth: true
             visible: !!item
             sourceComponent: win.overviewTools
         }
-        KitPanel {
+        ServerPicker {
             Layout.fillWidth: true
             visible: !win.connected && win.overview
-            contentItem: ColumnLayout {
-                spacing: Tokens.space3
-                KitLabel {
-                    text: qsTr("Site address")
-                    font.bold: true
-                }
-                KitField {
-                    id: origin
-                    objectName: "origin"
-                    Layout.fillWidth: true
-                    label: qsTr("Site address")
-                    placeholderText: "https://vms.example"
-                    Component.onCompleted: text = win.draftAddress
-                    onTextEdited: win.draftAddress = text
-                    readOnly: win.stationState === Workspace.Authorizing
-                    onAccepted: win.workspace.signIn(text)
-                }
-                KitLabel {
-                    Layout.fillWidth: true
-                    text: qsTr("Confirm sign-in in your system browser.")
-                    secondary: true
-                }
-                KitButton {
-                    visible: win.stationState !== Workspace.Authorizing
-                    text: qsTr("Sign in")
-                    symbol: "log-in"
-                    primary: true
-                    onClicked: win.workspace.signIn(origin.text)
-                }
-            }
+            workspace: win.workspace
+            onConnectTo: (address, newWindow) => win.connectServer(address, newWindow)
         }
         StatePane {
             objectName: "statePane"
@@ -588,90 +700,29 @@ ApplicationWindow {
                     win.workspace.refresh();
             }
         }
-        KitPanel {
+        Item {
+            id: placeholder
             Layout.fillWidth: true
             visible: win.overview && win.connected && win.workspace.points.count > 0
-            contentItem: ColumnLayout {
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: win.workspace.sessionActions || win.overviewTitle !== qsTr("Observation points")
-                    KitLabel {
-                        text: qsTr("Observation points")
-                        font.bold: true
-                        visible: win.overviewTitle !== text
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    KitLabel {
-                        readonly property bool updating: win.stationState === Workspace.Loading
-                        text: qsTr("Updating observation points…")
-                        visible: win.workspace.sessionActions
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        horizontalAlignment: Text.AlignRight
-                        opacity: updating ? 1 : 0
-                        Accessible.ignored: !updating
-                        Accessible.role: Accessible.StatusBar
-                        onUpdatingChanged: if (updating && win.active)
-                            Accessible.announce(text)
-                    }
-                }
-                PointFilters {
-                    id: filters
-                    Layout.fillWidth: true
-                    proxy: pointProxy
-                }
-                KitLabel {
-                    Layout.fillWidth: true
-                    visible: filters.resultCount === 0
-                    text: qsTr("No observation points match these filters.")
-                    Accessible.role: Accessible.StatusBar
-                }
-                ListView {
-                    id: pointList
-                    objectName: "pointList"
-                    model: pointProxy
-                    visible: count > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(contentHeight, Math.max(160, win.height * 0.43))
-                    spacing: Tokens.space1
-                    clip: true
-                    activeFocusOnTab: true
-                    keyNavigationEnabled: true
-                    Accessible.role: Accessible.List
-                    Accessible.name: qsTr("Observation points")
-                    Keys.onReturnPressed: if (currentIndex >= 0)
-                        win.openPoint(pointProxy.idAt(currentIndex))
-                    Keys.onEnterPressed: if (currentIndex >= 0)
-                        win.openPoint(pointProxy.idAt(currentIndex))
-                    delegate: PointRow {
-                        onClicked: {
-                            pointList.currentIndex = index;
-                            win.openPoint(point.id);
-                        }
-                    }
-                }
-            }
+            Layout.preferredHeight: Math.max(cameraList.minimumListHeight, scroll.availableHeight - y - 3 * Tokens.space3)
         }
-        Flow {
-            visible: win.workspace.sessionActions && win.connected && win.overview
-            Layout.fillWidth: true
-            spacing: Tokens.space2
-            KitButton {
-                text: (commands.entries["refresh"]?.name || "")
-                symbol: (commands.entries["refresh"]?.icon || "")
-                shortcutHint: (commands.entries["refresh"]?.bindings || []).join(" · ")
-                enabled: !!commands.entries["refresh"]?.available
-                onClicked: commands.invoke("refresh")
-            }
-            KitButton {
-                text: (commands.entries["sign-out"]?.name || "")
-                symbol: (commands.entries["sign-out"]?.icon || "")
-                shortcutHint: (commands.entries["sign-out"]?.bindings || []).join(" · ")
-                enabled: !!commands.entries["sign-out"]?.available
-                onClicked: commands.invoke("sign-out")
-            }
+    }
+    CameraList {
+        id: cameraList
+        parent: win.working ? side.contentItem : win.overviewContent?.listHost || parking
+        anchors.fill: parent
+        visible: win.connected && (win.overview || win.cameraPaneOpen)
+        compact: win.working
+        showHeading: win.working || win.overviewTitle !== qsTr("Observation points")
+        loading: win.stationState === Workspace.Loading
+        proxy: pointProxy
+        currentPoint: nav.page === Navigation.Point ? nav.pointId : ""
+        onChosen: id => {
+            if (!win.wide && win.cameraOverlay) win.cameraOverlay = false
+            if (nav.page === Navigation.Point && nav.pointId === id) return
+            const archiveAt = playerView.archive && playerView.stamp ? playerView.stamp.toISOString() : ""
+            win.openPoint(id, !archiveAt)
+            if (archiveAt) commands.pointAction("archive", id, archiveAt)
         }
     }
 }

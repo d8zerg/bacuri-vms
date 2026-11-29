@@ -8,7 +8,7 @@ Separate offline kits with PostgreSQL are delivered for Debian Bookworm and Trix
 
 Check `VERSION_CODENAME` in `/etc/os-release` and the architecture with `dpkg --print-architecture`. Choose the kit of your operating system. The PostgreSQL server, client and libpq are included in the kit. Bookworm uses the packages of the PostgreSQL Global Development Group, Trixie uses the Debian packages. The node does not need a network repository for the installation.
 
-Prepare the local DNS name of the site, a correct time and a TLS certificate with this DNS name in its SAN. The operator browser must trust the certificate authority. The HTTPS port is 8443. Mount a dedicated ext4 volume at `/srv/bacuri-archive` and pin it by UUID in `/etc/fstab`. The installer checks the mount point. Formatting and the choice of the disk happen before the installation.
+Check the host clock. HTTPS uses port 8443. Mount a dedicated ext4 volume at `/srv/bacuri-archive` and pin it by UUID in `/etc/fstab`. The installer checks the mount point. Formatting and the choice of the disk happen before the installation.
 
 Obtain the binary public signing key through a trusted channel and compare its fingerprint with the data of the supplier. Bring the kit to the node on read-only media. The `keyring` variable points to the trusted keyring file, `kit` to the kit directory.
 
@@ -25,9 +25,15 @@ Run the following command in the local console. Pass one line with the password 
 
 ```bash
 read -rs -p 'Administrator password: ' password
-printf '%s\n' "$password" | sudo /usr/sbin/bacuri-vms setup "$dns_name" "$admin" "$certificate_chain" "$private_key" "$camera_cidrs"
+printf '%s\n' "$password" | sudo /usr/sbin/bacuri-vms setup "$admin" "$camera_cidrs"
 unset password
 ```
+
+Select the DNS name that resolves to a host interface, or a LAN IP address. Setup saves the choice and issues a certificate with the matching SAN. In IP mode the certificate also includes a `bacuri-….local` name published by Avahi for browser sign-in with WebAuthn. Distribute the **public** `/etc/bacuri-vms/site-ca.crt` through a trusted channel and configure trust in the workstation OS and browser. The CA private key stays on the server.
+
+For unattended setup use `bacuri-vms setup HOST ADMIN CAMERA_CIDRS`. To supply an organizational certificate use `bacuri-vms setup HOST ADMIN CERT_CHAIN PRIVATE_KEY CAMERA_CIDRS`. Run `bacuri-vms endpoint HOST` to see the required SANs. Set `BACURI_SITE_NAME` to the display name for discovery, for example `sudo BACURI_SITE_NAME="North building" bacuri-vms setup …`.
+
+The site publishes `_bacuri-vms._tcp.local` through DNS-SD on the local link. SRV carries the HTTPS port. The TXT fields are `id` for the persistent site UUID, `name` for the UTF-8 display name and `host` for the configured DNS name or unbracketed IP. For DNS names longer than 240 bytes, `suffix` holds the remaining bytes. Desktop and future federation clients can consume the same advertisement. Each connection independently verifies TLS and requires authorization.
 
 Keep the one-time code from the console output. It is valid for ten minutes. Open the site address in a browser, enter the name and the password, then the initial enrollment code. Confirm the registration of the WebAuthn key and the sign-in with the same key and user verification. At later sign-ins the administrator enters the password and confirms the request with the key. Until the enrollment, `sudo bacuri-vms admin enroll-admin "$admin"` issues a new code.
 

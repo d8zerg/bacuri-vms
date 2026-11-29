@@ -32,6 +32,7 @@ class Navigation : public QObject
     Q_INVOKABLE QVariantList save(const QVariantMap& currentFocus = {}) const;
     Q_INVOKABLE bool restore(const QVariantList& intents);
     Q_INVOKABLE void push(Page page, const QString& id, const QVariantMap& returnFocus);
+    Q_INVOKABLE void replacePoint(const QString& id);
     Q_INVOKABLE void back();
     Q_INVOKABLE void reset();
   signals:

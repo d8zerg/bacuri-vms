@@ -1,0 +1,406 @@
+#include "archive/archive_player.hpp"
+
+#include "media/graphics_probe.hpp"
+#include <QJsonDocument>
+#include <QQuickWindow>
+#include <QTimeZone>
+#include <algorithm>
+#include <climits>
+
+namespace bacuri::vms::client
+{
+namespace
+{
+// Archive intervals use UTC microseconds. Preserve sub-millisecond bounds when comparing parts.
+std::optional<qint64> micros(const QString& stamp)
+{
+    if (!stamp.endsWith('Z'))
+        return {};
+    const auto base = QDateTime::fromString(stamp.left(19) + "Z", Qt::ISODate);
+    if (!base.isValid())
+        return {};
+    const auto fraction = stamp.mid(19, stamp.size() - 20);
+    if (fraction.isEmpty())
+        return base.toSecsSinceEpoch() * 1000000;
+    bool ok{};
+    const auto digits = fraction.mid(1);
+    const int us = digits.leftJustified(6, '0').toInt(&ok);
+    if (!ok || !fraction.startsWith('.') || digits.isEmpty() || digits.size() > 6 ||
+        !std::all_of(digits.begin(), digits.end(), [](QChar c) { return c >= '0' && c <= '9'; }))
+        return {};
+    return base.toSecsSinceEpoch() * 1000000 + us;
+}
+
+bool usableManifest(const QJsonObject& manifest, const QJsonObject& interval)
+{
+    const auto parts = manifest.value("parts").toArray();
+    if (manifest.value("mime_type") != "video/mp4" || parts.isEmpty())
+        return false;
+    auto previous = micros(interval.value("start").toString());
+    const auto limit = micros(interval.value("end").toString());
+    for (const auto& value : parts) {
+        const auto part = value.toObject();
+        const auto span = part.value("interval").toObject();
+        const auto start = micros(span.value("start").toString()), end = micros(span.value("end").toString());
+        if (!previous || !limit || !start || !end || *start < *previous || *end <= *start || *end > *limit ||
+            !validMediaId(part.value("init_id").toString()) || !validMediaId(part.value("media_id").toString()))
+            return false;
+        previous = start;
+    }
+    return true;
+}
+
+bool success(const QNetworkReply& reply, int status, const QString& type)
+{
+    return reply.error() == QNetworkReply::NoError &&
+           reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == status &&
+           reply.header(QNetworkRequest::ContentTypeHeader).toString().section(';', 0, 0).trimmed() == type;
+}
+} // namespace
+
+ArchivePlayer::ArchivePlayer(QQuickItem* parent) : QQuickItem(parent)
+{
+    expiry_.setSingleShot(true);
+    connect(&expiry_, &QTimer::timeout, this, [this] { stop(Unavailable); });
+    watch_.setInterval(2000);
+    connect(&watch_, &QTimer::timeout, this, [this] { manifest(true); });
+    playback_.setInterval(50);
+    connect(&playback_, &QTimer::timeout, this, &ArchivePlayer::tick);
+}
+
+ArchivePlayer::~ArchivePlayer()
+{
+    close();
+}
+
+void ArchivePlayer::setState(State state)
+{
+    state_ = state;
+    emit changed();
+}
+
+void ArchivePlayer::close()
+{
+    stop(Closed);
+}
+
+void ArchivePlayer::stop(State state, const QString& failure)
+{
+    failure_ = failure;
+    ++generation_;
+    disconnect(rights_);
+    disconnect(access_);
+    expiry_.stop();
+    watch_.stop();
+    playback_.stop();
+    for (auto* handle : {&read_, &check_}) {
+        if (auto* reply = handle->data()) {
+            handle->clear();
+            reply->abort();
+        }
+    }
+    stream_.reset();
+    block_.clear();
+    if (state != Finished)
+        parts_ = {};
+    if (site_ && !session_.isEmpty())
+        site_->releaseMedia(session_);
+    session_.clear();
+    pendingSeekUs_.reset();
+    pauseAfterSeek_ = false;
+    if (state == Closed) {
+        point_.clear();
+        interval_ = {};
+    }
+    if (state != Finished && position_.isValid()) {
+        position_ = {};
+        emit positionChanged();
+    }
+    setState(state);
+}
+
+void ArchivePlayer::open(QObject* source, const QString& point, const QVariantMap& interval)
+{
+    close();
+    site_ = qobject_cast<SiteAccess*>(source);
+    point_ = point;
+    interval_ = QJsonObject::fromVariantMap(interval);
+    const auto start = micros(interval_.value("start").toString()),
+               end = micros(interval_.value("end").toString());
+    if (!site_ || !site_->ready() || !site_->sessionActions() || site_->point(point).isEmpty() || !surface_ ||
+        !window() || !start || !end || *end <= *start || *end - *start > 3600000000LL) {
+        stop(Unavailable, site_ ? site_->describeError("invalid_request") : QString{});
+        return;
+    }
+    revision_ = site_->point(point).value("access_revision");
+    const auto verify = [this] {
+        const auto row = site_->point(point_);
+        if (!site_->ready() || row.isEmpty() || row.value("access_revision") != revision_)
+            stop(Unavailable);
+    };
+    rights_ = connect(site_, &SiteAccess::pointsChanged, this, verify);
+    access_ = connect(site_, &SiteAccess::accessChanged, this, verify);
+    const QJsonObject body{{"mode", "archive"}, {"interval", interval_}, {"hevc", true}, {"accept_masked", true}};
+    auto* reply = site_->pointRequest(point, "media-sessions", {}, body);
+    if (!reply) {
+        stop(Unavailable);
+        return;
+    }
+    setState(Loading);
+    // A cancelled POST can still allocate a session. Release it when the server returns its ID.
+    connect(reply, &QNetworkReply::finished, site_,
+            [guard = QPointer<ArchivePlayer>(this), site = site_.data(), generation = generation_, reply] {
+                reply->deleteLater();
+                const auto data = QJsonDocument::fromJson(reply->readAll()).object();
+                const auto id = data.value("id").toString();
+                if (!guard || guard->generation_ != generation) {
+                    if (validMediaId(id))
+                        site->releaseMedia(id);
+                    return;
+                }
+                const auto selection = data.value("selection").toObject();
+                const auto returned = selection.value("interval").toObject();
+                if (validMediaId(id))
+                    guard->session_ = id;
+                guard->codec_ = data.value("video").toObject().value("codec").toString("h264");
+                const auto expiry = QDateTime::fromString(data.value("expires_at").toString(), Qt::ISODateWithMs);
+                const auto remaining = QDateTime::currentDateTimeUtc().msecsTo(expiry);
+                if (!success(*reply, 201, "application/json") || guard->session_.isEmpty() ||
+                    data.value("point_id").toString() != guard->point_ || selection.value("mode") != "archive" ||
+                    micros(returned.value("start").toString()) !=
+                        micros(guard->interval_.value("start").toString()) ||
+                    micros(returned.value("end").toString()) != micros(guard->interval_.value("end").toString()) ||
+                    !expiry.isValid() || remaining <= 0) {
+                    const auto code = data.value("code").toString();
+                    guard->stop(Unavailable, code.isEmpty() ? QString{} : site->describeError(code));
+                    return;
+                }
+                guard->expiry_.start(int(std::min<qint64>(remaining, INT_MAX)));
+                guard->manifest(false);
+            });
+}
+
+void ArchivePlayer::manifest(bool recheck)
+{
+    if (check_)
+        return;
+    auto* reply = site_->readMedia(session_);
+    if (!reply) {
+        stop(Unavailable);
+        return;
+    }
+    check_ = reply;
+    if (recheck) {
+        // A stalled connection must also remove a paused frame when authorization cannot be confirmed.
+        QTimer::singleShot(3000, reply, [reply] {
+            if (reply->isRunning())
+                reply->abort();
+        });
+    }
+    boundReply(reply, 1024 * 1024);
+    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, recheck] {
+        if (check_ != reply)
+            return;
+        check_.clear();
+        const auto data = QJsonDocument::fromJson(reply->readAll()).object();
+        if (!success(*reply, 200, "application/json") || !usableManifest(data, interval_) ||
+            (recheck && data.value("parts").toArray() != parts_)) {
+            const auto code = data.value("code").toString();
+            stop(Unavailable, code.isEmpty() ? QString{} : site_->describeError(code));
+            return;
+        }
+        if (!recheck) {
+            parts_ = data.value("parts").toArray();
+            index_ = 0;
+            watch_.start();
+            if (pendingSeekUs_)
+                seek(std::clamp(*pendingSeekUs_ / 1000, rangeStart(), rangeEnd() - 1));
+            else
+                loadPart(true);
+        }
+    });
+}
+
+void ArchivePlayer::loadPart(bool initialization)
+{
+    const auto part = parts_.at(index_).toObject();
+    auto* reply = site_->readMedia(session_, part.value(initialization ? "init_id" : "media_id").toString());
+    if (!reply) {
+        stop(Unavailable);
+        return;
+    }
+    read_ = reply;
+    // The recorder caps a block at 32 MiB of access units. Allow space for the MP4 container.
+    boundReply(reply, initialization ? 1024 * 1024 : 40 * 1024 * 1024);
+    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, initialization] {
+        if (read_ != reply)
+            return;
+        read_.clear();
+        if (!success(*reply, 200, "video/mp4") || reply->bytesAvailable() == 0) {
+            stop(Unavailable, site_->actionFailure(reply));
+            return;
+        }
+        if (initialization) {
+            block_ = reply->readAll();
+            loadPart(false);
+        } else {
+            block_.append(reply->readAll());
+            playBlock(DecoderChoice::automatic);
+        }
+    });
+}
+
+void ArchivePlayer::playBlock(DecoderChoice decoder)
+{
+    const auto codec = parts_.at(index_).toObject().value("codec").toString(codec_);
+    if (codec != "h264" && codec != "h265") {
+        stop(Unavailable);
+        return;
+    }
+    const auto span = parts_.at(index_).toObject().value("interval").toObject();
+    partStartUs_ = *micros(span.value("start").toString());
+    partEndUs_ = *micros(span.value("end").toString());
+    static const bool software = probe_graphics().software;
+    stream_ = std::make_unique<VideoStream>(
+        0, StreamOptions{.source = {},
+                         .codec = codec,
+                         .decoder = software ? DecoderChoice::software : decoder,
+                         .max_size = software ? QSize(640, 360) : QSize{},
+                         .max_rate = software ? 15 : 0,
+                         .transport = StreamSource::archive_block,
+                         .archiveOffsetUs =
+                             std::max<qint64>(0, pendingSeekUs_.value_or(partStartUs_) - partStartUs_)});
+    stream_->create();
+    stream_->attach(surface_, window());
+    if (!stream_->loadArchiveBlock(block_) || !stream_->setPaused(false)) {
+        stop(Unavailable);
+        return;
+    }
+    startup_.start();
+    playback_.start();
+}
+
+void ArchivePlayer::tick()
+{
+    if (!stream_->error().isEmpty() || (state_ == Loading && startup_.elapsed() > 12000)) {
+        if (stream_->hardwareActive() && state_ == Loading) {
+            stream_.reset();
+            playBlock(DecoderChoice::software);
+        } else
+            stop(Unavailable);
+        return;
+    }
+    const auto elapsed = stream_->elapsedFrameUs();
+    if (state_ != Paused && elapsed) {
+        const auto utc = partStartUs_ + std::clamp<qint64>(*elapsed, 0, partEndUs_ - partStartUs_ - 1);
+        const auto stamp = QDateTime::fromMSecsSinceEpoch(utc / 1000, QTimeZone::UTC);
+        if (pendingSeekUs_ || !position_.isValid() || position_.toSecsSinceEpoch() != stamp.toSecsSinceEpoch()) {
+            position_ = stamp;
+            emit positionChanged();
+        }
+    }
+    if (state_ == Loading && elapsed) {
+        block_.clear();
+        stream_->attachFrameOwner(this);
+        pendingSeekUs_.reset();
+        if (pauseAfterSeek_ && !stream_->setPaused(true)) {
+            stop(Unavailable);
+            return;
+        }
+        setState(pauseAfterSeek_ ? Paused : Playing);
+        pauseAfterSeek_ = false;
+    }
+    if (state_ == Paused || !stream_->ended())
+        return;
+    ++index_;
+    if (index_ == parts_.size()) {
+        stop(Finished);
+        return;
+    }
+    const auto before = parts_.at(index_ - 1).toObject().value("interval").toObject();
+    const auto after = parts_.at(index_).toObject().value("interval").toObject();
+    if (micros(before.value("end").toString()) < micros(after.value("start").toString())) {
+        stop(Finished);
+        return;
+    }
+    playback_.stop();
+    stream_.reset();
+    setState(Loading);
+    loadPart(true);
+}
+
+qint64 ArchivePlayer::rangeStart() const
+{
+    const auto span = parts_.isEmpty() ? interval_ : parts_.first().toObject().value("interval").toObject();
+    return micros(span.value("start").toString()).value_or(0) / 1000;
+}
+
+qint64 ArchivePlayer::rangeEnd() const
+{
+    const auto span = parts_.isEmpty() ? interval_ : parts_.last().toObject().value("interval").toObject();
+    const auto end = micros(span.value("end").toString());
+    return end ? (*end + 999) / 1000 : 0;
+}
+
+QVariantList ArchivePlayer::spans() const
+{
+    QVariantList result;
+    for (const auto& part : parts_) {
+        const auto range = part.toObject().value("interval").toObject();
+        result.append(QVariantMap{{"start", *micros(range.value("start").toString()) / 1000},
+                                  {"end", (*micros(range.value("end").toString()) + 999) / 1000}});
+    }
+    return result;
+}
+
+void ArchivePlayer::seek(qint64 utcMs)
+{
+    if (state_ == Closed || state_ == Unavailable || utcMs < rangeStart() || utcMs >= rangeEnd())
+        return;
+    if (state_ == Finished) {
+        const auto point = point_;
+        open(site_, point, interval_.toVariantMap());
+    }
+    if (state_ == Unavailable)
+        return;
+    pendingSeekUs_ = utcMs * 1000;
+    if (parts_.isEmpty())
+        return;
+    for (qsizetype i = 0; i < parts_.size(); ++i) {
+        const auto range = parts_[i].toObject().value("interval").toObject();
+        if (*pendingSeekUs_ >= *micros(range.value("end").toString()))
+            continue;
+        pauseAfterSeek_ = state_ == Paused || pauseAfterSeek_;
+        playback_.stop();
+        if (auto* reply = read_.data()) {
+            read_.clear();
+            reply->abort();
+        }
+        stream_.reset();
+        block_.clear();
+        index_ = i;
+        setState(Loading);
+        loadPart(true);
+        return;
+    }
+    stop(Finished);
+}
+
+void ArchivePlayer::togglePlayback()
+{
+    if (state_ == Finished) {
+        const auto point = point_;
+        open(site_, point, interval_.toVariantMap());
+        return;
+    }
+    if (state_ != Playing && state_ != Paused)
+        return;
+    const bool pause = state_ == Playing;
+    if (stream_->setPaused(pause))
+        setState(pause ? Paused : Playing);
+    else
+        stop(Unavailable);
+}
+} // namespace bacuri::vms::client

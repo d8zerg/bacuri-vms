@@ -2,6 +2,8 @@ postgresql-17
 postgresql-client-17
 systemd
 systemd-sysv
+avahi-daemon
+libnss-mdns
 openssl
 util-linux
 tar

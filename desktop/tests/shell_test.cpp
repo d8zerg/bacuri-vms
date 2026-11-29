@@ -1,10 +1,13 @@
 #include "app/navigation.hpp"
+#include "app/server_directory.hpp"
+#include "archive/archive_player.hpp"
 #include "app/window_commands.hpp"
 #include "commands/command_time.hpp"
 #include <QCryptographicHash>
 #include <QProcess>
 #include "app/window_group.hpp"
 #include "media/stream_group.hpp"
+#include "media/graphics_probe.hpp"
 #include "live/live_preview.hpp"
 #include "settings/preferences.hpp"
 
@@ -41,12 +44,12 @@ namespace
 {
 using namespace bacuri::vms::client;
 
-QQuickItem* item(QQuickItem* parent, const QString& name)
+QQuickItem* item(QQuickItem* parent, const QString& name, bool visibleOnly = false)
 {
-    if (parent->objectName() == name)
+    if (parent->objectName() == name && (!visibleOnly || parent->isVisible()))
         return parent;
     for (auto* child : parent->childItems())
-        if (auto* found = item(child, name))
+        if (auto* found = item(child, name, visibleOnly))
             return found;
     return nullptr;
 }
@@ -870,6 +873,314 @@ class ShellTest : public QObject
         QDesktopServices::unsetUrlHandler("https");
     }
 
+    void archiveTransport()
+    {
+        const bool stand = qEnvironmentVariableIsSet("BACURI_TRANSPORT_POINT");
+        QDir files(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        const QString id = qEnvironmentVariable("BACURI_TRANSPORT_POINT", "00000000-0000-4000-8000-000000000003");
+        const QString at = qEnvironmentVariable("BACURI_TRANSPORT_START", "2000-01-01T12:00:00Z");
+        WindowGroup group({QUrl(qEnvironmentVariable("BACURI_TEST_SITE")), qEnvironmentVariable("BACURI_TEST_CA"),
+                           stand ? QStringLiteral("tests/desktop/hand-over-url") : QString{}, 90},
+                          false);
+        if (!stand)
+            QDesktopServices::setUrlHandler("https", this, "confirm");
+        auto* window = group.open();
+        QVERIFY(window);
+        auto* site = window->property("workspace").value<Workspace*>();
+        auto* commands = window->findChild<WindowCommands*>("commandRegistry");
+        auto* player = window->findChild<ArchivePlayer*>("archivePlayer");
+        QVERIFY(commands && site && player);
+        site->signIn(site->address());
+        QVERIFY2(QTest::qWaitFor([&] { return site->ready(); }, stand ? 90000 : 8000),
+                 qPrintable(site->failureText()));
+        auto* second = group.open();
+        QVERIFY(second && second->property("workspace").value<Workspace*>() == site);
+        second->close();
+        commands->choose("point/" + id);
+        QVERIFY2(QTest::qWaitFor(
+                     [&] {
+                         const auto* live = window->property("displayedStream").value<LivePreview*>();
+                         return live && live->ready();
+                     },
+                     15000),
+                 "No live frame");
+        auto* fullScreen = item(window->contentItem(), "videoFullScreen", true);
+        QVERIFY(fullScreen);
+        const auto click = [window](QQuickItem* button) {
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              button->mapToScene(button->boundingRect().center()).toPoint());
+        };
+        const auto previousVisibility = window->visibility();
+        auto* initialLive = window->property("displayedStream").value<LivePreview*>();
+        click(fullScreen);
+        QVERIFY(QTest::qWaitFor(
+            [&] { return commands->playerFullScreen() && window->visibility() == QWindow::FullScreen; }));
+        QVERIFY(fullScreen->isVisible());
+        QCOMPARE(window->property("displayedStream").value<LivePreview*>(), initialLive);
+        QVERIFY(initialLive->ready());
+        click(fullScreen);
+        QVERIFY(QTest::qWaitFor(
+            [&] { return !commands->playerFullScreen() && window->visibility() == previousVisibility; }));
+        auto play = [&](bool byMouse = false) {
+            commands->choose("point/" + id, at);
+            auto button = [&] { return item(window->contentItem(), "recordingInterval", true); };
+            QVERIFY(QTest::qWaitFor([&] { return button() && button()->isVisible(); }, 5000));
+            if (byMouse)
+                QTest::mouseClick(window, Qt::LeftButton, {},
+                                  button()->mapToScene(button()->boundingRect().center()).toPoint());
+            else {
+                button()->forceActiveFocus(Qt::TabFocusReason);
+                QTest::keyClick(window, Qt::Key_Space);
+            }
+        };
+        play(true);
+        QVERIFY2(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Playing; }, 12000),
+                 qPrintable(player->failure()));
+        auto* frame = NativeFrame::source(player);
+        QVERIFY(frame && !NativeFrame::decode(frame->sample()).image.isNull());
+        if (!stand) {
+            QPointer<NativeFrame> firstBlock(frame);
+            QVERIFY(QTest::qWaitFor(
+                [&] {
+                    return !firstBlock && player->playbackState() == ArchivePlayer::Playing &&
+                           NativeFrame::source(player);
+                },
+                8000));
+        }
+        auto* view = item(window->contentItem(), "videoPlayerView");
+        QVERIFY(view);
+        auto* bar = item(view, "videoTransport");
+        QVERIFY(bar);
+        auto* surface = item(view, "mediaSurface");
+        auto* pause = item(bar, "archivePause");
+        QVERIFY(view && bar && surface && pause && pause->isVisible());
+        const auto barBounds = bar->mapRectToScene(bar->boundingRect());
+        const auto picture = surface->mapRectToScene(surface->boundingRect());
+        QVERIFY(qAbs(barBounds.top() - picture.bottom()) <= 1);
+        QVERIFY(barBounds.bottom() <= window->height() && barBounds.left() == picture.left());
+        QCOMPARE(window->activeFocusItem(), surface);
+        QTest::keyClick(window, Qt::Key_Space);
+        QCOMPARE(player->playbackState(), ArchivePlayer::Paused);
+        const auto pausedAt = player->position();
+        QVERIFY(pausedAt.isValid());
+        QTest::qWait(200);
+        QCOMPARE(player->position(), pausedAt);
+        const auto clickPause = [&] {
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              pause->mapToScene(pause->boundingRect().center()).toPoint());
+        };
+        clickPause();
+        QCOMPARE(player->playbackState(), ArchivePlayer::Playing);
+        clickPause();
+        QCOMPARE(player->playbackState(), ArchivePlayer::Paused);
+        if (!stand) {
+            auto* preferences =
+                group.engine().singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences");
+            auto* frameAfterPause = NativeFrame::source(player);
+            const auto originalScale = preferences->textScale();
+            const auto originalSize = window->size();
+            const auto previousLanguage = preferences->language();
+            preferences->setLanguage("ru");
+            const auto pictureDirectory = qEnvironmentVariable("BACURI_WORKSPACE_CAPTURES");
+            auto* records = item(bar, "recordingsButton", true);
+            auto* toggle = item(window->contentItem(), "cameraPaneToggle", true);
+            auto* sidebar = item(window->contentItem(), "cameraSidebar");
+            auto* panel = window->findChild<QObject*>("commandPanel");
+            QVERIFY(toggle && sidebar && panel && records);
+            auto* slider = item(bar, "archiveSeek", true);
+            auto* header = window->property("header").value<QQuickItem*>();
+            QVERIFY(slider && header);
+            slider->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(window, Qt::Key_F11);
+            QVERIFY(QTest::qWaitFor(
+                [&] { return commands->playerFullScreen() && !header->isVisible() && !sidebar->isVisible(); }));
+            const auto bounds = [](QQuickItem* i) { return i->mapRectToScene(i->boundingRect()); };
+            QVERIFY(QTest::qWaitFor([&] { return bounds(view) == QRectF(QPointF(0, 0), window->size()); }));
+            QCOMPARE(bounds(bar).bottom(), bounds(view).bottom());
+            QCOMPARE(bounds(surface).topLeft(), QPointF(0, 0));
+            QCOMPARE(bounds(surface).bottom(), bounds(bar).top());
+            QVERIFY(slider->isVisible() && pause->isVisible());
+            QCOMPARE(QAccessible::queryAccessibleInterface(fullScreen)->text(QAccessible::Name),
+                     QStringLiteral("Выйти из полноэкранного режима"));
+            if (!pictureDirectory.isEmpty()) {
+                QSignalSpy swaps(window, &QQuickWindow::frameSwapped);
+                window->update();
+                QVERIFY(swaps.wait(1500));
+                QVERIFY(window->grabWindow().save(QDir(pictureDirectory).filePath("archive-fullscreen.png")));
+            }
+            click(records);
+            QVERIFY(QTest::qWaitFor(
+                [&] { return panel->property("visible").toBool() && !panel->property("docked").toBool(); }));
+            QVERIFY(panel->property("y").toReal() + panel->property("height").toReal() <= bounds(bar).top() + 1);
+            QTest::keyClick(window, Qt::Key_Escape);
+            QVERIFY(QTest::qWaitFor([&] { return !panel->property("visible").toBool(); }));
+            QVERIFY(commands->playerFullScreen());
+            QTest::keyClick(window, Qt::Key_Escape);
+            QVERIFY(QTest::qWaitFor(
+                [&] { return !commands->playerFullScreen() && header->isVisible() && sidebar->isVisible(); }));
+            QCOMPARE(window->visibility(), previousVisibility);
+            QCOMPARE(player->position(), pausedAt);
+            QCOMPARE(player->playbackState(), ArchivePlayer::Paused);
+            QCOMPARE(NativeFrame::source(player), frameAfterPause);
+            window->showMaximized();
+            click(records);
+            QVERIFY(QTest::qWaitFor([&] { return panel->property("visible").toBool(); }));
+            QTest::keyClick(window, Qt::Key_F11);
+            QVERIFY(QTest::qWaitFor(
+                [&] { return commands->playerFullScreen() && !panel->property("visible").toBool(); }));
+            QTest::keyClick(window, Qt::Key_F11);
+            QVERIFY(QTest::qWaitFor(
+                [&] { return !commands->playerFullScreen() && window->visibility() == QWindow::Maximized; }));
+            window->setVisibility(previousVisibility);
+            for (const auto& displaySize : {QSize(1366, 768), QSize(1440, 900)}) {
+                const auto size = displaySize / window->devicePixelRatio();
+                window->resize(size);
+                const auto saveWindow = [&](const QString& viewName) {
+                    QImage image;
+                    QVERIFY(QTest::qWaitFor([&] {
+                        image = window->grabWindow();
+                        return image.size() == size * window->devicePixelRatio();
+                    }));
+                    QVERIFY(
+                        image.save(QDir(pictureDirectory)
+                                       .filePath(viewName + "-" + QString::number(displaySize.width()) + ".png")));
+                };
+                for (const double scale : {1., 1.25}) {
+                    preferences->setTextScale(scale);
+                    QVERIFY(QTest::qWaitFor([&] { return sidebar->isVisible(); }));
+                    QVERIFY(QTest::qWaitFor([&] {
+                        return qAbs(bounds(bar).bottom() - size.height()) <= 1 &&
+                               bounds(bar).width() > size.width() / 2;
+                    }));
+                    QVERIFY(bounds(surface).top() < size.height() / 8);
+                    if (!pictureDirectory.isEmpty() && scale == 1.)
+                        saveWindow("archive");
+                    click(records);
+                    QVERIFY(QTest::qWaitFor([&] { return panel->property("visible").toBool(); }));
+                    QVERIFY2(
+                        QTest::qWaitFor([&] { return item(window->contentItem(), "recordingInterval", true); }),
+                        qPrintable(
+                            QString("%1 at %2%, mode %3: %4")
+                                .arg(size.width())
+                                .arg(scale * 100)
+                                .arg(panel->property("mode").toString(), panel->property("notice").toString())));
+                    QVERIFY(QTest::qWaitFor([&] {
+                        if (panel->property("docked").toBool())
+                            return bounds(bar).right() <= size.width() - panel->property("width").toReal() + 1;
+                        return bounds(bar).top() + 1 >=
+                               panel->property("y").toReal() + panel->property("height").toReal();
+                    }));
+                    if (!pictureDirectory.isEmpty() && scale == 1.)
+                        saveWindow("records");
+                    click(records);
+                    QVERIFY(QTest::qWaitFor([&] { return !panel->property("visible").toBool(); }));
+                    click(toggle);
+                    QVERIFY(QTest::qWaitFor([&] { return !sidebar->isVisible(); }));
+                    click(toggle);
+                    QCOMPARE(player->playbackState(), ArchivePlayer::Paused);
+                    QCOMPARE(player->position(), pausedAt);
+                    QCOMPARE(NativeFrame::source(player), frameAfterPause);
+                }
+            }
+            window->resize(680, 480);
+            QVERIFY(QTest::qWaitFor([&] { return !sidebar->isVisible(); }));
+            click(records);
+            QVERIFY(QTest::qWaitFor(
+                [&] { return panel->property("visible").toBool() && !panel->property("docked").toBool(); }));
+            QTest::keyClick(window, Qt::Key_Escape);
+            QVERIFY(QTest::qWaitFor([&] { return !panel->property("visible").toBool(); }));
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              slider->mapToScene({slider->width() * 0.52, slider->height() / 2}).toPoint());
+            QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Paused; }, 10000));
+            QVERIFY(qAbs(player->position().toMSecsSinceEpoch() - player->rangeStart() - 3100) < 350);
+            QVERIFY(NativeFrame::source(player));
+            slider->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(window, Qt::Key_Left);
+            QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Paused; }, 10000));
+            QVERIFY(qAbs(player->position().toMSecsSinceEpoch() - player->rangeStart() - 2100) < 500);
+            preferences->setLanguage(previousLanguage);
+            preferences->setTextScale(originalScale);
+            window->resize(originalSize);
+        }
+        if (stand || qEnvironmentVariableIsSet("BACURI_PLAYER_SCREENSHOT")) {
+            const auto graphics = probe_graphics();
+            qInfo().noquote() << graphics.renderer << graphics.version;
+            const auto dir = QDir(qEnvironmentVariable("BACURI_SHELL_REPORT"));
+            QVERIFY(window->grabWindow().save(dir.filePath("archive-paused.png")));
+        }
+        const auto marker = [&](const QString& name) {
+            QFile flag(files.filePath(name));
+            return flag.open(QFile::WriteOnly);
+        };
+        QVERIFY(marker(stand ? "paused" : "archive-revoked"));
+        QVERIFY(QTest::qWaitFor([&] { return player->playbackState() != ArchivePlayer::Paused; }, 12000));
+        QVERIFY(!NativeFrame::source(player));
+        if (stand) {
+            site->signOut();
+            QVERIFY(QTest::qWaitFor([&] { return !site->signedIn(); }));
+            return;
+        }
+        QCOMPARE(player->playbackState(), ArchivePlayer::Unavailable);
+        QVERIFY(files.remove("archive-revoked"));
+        QVERIFY(files.remove("archive-created"));
+        QVERIFY(marker("delay-archive"));
+        play();
+        commands->choose("point/second");
+        QVERIFY(QTest::qWaitFor([&] {
+            QFile sid(files.filePath("archive-created"));
+            return sid.open(QFile::ReadOnly) && files.exists("released-" + QString::fromLatin1(sid.readAll()));
+        }));
+        QCOMPARE(player->playbackState(), ArchivePlayer::Closed);
+        QVERIFY(!NativeFrame::source(player));
+        QVERIFY(marker("site-offline"));
+        QVERIFY(QTest::qWaitFor([&] { return site->state() == Workspace::Failed; }, 8000));
+        QVERIFY(files.remove("site-offline"));
+        site->refresh();
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }));
+        QVERIFY(marker("session-expired"));
+        QVERIFY(QTest::qWaitFor([&] { return !site->signedIn(); }, 8000));
+        QVERIFY(files.remove("session-expired"));
+        QVERIFY(marker("incompatible"));
+        site->signIn(site->address());
+        QVERIFY(QTest::qWaitFor([&] { return site->cause() == "incompatible_api"; }));
+        QVERIFY(files.remove("incompatible"));
+        site->signIn(site->address());
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }));
+        QVERIFY(files.remove("delay-archive"));
+        QVERIFY(files.remove("archive-created"));
+        play();
+        QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Playing; }, 12000));
+        // Reaching the end reuses the same transport control for a fresh, authorized replay.
+        QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Finished; }, 12000));
+        bar = item(window->contentItem(), "videoTransport", true);
+        QVERIFY(bar);
+        pause = item(bar, "archivePause", true);
+        QVERIFY(pause && pause->isEnabled());
+        clickPause();
+        QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Playing; }, 8000));
+        auto* liveButton = item(bar, "returnToLive", true);
+        QVERIFY(liveButton);
+        QTest::mouseClick(window, Qt::LeftButton, {},
+                          liveButton->mapToScene(liveButton->boundingRect().center()).toPoint());
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                const auto* live = window->property("displayedStream").value<LivePreview*>();
+                return live && live->ready() && player->playbackState() == ArchivePlayer::Closed;
+            },
+            12000));
+        QVERIFY(!pause->isVisible() && !liveButton->isVisible());
+        play();
+        QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Playing; }, 8000));
+        QFile created(files.filePath("archive-created"));
+        QVERIFY(created.open(QFile::ReadOnly));
+        const auto released = "released-" + QString::fromLatin1(created.readAll());
+        QPointer<Workspace> closingSite = site;
+        window->close();
+        QVERIFY(QTest::qWaitFor([&] { return files.exists(released); }));
+        group.finish();
+        QVERIFY(QTest::qWaitFor([&] { return !closingSite || !closingSite->signedIn(); }));
+        QDesktopServices::unsetUrlHandler("https");
+    }
     void siteSession()
     {
         const QUrl origin(qEnvironmentVariable("BACURI_TEST_SITE"));
@@ -947,6 +1258,89 @@ class ShellTest : public QObject
         QVERIFY(!list->isVisible());
         QDesktopServices::unsetUrlHandler("https");
     }
+    void serverWindows()
+    {
+        const auto firstOrigin = qEnvironmentVariable("BACURI_TEST_SITE");
+        const auto otherOrigin = qEnvironmentVariable("BACURI_TEST_OTHER_SITE");
+        const bool lan = qEnvironmentVariableIsSet("BACURI_TEST_DISCOVERY");
+        QSettings settings;
+        settings.remove("site");
+        if (!lan) {
+            settings.setValue("site/servers", QVariantMap{{firstOrigin, "North"}, {otherOrigin, "South"}});
+            QDesktopServices::setUrlHandler("https", this, "confirm");
+        }
+        WindowGroup group({{},
+                           qEnvironmentVariable("BACURI_TEST_CA"),
+                           lan ? QString("/workspace/tests/desktop/hand-over-url") : QString{},
+                           60},
+                          false);
+        auto* directory =
+            group.engine().singletonInstance<ServerDirectory*>("Bacuri.Vms.Client.App", "ServerDirectory");
+        auto* first = group.open();
+        QVERIFY(first && QTest::qWaitForWindowExposed(first));
+        QVERIFY(QTest::qWaitFor([&] { return directory->servers().size() == 2; }, 15000));
+        auto* selector = item(first->contentItem(), "serverChoice");
+        QVERIFY(selector && selector->isVisible());
+        auto choose = [](QQuickItem* box, const QString& url) {
+            for (int i = 0; i < box->property("count").toInt(); ++i) {
+                QVariant value;
+                if (QMetaObject::invokeMethod(box, "valueAt", Q_RETURN_ARG(QVariant, value), Q_ARG(int, i)) &&
+                    value == url)
+                    return QMetaObject::invokeMethod(box, "activated", Q_ARG(int, i));
+            }
+            return false;
+        };
+        QVERIFY(choose(selector, firstOrigin));
+        if (lan)
+            capture(first, "discovered-sites", "North");
+        auto* signIn = item(first->contentItem(), "siteSignIn");
+        QVERIFY(QMetaObject::invokeMethod(signIn, "click"));
+        auto* north = first->property("workspace").value<Workspace*>();
+        QVERIFY2(QTest::qWaitFor([&] { return north->ready(); }, 65000), qPrintable(north->failureText()));
+        QCOMPARE(item(first->contentItem(), "connectedServer")->property("text").toString(),
+                 QUrl(firstOrigin).authority());
+        QMetaObject::invokeMethod(first, "settings");
+        auto* other = item(first->contentItem(), "settingsServerChoice");
+        QVERIFY(other && choose(other, otherOrigin));
+        if (lan) {
+            other->forceActiveFocus(Qt::TabFocusReason);
+            capture(first, "server-settings", "South");
+        }
+        QVERIFY(QMetaObject::invokeMethod(item(first->contentItem(), "serverNewWindow"), "click"));
+        QQuickWindow* second{};
+        QVERIFY(QTest::qWaitFor([&] {
+            for (auto* window : QGuiApplication::topLevelWindows())
+                if (window != first && window->property("workspace").value<Workspace*>())
+                    second = qobject_cast<QQuickWindow*>(window);
+            return second != nullptr;
+        }));
+        auto* south = second->property("workspace").value<Workspace*>();
+        QVERIFY(north != south);
+        QVERIFY2(QTest::qWaitFor([&] { return south->ready(); }, 65000), qPrintable(south->failureText()));
+        QVERIFY(north->ready());
+        QCOMPARE(item(second->contentItem(), "connectedServer")->property("text").toString(),
+                 QUrl(otherOrigin).authority());
+        QCOMPARE(settings.value("site/origin").toString(), otherOrigin);
+        if (lan)
+            capture(second, "second-site", QUrl(otherOrigin).authority());
+        QMetaObject::invokeMethod(second, "settings");
+        auto* backToNorth = item(second->contentItem(), "settingsServerChoice");
+        QVERIFY(backToNorth && choose(backToNorth, firstOrigin));
+        QVERIFY(second->setProperty("cameraPanePreference", 0));
+        QCOMPARE(first->property("cameraPanePreference").toInt(), -1);
+        QPointer<Workspace> retired = south;
+        QVERIFY(QMetaObject::invokeMethod(item(second->contentItem(), "switchServer"), "click"));
+        QVERIFY(QTest::qWaitFor([&] { return retired.isNull(); }));
+        QVERIFY(north->ready() && first->isVisible());
+        QVERIFY(std::ranges::any_of(QGuiApplication::topLevelWindows(), [&](QWindow* candidate) {
+            return candidate != first && candidate->property("workspace").value<Workspace*>() == north &&
+                   candidate->property("cameraPanePreference").toInt() == 0;
+        }));
+        group.finish();
+        QVERIFY(QTest::qWaitFor([&] { return !north->signedIn(); }));
+        if (!lan)
+            QDesktopServices::unsetUrlHandler("https");
+    }
     void productWindow()
     {
         WindowGroup group({}, false);
@@ -987,11 +1381,13 @@ class ShellTest : public QObject
             }
         }
         prefs->setTheme("system");
+        auto* manual = item(window->contentItem(), "manualAddress");
+        QVERIFY(manual && manual->isVisible());
+        capture(window, "sign-in-empty", "Enter address manually");
+        manual->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Space);
         auto* origin = item(window->contentItem(), "origin");
-        QVERIFY(origin);
-        for (int i = 0; i < 12 && window->activeFocusItem() != origin; ++i)
-            QTest::keyClick(window, Qt::Key_Tab);
-        QCOMPARE(window->activeFocusItem(), origin);
+        QVERIFY(origin && origin->hasActiveFocus());
         origin->setProperty("text", "http://invalid");
         QTest::keyClick(window, Qt::Key_Return);
         capture(window, "sign-in-error-en", "Enter the HTTPS address of the site.");
@@ -1002,16 +1398,20 @@ class ShellTest : public QObject
         auto* languageGroup = item(window->contentItem(), "languageSetting");
         QVERIFY(!languageGroup);
         QVERIFY(!item(window->contentItem(), "languageSwitch"));
-        auto* settings = item(window->contentItem(), "settings");
+        auto* settings = item(window->contentItem(), "windowMenu");
+        QVERIFY(settings);
         settings->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(window, Qt::Key_Space);
+        auto* preferencesItem = item(window->contentItem(), "menu-settings", true);
+        QVERIFY(preferencesItem);
+        QTest::mouseClick(window, Qt::LeftButton, {},
+                          preferencesItem->mapToScene(preferencesItem->boundingRect().center()).toPoint());
         QVERIFY(QTest::qWaitFor([&] { return window->title().startsWith("Настройки"); }));
         auto* russian = item(window->contentItem(), "languageSetting-1");
         auto* english = item(window->contentItem(), "languageSetting-0");
         QVERIFY(russian && english);
         const QHash<QString, QString> names{{"back", "Назад"},
-                                            {"newWindow", "Новое окно"},
-                                            {"settings", "Настройки"},
+                                            {"windowMenu", "Меню окна"},
                                             {"themeSetting-0", "Системная"},
                                             {"themeSetting-1", "Светлая"},
                                             {"themeSetting-2", "Тёмная"}};
@@ -1229,7 +1629,7 @@ class ShellTest : public QObject
         QVERIFY(QTest::qWaitForWindowActive(videoWindow));
         list->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(videoWindow, Qt::Key_Return);
-        QVERIFY(QTest::qWaitFor([&] { return videoWindow->title().startsWith("Точка наблюдения"); }));
+        QVERIFY(QTest::qWaitFor([&] { return videoWindow->title().startsWith("North terminal"); }));
 
         {
             auto stream = std::make_unique<VideoStream>(
@@ -1255,7 +1655,7 @@ class ShellTest : public QObject
                                   "org.bacuri.TestSettings");
             QVERIFY(portal.isValid());
             prefs->setTheme("system");
-            auto* settings = item(formWindow->contentItem(), "settings");
+            auto* settings = item(formWindow->contentItem(), "windowMenu");
             QVERIFY(settings);
             formWindow->requestActivate();
             QVERIFY(QTest::qWaitForWindowActive(formWindow));
@@ -1263,7 +1663,7 @@ class ShellTest : public QObject
                 const auto before = cell.last_pts().value();
                 const bool russian = language == "ru";
                 settings->forceActiveFocus(Qt::TabFocusReason);
-                QTest::keyClick(formWindow, Qt::Key_Space);
+                QTest::keyClick(formWindow, Qt::Key_Comma, Qt::ControlModifier);
                 auto* toggle =
                     item(formWindow->contentItem(), russian ? "languageSetting-0" : "languageSetting-1");
                 QVERIFY(toggle && toggle->isVisible());
@@ -1360,6 +1760,10 @@ class ShellTest : public QObject
         auto* window = group.open();
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* manual = item(window->contentItem(), "manualAddress");
+        QVERIFY(manual && manual->isVisible());
+        manual->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Space);
         auto* origin = item(window->contentItem(), "origin");
         QVERIFY(origin);
         origin->setProperty("text", "https://workstation.example");

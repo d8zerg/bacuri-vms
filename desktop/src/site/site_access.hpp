@@ -8,6 +8,10 @@
 
 namespace bacuri::vms::client
 {
+// Leave at most one extra byte in Qt's read buffer to detect an oversized chunked response.
+void boundReply(QNetworkReply* reply, qint64 limit);
+bool validMediaId(const QString& id);
+
 class SiteAccess : public QObject
 {
     Q_OBJECT
@@ -23,6 +27,7 @@ class SiteAccess : public QObject
     virtual quint64 accessGeneration() const = 0;
     virtual QNetworkReply* pointRequest(const QString& id, const QString& action, const QUrlQuery& query,
                                         const QJsonObject& body = {}) = 0;
+    virtual QNetworkReply* readMedia(const QString& session, const QString& part = {}) = 0;
     virtual void releaseMedia(const QString& session) = 0;
     virtual QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) = 0;
     virtual QString describeError(const QString& code) const = 0;

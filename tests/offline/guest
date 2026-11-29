@@ -23,10 +23,10 @@ if [ ! -f /root/first-boot ]; then
     . /etc/os-release
     test "$(sed -n '2p' "$kit/VERSION")" = "$ID:$VERSION_ID:$(dpkg --print-architecture)"
     "$kit/bacuri-install" "$keyring" "$kit"
-    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj /CN=bacuri.test \
-        -addext subjectAltName=DNS:bacuri.test -keyout /root/tls.key -out /root/tls.crt
     openssl rand -hex 24 >/root/password
-    "$admin" setup bacuri.test installer /root/tls.crt /root/tls.key 10.0.2.0/24 </root/password >/root/setup-output
+    "$admin" setup bacuri.test installer 10.0.2.0/24 </root/password >/root/setup-output
+    openssl verify -verify_hostname bacuri.test -CAfile /etc/bacuri-vms/site-ca.crt /etc/bacuri-vms/core/tls.crt
+    systemctl is-active avahi-daemon
     schema=$(dpkg-query -W -f='${Bacuri-Schema}' bacuri-vms)
     test "$schema" = "$(runuser -u postgres -- psql -d bacuri_vms -XAtqc 'SELECT max(version) FROM bacuri_meta.schema_migrations')"
     pg_version=$(sed -n 's/.*"postgresql_version": "\([0-9.]*\)".*/\1/p' "$kit/sbom.json")
@@ -54,9 +54,9 @@ test -S /run/bacuri-vms/media/media.sock
 test -S /run/bacuri-vms/recorder/control.sock
 test "$(cat /root/first-boot)" != "$(cat /proc/sys/kernel/random/boot_id)"
 printf 'READY %s %s %s %s %s %s\n' "$(cat /root/password)" "$(grep -E '^[a-f0-9]{64}$' /root/setup-output)" "$(cat /etc/bacuri-vms/site-id)" "$point" "$(cat /root/first-boot)" "$(cat /proc/sys/kernel/random/boot_id)" >&3
-openssl x509 -in /root/tls.crt -outform DER | base64 -w0 >&3
+openssl x509 -in /etc/bacuri-vms/site-ca.crt -outform DER | base64 -w0 >&3
 printf '\n' >&3
-openssl x509 -in /root/tls.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | base64 >&3
+openssl x509 -in /etc/bacuri-vms/core/tls.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | base64 >&3
 while IFS= read -r command <&3; do
     case "$command" in
         grant) "$admin" admin grant-point viewer "$point"; echo OK >&3 ;;

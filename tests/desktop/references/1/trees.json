@@ -4,6 +4,41 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Back",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Cameras",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Gate A",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Online",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Recording",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Camera actions",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "127.0.0.1:28443",
         "role": "StaticText"
       },
       {
@@ -13,12 +48,7 @@
       },
       {
         "children": [],
-        "name": "New window",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
+        "name": "Window menu",
         "role": "Button"
       },
       {
@@ -58,59 +88,113 @@
         "role": "PopupMenu"
       },
       {
-        "children": [],
-        "name": "Back",
-        "role": "Button"
+        "children": [
+          {
+            "children": [],
+            "name": "Recordings",
+            "role": "Button"
+          },
+          {
+            "children": [],
+            "name": "Full screen",
+            "role": "Button"
+          }
+        ],
+        "name": "Video controls",
+        "role": "ToolBar"
       },
       {
         "children": [],
-        "name": "Observation point",
+        "name": "Cameras",
         "role": "StaticText"
       },
       {
-        "children": [],
-        "name": "Gate A",
-        "role": "StaticText"
+        "children": [
+          {
+            "children": [],
+            "name": "Find camera",
+            "role": "EditableText"
+          },
+          {
+            "children": [],
+            "name": "Filter options",
+            "role": "CheckBox"
+          }
+        ],
+        "name": "Filters",
+        "role": "Grouping"
       },
       {
-        "children": [],
-        "name": "Camera actions",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Online",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Recording",
-        "role": "StaticText"
+        "children": [
+          {
+            "children": [],
+            "name": "Gate A",
+            "role": "ListItem"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Offline",
+                "role": "StaticText"
+              },
+              {
+                "children": [],
+                "name": "Recording stopped",
+                "role": "StaticText"
+              }
+            ],
+            "name": "South",
+            "role": "ListItem"
+          }
+        ],
+        "name": "Observation points",
+        "role": "List"
       }
     ],
     "focusOrder": [
-      {
-        "name": "Command palette",
-        "object": "palette"
-      },
-      {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
-      },
       {
         "name": "Back",
         "object": "back"
       },
       {
+        "name": "Cameras",
+        "object": "cameraPaneToggle"
+      },
+      {
         "name": "Camera actions",
         "object": "cameraActions"
+      },
+      {
+        "name": "Command palette",
+        "object": "palette"
+      },
+      {
+        "name": "Window menu",
+        "object": "windowMenu"
+      },
+      {
+        "name": "Recordings",
+        "object": "recordingsButton"
+      },
+      {
+        "name": "Full screen",
+        "object": "videoFullScreen"
+      },
+      {
+        "name": "Find camera",
+        "object": "filter"
+      },
+      {
+        "name": "Filter options",
+        "object": "filterOptions"
+      },
+      {
+        "name": "Observation points",
+        "object": "pointList"
       }
     ],
-    "name": "Observation point | Bacuri VMS",
+    "name": "Gate A | 127.0.0.1:28443 | Bacuri VMS",
     "role": "Window"
   },
   "camera-actions-en": {
@@ -118,6 +202,41 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Back",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Cameras",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Gate A",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Online",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Recording",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Camera actions",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "127.0.0.1:28443",
         "role": "StaticText"
       },
       {
@@ -127,12 +246,7 @@
       },
       {
         "children": [],
-        "name": "New window",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
+        "name": "Window menu",
         "role": "Button"
       },
       {
@@ -172,59 +286,113 @@
         "role": "PopupMenu"
       },
       {
-        "children": [],
-        "name": "Back",
-        "role": "Button"
+        "children": [
+          {
+            "children": [],
+            "name": "Recordings",
+            "role": "Button"
+          },
+          {
+            "children": [],
+            "name": "Full screen",
+            "role": "Button"
+          }
+        ],
+        "name": "Video controls",
+        "role": "ToolBar"
       },
       {
         "children": [],
-        "name": "Observation point",
+        "name": "Cameras",
         "role": "StaticText"
       },
       {
-        "children": [],
-        "name": "Gate A",
-        "role": "StaticText"
+        "children": [
+          {
+            "children": [],
+            "name": "Find camera",
+            "role": "EditableText"
+          },
+          {
+            "children": [],
+            "name": "Filter options",
+            "role": "CheckBox"
+          }
+        ],
+        "name": "Filters",
+        "role": "Grouping"
       },
       {
-        "children": [],
-        "name": "Camera actions",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Online",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Recording",
-        "role": "StaticText"
+        "children": [
+          {
+            "children": [],
+            "name": "Gate A",
+            "role": "ListItem"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Offline",
+                "role": "StaticText"
+              },
+              {
+                "children": [],
+                "name": "Recording stopped",
+                "role": "StaticText"
+              }
+            ],
+            "name": "South",
+            "role": "ListItem"
+          }
+        ],
+        "name": "Observation points",
+        "role": "List"
       }
     ],
     "focusOrder": [
-      {
-        "name": "Command palette",
-        "object": "palette"
-      },
-      {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
-      },
       {
         "name": "Back",
         "object": "back"
       },
       {
+        "name": "Cameras",
+        "object": "cameraPaneToggle"
+      },
+      {
         "name": "Camera actions",
         "object": "cameraActions"
+      },
+      {
+        "name": "Command palette",
+        "object": "palette"
+      },
+      {
+        "name": "Window menu",
+        "object": "windowMenu"
+      },
+      {
+        "name": "Recordings",
+        "object": "recordingsButton"
+      },
+      {
+        "name": "Full screen",
+        "object": "videoFullScreen"
+      },
+      {
+        "name": "Find camera",
+        "object": "filter"
+      },
+      {
+        "name": "Filter options",
+        "object": "filterOptions"
+      },
+      {
+        "name": "Observation points",
+        "object": "pointList"
       }
     ],
-    "name": "Observation point | Bacuri VMS",
+    "name": "Gate A | 127.0.0.1:28443 | Bacuri VMS",
     "role": "Window"
   },
   "command-palette-dark-en": {
@@ -232,6 +400,16 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Observation points",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "127.0.0.1:28443",
         "role": "StaticText"
       },
       {
@@ -241,18 +419,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Observation points",
-        "role": "StaticText"
       },
       {
         "children": [
@@ -309,16 +477,6 @@
         "role": "List"
       },
       {
-        "children": [],
-        "name": "Refresh",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Sign out",
-        "role": "Button"
-      },
-      {
         "children": [
           {
             "children": [],
@@ -367,12 +525,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Search by name or ID",
@@ -385,17 +539,9 @@
       {
         "name": "Observation points",
         "object": "pointList"
-      },
-      {
-        "name": "Refresh",
-        "object": ""
-      },
-      {
-        "name": "Sign out",
-        "object": ""
       }
     ],
-    "name": "Observation points | Bacuri VMS",
+    "name": "Observation points | 127.0.0.1:28443 | Bacuri VMS",
     "role": "Window"
   },
   "command-palette-en": {
@@ -403,6 +549,16 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Observation points",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "127.0.0.1:28443",
         "role": "StaticText"
       },
       {
@@ -412,18 +568,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Observation points",
-        "role": "StaticText"
       },
       {
         "children": [
@@ -480,16 +626,6 @@
         "role": "List"
       },
       {
-        "children": [],
-        "name": "Refresh",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Sign out",
-        "role": "Button"
-      },
-      {
         "children": [
           {
             "children": [],
@@ -538,12 +674,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Search by name or ID",
@@ -556,17 +688,9 @@
       {
         "name": "Observation points",
         "object": "pointList"
-      },
-      {
-        "name": "Refresh",
-        "object": ""
-      },
-      {
-        "name": "Sign out",
-        "object": ""
       }
     ],
-    "name": "Observation points | Bacuri VMS",
+    "name": "Observation points | 127.0.0.1:28443 | Bacuri VMS",
     "role": "Window"
   },
   "en-dark-state-0": {
@@ -574,6 +698,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -583,18 +712,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -694,12 +813,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -730,6 +845,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -739,18 +859,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -786,12 +896,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -810,6 +916,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -819,18 +930,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -866,12 +967,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -890,6 +987,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -899,18 +1001,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -956,12 +1048,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -984,6 +1072,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -993,18 +1086,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -1104,12 +1187,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -1140,6 +1219,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -1149,18 +1233,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -1206,12 +1280,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -1234,6 +1304,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -1243,18 +1318,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -1354,12 +1419,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -1390,6 +1451,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -1399,18 +1465,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -1446,12 +1502,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -1470,6 +1522,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -1479,18 +1536,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -1526,12 +1573,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -1550,6 +1593,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -1559,18 +1607,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -1616,12 +1654,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -1644,6 +1678,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -1653,18 +1692,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -1764,12 +1793,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -1800,6 +1825,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -1809,18 +1839,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -1866,12 +1886,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -1894,22 +1910,7 @@
       {
         "children": [],
         "name": "Bacuri VMS",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Палитра команд",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Новое окно",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
+        "role": "Graphic"
       },
       {
         "children": [],
@@ -1918,18 +1919,13 @@
       },
       {
         "children": [],
-        "name": "Точка наблюдения",
-        "role": "StaticText"
+        "name": "Камеры",
+        "role": "Button"
       },
       {
         "children": [],
         "name": "Freight yard",
         "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Действия с камерой",
-        "role": "Button"
       },
       {
         "children": [],
@@ -1940,31 +1936,130 @@
         "children": [],
         "name": "Запись задерживается",
         "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Действия с камерой",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Палитра команд",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Меню окна",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Камеры",
+        "role": "StaticText"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "name": "Найти камеру",
+            "role": "EditableText"
+          },
+          {
+            "children": [],
+            "name": "Параметры фильтра",
+            "role": "CheckBox"
+          },
+          {
+            "children": [],
+            "name": "Сбросить фильтры",
+            "role": "Button"
+          },
+          {
+            "children": [],
+            "description": "На связи",
+            "name": "Связь",
+            "role": "ComboBox"
+          },
+          {
+            "children": [],
+            "description": "Запись задерживается",
+            "name": "Состояние записи",
+            "role": "ComboBox"
+          },
+          {
+            "children": [],
+            "name": "Найдено 1 из 3",
+            "role": "StatusBar"
+          }
+        ],
+        "name": "Фильтры",
+        "role": "Grouping"
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Запись задерживается",
+                "role": "StaticText"
+              }
+            ],
+            "name": "Freight yard",
+            "role": "ListItem"
+          }
+        ],
+        "name": "Точки наблюдения",
+        "role": "List"
       }
     ],
     "focusOrder": [
-      {
-        "name": "Палитра команд",
-        "object": "palette"
-      },
-      {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
-      },
       {
         "name": "Назад",
         "object": "back"
       },
       {
+        "name": "Камеры",
+        "object": "cameraPaneToggle"
+      },
+      {
         "name": "Действия с камерой",
         "object": "cameraActions"
+      },
+      {
+        "name": "Палитра команд",
+        "object": "palette"
+      },
+      {
+        "name": "Меню окна",
+        "object": "windowMenu"
+      },
+      {
+        "name": "Найти камеру",
+        "object": "filter"
+      },
+      {
+        "name": "Параметры фильтра",
+        "object": "filterOptions"
+      },
+      {
+        "name": "Сбросить фильтры",
+        "object": "filterReset"
+      },
+      {
+        "name": "Связь",
+        "object": "filter-connection"
+      },
+      {
+        "name": "Состояние записи",
+        "object": "filter-recording"
+      },
+      {
+        "name": "Точки наблюдения",
+        "object": "pointList"
       }
     ],
-    "name": "Точка наблюдения | Bacuri VMS",
+    "name": "Freight yard | Bacuri VMS",
     "role": "Window"
   },
   "form-en": {
@@ -1972,6 +2067,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Component catalog",
         "role": "StaticText"
       },
       {
@@ -1981,18 +2081,8 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Component catalog",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -2070,12 +2160,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Catalog state",
@@ -2110,6 +2196,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -2119,18 +2210,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -2208,12 +2289,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -2247,7 +2324,7 @@
     "children": [
       {
         "children": [],
-        "name": "Bacuri VMS",
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -2257,18 +2334,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -2326,20 +2393,14 @@
             "role": "ListItem"
           },
           {
-            "children": [
-              {
-                "children": [],
-                "name": "Нет связи",
-                "role": "StaticText"
-              },
-              {
-                "children": [],
-                "name": "Запись остановлена",
-                "role": "StaticText"
-              }
-            ],
-            "name": "West entrance",
-            "role": "ListItem"
+            "children": [],
+            "name": "Нет связи",
+            "role": "StaticText"
+          },
+          {
+            "children": [],
+            "name": "Запись остановлена",
+            "role": "StaticText"
           },
           {
             "children": [],
@@ -2362,12 +2423,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -2398,6 +2455,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -2407,18 +2469,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -2471,6 +2523,11 @@
         "children": [],
         "name": "Нет точек наблюдения, подходящих под фильтры.",
         "role": "StatusBar"
+      },
+      {
+        "children": [],
+        "name": "Точки наблюдения",
+        "role": "List"
       }
     ],
     "focusOrder": [
@@ -2479,12 +2536,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -2505,6 +2558,10 @@
       {
         "name": "Сбросить фильтры",
         "object": "filterReset"
+      },
+      {
+        "name": "Точки наблюдения",
+        "object": "pointList"
       }
     ],
     "name": "Каталог компонентов | Bacuri VMS",
@@ -2515,22 +2572,7 @@
       {
         "children": [],
         "name": "Bacuri VMS",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Command palette",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "New window",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
+        "role": "Graphic"
       },
       {
         "children": [],
@@ -2539,18 +2581,13 @@
       },
       {
         "children": [],
-        "name": "Observation point",
-        "role": "StaticText"
+        "name": "Cameras",
+        "role": "Button"
       },
       {
         "children": [],
         "name": "North terminal / Складской комплекс / Восточная погрузочная галерея, наружный периметр, ворота № 14",
         "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Camera actions",
-        "role": "Button"
       },
       {
         "children": [],
@@ -2566,37 +2603,129 @@
         "children": [],
         "name": "Alarm",
         "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Camera actions",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Command palette",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Window menu",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Cameras",
+        "role": "StaticText"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "name": "Find camera",
+            "role": "EditableText"
+          },
+          {
+            "children": [],
+            "name": "Filter options",
+            "role": "CheckBox"
+          }
+        ],
+        "name": "Filters",
+        "role": "Grouping"
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Alarm",
+                "role": "StaticText"
+              }
+            ],
+            "name": "North terminal / Складской комплекс / Восточная погрузочная галерея, наружный периметр, ворота № 14",
+            "role": "ListItem"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Offline",
+                "role": "StaticText"
+              },
+              {
+                "children": [],
+                "name": "Recording stopped",
+                "role": "StaticText"
+              }
+            ],
+            "name": "West entrance",
+            "role": "ListItem"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Recording delayed",
+                "role": "StaticText"
+              }
+            ],
+            "name": "Freight yard",
+            "role": "ListItem"
+          }
+        ],
+        "name": "Observation points",
+        "role": "List"
       }
     ],
     "focusOrder": [
-      {
-        "name": "Command palette",
-        "object": "palette"
-      },
-      {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
-      },
       {
         "name": "Back",
         "object": "back"
       },
       {
+        "name": "Cameras",
+        "object": "cameraPaneToggle"
+      },
+      {
         "name": "Camera actions",
         "object": "cameraActions"
+      },
+      {
+        "name": "Command palette",
+        "object": "palette"
+      },
+      {
+        "name": "Window menu",
+        "object": "windowMenu"
+      },
+      {
+        "name": "Find camera",
+        "object": "filter"
+      },
+      {
+        "name": "Filter options",
+        "object": "filterOptions"
+      },
+      {
+        "name": "Observation points",
+        "object": "pointList"
       }
     ],
-    "name": "Observation point | Bacuri VMS",
+    "name": "North terminal / Складской комплекс / Восточная погрузочная галерея, наружный периметр, ворота № 14 | Bacuri VMS",
     "role": "Window",
     "videoRect": [
-      84,
-      303,
-      832,
-      468
+      258,
+      52,
+      742,
+      668
     ]
   },
   "playback-ru": {
@@ -2604,22 +2733,7 @@
       {
         "children": [],
         "name": "Bacuri VMS",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Палитра команд",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Новое окно",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
+        "role": "Graphic"
       },
       {
         "children": [],
@@ -2628,18 +2742,13 @@
       },
       {
         "children": [],
-        "name": "Точка наблюдения",
-        "role": "StaticText"
+        "name": "Камеры",
+        "role": "Button"
       },
       {
         "children": [],
         "name": "North terminal / Складской комплекс / Восточная погрузочная галерея, наружный периметр, ворота № 14",
         "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Действия с камерой",
-        "role": "Button"
       },
       {
         "children": [],
@@ -2655,45 +2764,137 @@
         "children": [],
         "name": "Тревога",
         "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Действия с камерой",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Палитра команд",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Меню окна",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Камеры",
+        "role": "StaticText"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "name": "Найти камеру",
+            "role": "EditableText"
+          },
+          {
+            "children": [],
+            "name": "Параметры фильтра",
+            "role": "CheckBox"
+          }
+        ],
+        "name": "Фильтры",
+        "role": "Grouping"
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Тревога",
+                "role": "StaticText"
+              }
+            ],
+            "name": "North terminal / Складской комплекс / Восточная погрузочная галерея, наружный периметр, ворота № 14",
+            "role": "ListItem"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Нет связи",
+                "role": "StaticText"
+              },
+              {
+                "children": [],
+                "name": "Запись остановлена",
+                "role": "StaticText"
+              }
+            ],
+            "name": "West entrance",
+            "role": "ListItem"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Запись задерживается",
+                "role": "StaticText"
+              }
+            ],
+            "name": "Freight yard",
+            "role": "ListItem"
+          }
+        ],
+        "name": "Точки наблюдения",
+        "role": "List"
       }
     ],
     "focusOrder": [
-      {
-        "name": "Палитра команд",
-        "object": "palette"
-      },
-      {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
-      },
       {
         "name": "Назад",
         "object": "back"
       },
       {
+        "name": "Камеры",
+        "object": "cameraPaneToggle"
+      },
+      {
         "name": "Действия с камерой",
         "object": "cameraActions"
+      },
+      {
+        "name": "Палитра команд",
+        "object": "palette"
+      },
+      {
+        "name": "Меню окна",
+        "object": "windowMenu"
+      },
+      {
+        "name": "Найти камеру",
+        "object": "filter"
+      },
+      {
+        "name": "Параметры фильтра",
+        "object": "filterOptions"
+      },
+      {
+        "name": "Точки наблюдения",
+        "object": "pointList"
       }
     ],
-    "name": "Точка наблюдения | Bacuri VMS",
+    "name": "North terminal / Складской комплекс / Восточная погрузочная галерея, наружный периметр, ворота № 14 | Bacuri VMS",
     "role": "Window",
     "videoRect": [
-      84,
-      303,
-      832,
-      468
+      258,
+      52,
+      742,
+      668
     ]
   },
   "point-filters-narrow-ru": {
     "children": [
       {
         "children": [],
-        "name": "Bacuri VMS",
-        "role": "Graphic"
+        "name": "Каталог компонентов",
+        "role": "StaticText"
       },
       {
         "children": [],
@@ -2702,18 +2903,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -2803,12 +2994,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -2851,6 +3038,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -2860,18 +3052,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -2961,12 +3143,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3009,6 +3187,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3018,18 +3201,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3129,12 +3302,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3165,6 +3334,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3174,18 +3348,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3221,12 +3385,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3245,6 +3405,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3254,18 +3419,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3301,12 +3456,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3325,6 +3476,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3334,18 +3490,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3391,12 +3537,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3419,6 +3561,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3428,18 +3575,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3539,12 +3676,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3575,6 +3708,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3584,18 +3722,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3641,12 +3769,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3669,6 +3793,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3678,18 +3807,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3789,12 +3908,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3825,6 +3940,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3834,18 +3954,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3881,12 +3991,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3905,6 +4011,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3914,18 +4025,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -3961,12 +4062,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -3985,6 +4082,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -3994,18 +4096,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -4051,12 +4143,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -4079,6 +4167,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -4088,18 +4181,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -4199,12 +4282,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -4235,6 +4314,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Каталог компонентов",
         "role": "StaticText"
       },
       {
@@ -4244,18 +4328,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Каталог компонентов",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -4301,12 +4375,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Состояние каталога",
@@ -4329,22 +4399,7 @@
       {
         "children": [],
         "name": "Bacuri VMS",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Command palette",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "New window",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
+        "role": "Graphic"
       },
       {
         "children": [],
@@ -4355,6 +4410,16 @@
         "children": [],
         "name": "Settings",
         "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Command palette",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Window menu",
+        "role": "Button"
       },
       {
         "children": [
@@ -4423,24 +4488,30 @@
         "children": [],
         "name": "Keyboard shortcuts",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Servers",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Enter address manually",
+        "role": "Button"
       }
     ],
     "focusOrder": [
+      {
+        "name": "Back",
+        "object": "back"
+      },
       {
         "name": "Command palette",
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
-      },
-      {
-        "name": "Back",
-        "object": "back"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "English",
@@ -4457,6 +4528,10 @@
       {
         "name": "Keyboard shortcuts",
         "object": "shortcutDisclosure"
+      },
+      {
+        "name": "Enter address manually",
+        "object": "settingsManualAddress"
       }
     ],
     "name": "Settings | Bacuri VMS",
@@ -4466,8 +4541,13 @@
     "children": [
       {
         "children": [],
-        "name": "Bacuri VMS",
-        "role": "Graphic"
+        "name": "Назад",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Настройки",
+        "role": "StaticText"
       },
       {
         "children": [],
@@ -4476,23 +4556,8 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Назад",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "StaticText"
       },
       {
         "children": [
@@ -4561,24 +4626,30 @@
         "children": [],
         "name": "Сочетания клавиш",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Серверы",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Указать адрес вручную",
+        "role": "Button"
       }
     ],
     "focusOrder": [
+      {
+        "name": "Назад",
+        "object": "back"
+      },
       {
         "name": "Палитра команд",
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
-      },
-      {
-        "name": "Назад",
-        "object": "back"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Русский",
@@ -4595,6 +4666,10 @@
       {
         "name": "Сочетания клавиш",
         "object": "shortcutDisclosure"
+      },
+      {
+        "name": "Указать адрес вручную",
+        "object": "settingsManualAddress"
       }
     ],
     "name": "Настройки | Bacuri VMS",
@@ -4605,22 +4680,7 @@
       {
         "children": [],
         "name": "Bacuri VMS",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Палитра команд",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Новое окно",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
+        "role": "Graphic"
       },
       {
         "children": [],
@@ -4631,6 +4691,16 @@
         "children": [],
         "name": "Настройки",
         "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Палитра команд",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Меню окна",
+        "role": "Button"
       },
       {
         "children": [
@@ -4699,24 +4769,30 @@
         "children": [],
         "name": "Сочетания клавиш",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Серверы",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Указать адрес вручную",
+        "role": "Button"
       }
     ],
     "focusOrder": [
+      {
+        "name": "Назад",
+        "object": "back"
+      },
       {
         "name": "Палитра команд",
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
-      },
-      {
-        "name": "Назад",
-        "object": "back"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Русский",
@@ -4733,6 +4809,10 @@
       {
         "name": "Сочетания клавиш",
         "object": "shortcutDisclosure"
+      },
+      {
+        "name": "Указать адрес вручную",
+        "object": "settingsManualAddress"
       }
     ],
     "name": "Настройки | Bacuri VMS",
@@ -4743,22 +4823,7 @@
       {
         "children": [],
         "name": "Bacuri VMS",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Палитра команд",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Новое окно",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
+        "role": "Graphic"
       },
       {
         "children": [],
@@ -4769,6 +4834,16 @@
         "children": [],
         "name": "Настройки",
         "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Палитра команд",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Меню окна",
+        "role": "Button"
       },
       {
         "children": [
@@ -4837,24 +4912,30 @@
         "children": [],
         "name": "Сочетания клавиш",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Серверы",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Указать адрес вручную",
+        "role": "Button"
       }
     ],
     "focusOrder": [
+      {
+        "name": "Назад",
+        "object": "back"
+      },
       {
         "name": "Палитра команд",
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
-      },
-      {
-        "name": "Назад",
-        "object": "back"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Русский",
@@ -4871,6 +4952,10 @@
       {
         "name": "Сочетания клавиш",
         "object": "shortcutDisclosure"
+      },
+      {
+        "name": "Указать адрес вручную",
+        "object": "settingsManualAddress"
       }
     ],
     "name": "Настройки | Bacuri VMS",
@@ -4881,22 +4966,7 @@
       {
         "children": [],
         "name": "Bacuri VMS",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Command palette",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "New window",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
+        "role": "Graphic"
       },
       {
         "children": [],
@@ -4909,538 +4979,575 @@
         "role": "StaticText"
       },
       {
-        "children": [
-          {
-            "children": [],
-            "name": "English",
-            "role": "RadioButton"
-          },
-          {
-            "children": [],
-            "name": "Русский",
-            "role": "RadioButton"
-          }
-        ],
-        "name": "Interface language",
-        "role": "Grouping"
-      },
-      {
-        "children": [
-          {
-            "children": [],
-            "name": "System",
-            "role": "RadioButton"
-          },
-          {
-            "children": [],
-            "name": "Light",
-            "role": "RadioButton"
-          },
-          {
-            "children": [],
-            "name": "Dark",
-            "role": "RadioButton"
-          }
-        ],
-        "name": "Theme",
-        "role": "Grouping"
-      },
-      {
-        "children": [
-          {
-            "children": [],
-            "name": "100%",
-            "role": "RadioButton"
-          },
-          {
-            "children": [],
-            "name": "125%",
-            "role": "RadioButton"
-          },
-          {
-            "children": [],
-            "name": "150%",
-            "role": "RadioButton"
-          },
-          {
-            "children": [],
-            "name": "200%",
-            "role": "RadioButton"
-          }
-        ],
-        "name": "Text size",
-        "role": "Grouping"
+        "children": [],
+        "name": "127.0.0.1:28443",
+        "role": "StaticText"
       },
       {
         "children": [],
-        "name": "Keyboard shortcuts",
+        "name": "Command palette",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Window menu",
         "role": "Button"
       },
       {
         "children": [
           {
-            "children": [],
-            "name": "Action",
-            "role": "ColumnHeader"
-          },
-          {
-            "children": [],
-            "name": "Shortcut",
-            "role": "ColumnHeader"
+            "children": [
+              {
+                "children": [],
+                "name": "English",
+                "role": "RadioButton"
+              },
+              {
+                "children": [],
+                "name": "Русский",
+                "role": "RadioButton"
+              }
+            ],
+            "name": "Interface language",
+            "role": "Grouping"
           },
           {
             "children": [
               {
                 "children": [],
+                "name": "System",
+                "role": "RadioButton"
+              },
+              {
+                "children": [],
+                "name": "Light",
+                "role": "RadioButton"
+              },
+              {
+                "children": [],
+                "name": "Dark",
+                "role": "RadioButton"
+              }
+            ],
+            "name": "Theme",
+            "role": "Grouping"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "100%",
+                "role": "RadioButton"
+              },
+              {
+                "children": [],
+                "name": "125%",
+                "role": "RadioButton"
+              },
+              {
+                "children": [],
+                "name": "150%",
+                "role": "RadioButton"
+              },
+              {
+                "children": [],
+                "name": "200%",
+                "role": "RadioButton"
+              }
+            ],
+            "name": "Text size",
+            "role": "Grouping"
+          },
+          {
+            "children": [],
+            "name": "Keyboard shortcuts",
+            "role": "Button"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Action",
+                "role": "ColumnHeader"
+              },
+              {
+                "children": [],
+                "name": "Shortcut",
+                "role": "ColumnHeader"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Command palette",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Command palette",
+                    "role": "Button"
+                  }
+                ],
                 "name": "Command palette",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for Command palette",
-                "role": "Button"
-              }
-            ],
-            "name": "Command palette",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
+                "children": [
+                  {
+                    "children": [],
+                    "name": "New window",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for New window",
+                    "role": "Button"
+                  }
+                ],
                 "name": "New window",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for New window",
-                "role": "Button"
-              }
-            ],
-            "name": "New window",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Close window",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Close window",
+                    "role": "Button"
+                  }
+                ],
                 "name": "Close window",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for Close window",
-                "role": "Button"
-              }
-            ],
-            "name": "Close window",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Back",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Back",
+                    "role": "Button"
+                  }
+                ],
                 "name": "Back",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for Back",
-                "role": "Button"
-              }
-            ],
-            "name": "Back",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Settings",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Settings",
+                    "role": "Button"
+                  }
+                ],
                 "name": "Settings",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for Settings",
-                "role": "Button"
-              }
-            ],
-            "name": "Settings",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Find",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Find",
+                    "role": "Button"
+                  }
+                ],
                 "name": "Find",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for Find",
-                "role": "Button"
-              }
-            ],
-            "name": "Find",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Refresh",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Refresh",
+                    "role": "Button"
+                  }
+                ],
                 "name": "Refresh",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for Refresh",
-                "role": "Button"
-              }
-            ],
-            "name": "Refresh",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Sign out",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Sign out",
+                    "role": "Button"
+                  }
+                ],
                 "name": "Sign out",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for Sign out",
-                "role": "Button"
-              }
-            ],
-            "name": "Sign out",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Keyboard shortcuts",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Keyboard shortcuts",
+                    "role": "Button"
+                  }
+                ],
                 "name": "Keyboard shortcuts",
-                "role": "Cell"
+                "role": "Row"
               },
               {
-                "children": [],
-                "name": "Change shortcut for Keyboard shortcuts",
-                "role": "Button"
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Publish site keyboard profile",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Publish site keyboard profile",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Publish site keyboard profile",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Undo view change",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Undo view change",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Undo view change",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Camera actions",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Camera actions",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Camera actions",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Full screen",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Full screen",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Full screen",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Pan left",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Pan left",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Pan left",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Pan right",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Pan right",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Pan right",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Tilt up",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Tilt up",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Tilt up",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Tilt down",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Tilt down",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Tilt down",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Zoom in",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Zoom in",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Zoom in",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Zoom out",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Zoom out",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Zoom out",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Save frame",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Save frame",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Save frame",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "PTZ controls",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for PTZ controls",
+                    "role": "Button"
+                  }
+                ],
+                "name": "PTZ controls",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Previous archive minute",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Previous archive minute",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Previous archive minute",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Next archive minute",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Next archive minute",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Next archive minute",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Open archive",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Open archive",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Open archive",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Temporary mark (this window)",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Temporary mark (this window)",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Temporary mark (this window)",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Export jobs",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Export jobs",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Export jobs",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "name": "Export interval",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Export interval",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Export interval",
+                "role": "Row"
               }
             ],
             "name": "Keyboard shortcuts",
-            "role": "Row"
+            "role": "Table"
           },
           {
-            "children": [
-              {
-                "children": [],
-                "name": "Publish site keyboard profile",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Publish site keyboard profile",
-                "role": "Button"
-              }
-            ],
-            "name": "Publish site keyboard profile",
-            "role": "Row"
+            "children": [],
+            "name": "Servers",
+            "role": "StaticText"
           },
           {
-            "children": [
-              {
-                "children": [],
-                "name": "Undo view change",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Undo view change",
-                "role": "Button"
-              }
-            ],
-            "name": "Undo view change",
-            "role": "Row"
+            "children": [],
+            "name": "127.0.0.1:28443",
+            "role": "StaticText"
           },
           {
-            "children": [
-              {
-                "children": [],
-                "name": "Camera actions",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Camera actions",
-                "role": "Button"
-              }
-            ],
-            "name": "Camera actions",
-            "role": "Row"
+            "children": [],
+            "name": "Enter address manually",
+            "role": "Button"
           },
           {
-            "children": [
-              {
-                "children": [],
-                "name": "Full screen",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Full screen",
-                "role": "Button"
-              }
-            ],
-            "name": "Full screen",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Pan left",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Pan left",
-                "role": "Button"
-              }
-            ],
-            "name": "Pan left",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Pan right",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Pan right",
-                "role": "Button"
-              }
-            ],
-            "name": "Pan right",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Tilt up",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Tilt up",
-                "role": "Button"
-              }
-            ],
-            "name": "Tilt up",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Tilt down",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Tilt down",
-                "role": "Button"
-              }
-            ],
-            "name": "Tilt down",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Zoom in",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Zoom in",
-                "role": "Button"
-              }
-            ],
-            "name": "Zoom in",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Zoom out",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Zoom out",
-                "role": "Button"
-              }
-            ],
-            "name": "Zoom out",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Save frame",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Save frame",
-                "role": "Button"
-              }
-            ],
-            "name": "Save frame",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "PTZ controls",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for PTZ controls",
-                "role": "Button"
-              }
-            ],
-            "name": "PTZ controls",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Previous archive minute",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Previous archive minute",
-                "role": "Button"
-              }
-            ],
-            "name": "Previous archive minute",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Next archive minute",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Next archive minute",
-                "role": "Button"
-              }
-            ],
-            "name": "Next archive minute",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Open archive",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Open archive",
-                "role": "Button"
-              }
-            ],
-            "name": "Open archive",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Temporary mark (this window)",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Temporary mark (this window)",
-                "role": "Button"
-              }
-            ],
-            "name": "Temporary mark (this window)",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Export jobs",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Export jobs",
-                "role": "Button"
-              }
-            ],
-            "name": "Export jobs",
-            "role": "Row"
-          },
-          {
-            "children": [
-              {
-                "children": [],
-                "name": "Export interval",
-                "role": "Cell"
-              },
-              {
-                "children": [],
-                "name": "Change shortcut for Export interval",
-                "role": "Button"
-              }
-            ],
-            "name": "Export interval",
-            "role": "Row"
+            "children": [],
+            "name": "Open in new window",
+            "role": "Button"
           }
         ],
-        "name": "Keyboard shortcuts",
-        "role": "Table"
+        "name": "",
+        "role": "Pane"
       }
     ],
     "focusOrder": [
+      {
+        "name": "Back",
+        "object": "back"
+      },
       {
         "name": "Command palette",
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
-      },
-      {
-        "name": "Back",
-        "object": "back"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "English",
@@ -5565,16 +5672,29 @@
       {
         "name": "Change shortcut for Export interval",
         "object": "shortcut-export"
+      },
+      {
+        "name": "Enter address manually",
+        "object": "settingsManualAddress"
+      },
+      {
+        "name": "Open in new window",
+        "object": "serverNewWindow"
       }
     ],
-    "name": "Settings | Bacuri VMS",
+    "name": "Settings | 127.0.0.1:28443 | Bacuri VMS",
     "role": "Window"
   },
-  "sign-in-error-en": {
+  "sign-in-empty": {
     "children": [
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Site sign-in",
         "role": "StaticText"
       },
       {
@@ -5584,13 +5704,38 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
       },
       {
         "children": [],
-        "name": "Settings",
+        "name": "Enter address manually",
         "role": "Button"
+      }
+    ],
+    "focusOrder": [
+      {
+        "name": "Command palette",
+        "object": "palette"
+      },
+      {
+        "name": "Window menu",
+        "object": "windowMenu"
+      },
+      {
+        "name": "Enter address manually",
+        "object": "manualAddress"
+      }
+    ],
+    "name": "Site sign-in | Bacuri VMS",
+    "role": "Window"
+  },
+  "sign-in-error-en": {
+    "children": [
+      {
+        "children": [],
+        "name": "Bacuri VMS",
+        "role": "Graphic"
       },
       {
         "children": [],
@@ -5599,18 +5744,18 @@
       },
       {
         "children": [],
-        "name": "Site address",
-        "role": "StaticText"
+        "name": "Command palette",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Window menu",
+        "role": "Button"
       },
       {
         "children": [],
         "name": "Site address",
         "role": "EditableText"
-      },
-      {
-        "children": [],
-        "name": "Confirm sign-in in your system browser.",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -5640,12 +5785,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Site address",
@@ -5653,7 +5794,7 @@
       },
       {
         "name": "Sign in",
-        "object": ""
+        "object": "siteSignIn"
       }
     ],
     "name": "Site sign-in | Bacuri VMS",
@@ -5664,6 +5805,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Вход на площадку",
         "role": "StaticText"
       },
       {
@@ -5673,33 +5819,13 @@
       },
       {
         "children": [],
-        "name": "Новое окно",
+        "name": "Меню окна",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Настройки",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Вход на площадку",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Адрес площадки",
-        "role": "StaticText"
       },
       {
         "children": [],
         "name": "Адрес площадки",
         "role": "EditableText"
-      },
-      {
-        "children": [],
-        "name": "Подтвердите вход в системном браузере.",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -5729,12 +5855,8 @@
         "object": "palette"
       },
       {
-        "name": "Новое окно",
-        "object": "newWindow"
-      },
-      {
-        "name": "Настройки",
-        "object": "settings"
+        "name": "Меню окна",
+        "object": "windowMenu"
       },
       {
         "name": "Адрес площадки",
@@ -5742,7 +5864,7 @@
       },
       {
         "name": "Войти",
-        "object": ""
+        "object": "siteSignIn"
       }
     ],
     "name": "Вход на площадку | Bacuri VMS",

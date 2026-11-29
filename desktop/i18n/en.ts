@@ -2,6 +2,45 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en">
     <context>
+        <name>CameraList</name>
+        <message><source>Find camera</source><translation>Find camera</translation></message>
+    </context>
+    <context>
+        <name>ServerPicker</name>
+        <message>
+            <source>Servers</source>
+            <translation>Servers</translation>
+        </message>
+        <message>
+            <source>Enter address manually</source>
+            <translation>Enter address manually</translation>
+        </message>
+        <message>
+            <source>Site</source>
+            <translation>Site</translation>
+        </message>
+        <message>
+            <source>Site address</source>
+            <translation>Site address</translation>
+        </message>
+        <message>
+            <source>Connect in this window</source>
+            <translation>Connect in this window</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Sign in</translation>
+        </message>
+        <message>
+            <source>Open in new window</source>
+            <translation>Open in new window</translation>
+        </message>
+        <message>
+            <source>Select site</source>
+            <translation>Select site</translation>
+        </message>
+    </context>
+    <context>
         <name>AppearancePage</name>
         <message>
             <source>Theme</source>
@@ -99,6 +138,8 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Window menu</source><translation>Window menu</translation></message>
+        <message><source>Cameras</source><translation>Cameras</translation></message>
         <message>
             <source>No observation points match these filters.</source>
             <translation>No observation points match these filters.</translation>
@@ -255,6 +296,7 @@
             <source>Full screen</source>
             <translation>Full screen</translation>
         </message>
+        <message><source>Exit full screen</source><translation>Exit full screen</translation></message>
         <message>
             <source>Go to preset</source>
             <translation>Go to preset</translation>
@@ -505,6 +547,10 @@
             <translation>Enter the HTTPS address of the site.</translation>
         </message>
         <message>
+            <source>The site API version is incompatible with this client.</source>
+            <translation>The site API version is incompatible with this client.</translation>
+        </message>
+        <message>
             <source>The site certificate is not trusted.</source>
             <translation>The site certificate is not trusted.</translation>
         </message>
@@ -608,6 +654,8 @@
     </context>
     <context>
         <name>CommandPanel</name>
+        <message><source>Select time</source><translation>Select time</translation></message>
+        <message><source>Recordings</source><translation>Recordings</translation></message>
         <message>
             <source>%1 results. %2</source>
             <translation>%1 results. %2</translation>
@@ -736,6 +784,10 @@
             <source>Failed</source>
             <translation>Failed</translation>
         </message>
+        <message>
+            <source>Open recording</source>
+            <translation>Open recording</translation>
+        </message>
     </context>
     <context>
         <name>ShortcutSettings</name>
@@ -785,6 +837,55 @@
         <message>
             <source>Go to preset %1</source>
             <translation>Go to preset %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>VideoPlayerView</name>
+        <message><source>Recording timeline</source><translation>Recording timeline</translation></message>
+        <message><source>Recordings</source><translation>Recordings</translation></message>
+        <message>
+            <source>Video controls</source>
+            <translation>Video controls</translation>
+        </message>
+        <message>
+            <source>Replay recording</source>
+            <translation>Replay recording</translation>
+        </message>
+        <message>
+            <source>Loading recording…</source>
+            <translation>Loading recording…</translation>
+        </message>
+        <message>
+            <source>End of recording</source>
+            <translation>End of recording</translation>
+        </message>
+        <message>
+            <source>Recording unavailable</source>
+            <translation>Recording unavailable</translation>
+        </message>
+        <message>
+            <source>Resume playback</source>
+            <translation>Resume playback</translation>
+        </message>
+        <message>
+            <source>Pause playback</source>
+            <translation>Pause playback</translation>
+        </message>
+        <message>
+            <source>Return to live video</source>
+            <translation>Return to live video</translation>
+        </message>
+        <message>
+            <source>Connecting to live video…</source>
+            <translation>Connecting to live video…</translation>
+        </message>
+        <message>
+            <source>Live video unavailable</source>
+            <translation>Live video unavailable</translation>
+        </message>
+        <message>
+            <source>Live</source>
+            <translation>Live</translation>
         </message>
     </context>
 </TS>

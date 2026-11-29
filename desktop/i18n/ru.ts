@@ -2,6 +2,45 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru">
     <context>
+        <name>CameraList</name>
+        <message><source>Find camera</source><translation>Найти камеру</translation></message>
+    </context>
+    <context>
+        <name>ServerPicker</name>
+        <message>
+            <source>Servers</source>
+            <translation>Серверы</translation>
+        </message>
+        <message>
+            <source>Enter address manually</source>
+            <translation>Указать адрес вручную</translation>
+        </message>
+        <message>
+            <source>Site</source>
+            <translation>Площадка</translation>
+        </message>
+        <message>
+            <source>Site address</source>
+            <translation>Адрес площадки</translation>
+        </message>
+        <message>
+            <source>Connect in this window</source>
+            <translation>Подключиться в этом окне</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Войти</translation>
+        </message>
+        <message>
+            <source>Open in new window</source>
+            <translation>Открыть в новом окне</translation>
+        </message>
+        <message>
+            <source>Select site</source>
+            <translation>Выбрать площадку</translation>
+        </message>
+    </context>
+    <context>
         <name>AppearancePage</name>
         <message>
             <source>Theme</source>
@@ -99,6 +138,8 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Window menu</source><translation>Меню окна</translation></message>
+        <message><source>Cameras</source><translation>Камеры</translation></message>
         <message>
             <source>No observation points match these filters.</source>
             <translation>Нет точек наблюдения, подходящих под фильтры.</translation>
@@ -255,6 +296,7 @@
             <source>Full screen</source>
             <translation>Во весь экран</translation>
         </message>
+        <message><source>Exit full screen</source><translation>Выйти из полноэкранного режима</translation></message>
         <message>
             <source>Go to preset</source>
             <translation>Перейти к предустановке</translation>
@@ -505,6 +547,10 @@
             <translation>Введите HTTPS-адрес площадки.</translation>
         </message>
         <message>
+            <source>The site API version is incompatible with this client.</source>
+            <translation>Версия API площадки несовместима с клиентом.</translation>
+        </message>
+        <message>
             <source>The site certificate is not trusted.</source>
             <translation>Сертификат площадки не является доверенным.</translation>
         </message>
@@ -608,6 +654,8 @@
     </context>
     <context>
         <name>CommandPanel</name>
+        <message><source>Select time</source><translation>Выбрать время</translation></message>
+        <message><source>Recordings</source><translation>Записи</translation></message>
         <message>
             <source>%1 results. %2</source>
             <translation>Найдено: %1. %2</translation>
@@ -736,6 +784,10 @@
             <source>Failed</source>
             <translation>Ошибка</translation>
         </message>
+        <message>
+            <source>Open recording</source>
+            <translation>Открыть запись</translation>
+        </message>
     </context>
     <context>
         <name>ShortcutSettings</name>
@@ -785,6 +837,55 @@
         <message>
             <source>Go to preset %1</source>
             <translation>Перейти к предустановке %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>VideoPlayerView</name>
+        <message><source>Recording timeline</source><translation>Шкала записи</translation></message>
+        <message><source>Recordings</source><translation>Записи</translation></message>
+        <message>
+            <source>Video controls</source>
+            <translation>Управление видео</translation>
+        </message>
+        <message>
+            <source>Replay recording</source>
+            <translation>Воспроизвести снова</translation>
+        </message>
+        <message>
+            <source>Loading recording…</source>
+            <translation>Загрузка записи…</translation>
+        </message>
+        <message>
+            <source>End of recording</source>
+            <translation>Конец записи</translation>
+        </message>
+        <message>
+            <source>Recording unavailable</source>
+            <translation>Запись недоступна</translation>
+        </message>
+        <message>
+            <source>Resume playback</source>
+            <translation>Продолжить воспроизведение</translation>
+        </message>
+        <message>
+            <source>Pause playback</source>
+            <translation>Приостановить воспроизведение</translation>
+        </message>
+        <message>
+            <source>Return to live video</source>
+            <translation>Вернуться в эфир</translation>
+        </message>
+        <message>
+            <source>Connecting to live video…</source>
+            <translation>Подключение к эфиру…</translation>
+        </message>
+        <message>
+            <source>Live video unavailable</source>
+            <translation>Эфир недоступен</translation>
+        </message>
+        <message>
+            <source>Live</source>
+            <translation>Эфир</translation>
         </message>
     </context>
 </TS>

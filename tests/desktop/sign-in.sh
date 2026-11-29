@@ -9,17 +9,17 @@ mkdir -p "$out"
 user="desktop-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 password="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 printf '%s\n' "$password" | docker compose exec -T core /opt/bacuri/bacuri-vms-core create-user "$user" operator >/dev/null
-docker compose exec -T core cat /identity/tls.crt > "$out/site.crt"
+. tests/desktop/running-site.sh
 image=bacuri-vms-ui-kit-check
 
 run() {
   action=$1
   rm -f "$out/url" "$out/$action.json"
-  client=$(docker run -d --network host --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace \
+  client=$(site_container -d --network host --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace \
     -e QT_QPA_PLATFORM=offscreen -e BACURI_SIGNIN_URL_FILE="$out/url" bacuri-vms-desktop \
-    build/desktop/gcc/bacuri-vms-client-signin --site https://localhost:8443 --ca "$out/site.crt" \
+    build/desktop/gcc/bacuri-vms-client-signin --site "$site_origin" --ca "$out/site.crt" \
     --browser tests/desktop/hand-over-url --timeout 60 --report "$out/$action.json")
-  docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/$out:/out" \
+  site_container --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/$out:/out" \
     -v "$PWD/tests/desktop/browser.mjs:/workspace/web/client/desktop-browser.mjs:ro" \
     -e URL_FILE=/out/url -e USERNAME="$user" -e PASSWORD="$password" -e ACTION="$action" \
     "$image" node desktop-browser.mjs

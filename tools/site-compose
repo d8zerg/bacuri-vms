@@ -1,0 +1,41 @@
+#!/bin/sh
+# Configure the LAN endpoint once, then use it for the development site's Compose commands.
+set -eu
+config=.env.site
+if [ ! -s "$config" ]; then
+    (
+        flock -x 9
+        [ ! -s "$config" ] || exit 0
+        tmp=$(mktemp .env.site.XXXXXX)
+        trap 'rm -f "$tmp"' EXIT
+        set -- endpoint
+        if [ -n "${BACURI_SITE_HOST:-}" ]; then set -- "$@" "$BACURI_SITE_HOST"; fi
+        tty_opts=
+        if [ -t 0 ]; then tty_opts=-it; fi
+        image=$(docker compose config --images dev | head -1)
+        docker run --rm $tty_opts --uts host --network host --user "$(id -u):$(id -g)" \
+            -v "$PWD:/workspace" -v /etc/hosts:/etc/hosts:ro -e BACURI_SITE_NAME \
+            -w /workspace "$image" sh -ec 'dest=$1; shift; exec build/gcc-debug/bacuri-vms "$@" > "$dest"' sh "$tmp" "$@"
+        # Keep the assignments of an existing development database when enabling LAN access.
+        db=$(docker compose config --format json | python3 -c 'import json,sys; v=json.load(sys.stdin); print(v["volumes"]["postgres-data"]["name"])')
+        existing=$(docker compose ps -aq core)
+        if [ -n "$existing" ]; then
+            assignments=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$existing" | sed -n '/^BACURI_\(SITE\|NODE\)_ID=/p')
+            site=$(printf '%s\n' "$assignments" | sed -n 's/^BACURI_SITE_ID=//p')
+            node=$(printf '%s\n' "$assignments" | sed -n 's/^BACURI_NODE_ID=//p')
+            test -n "$site" && test -n "$node"
+        elif docker volume inspect "$db" >/dev/null 2>&1; then
+            site=10000000-0000-4000-8000-000000000001
+            node=70000000-0000-4000-8000-000000000001
+        else
+            site=$(cat /proc/sys/kernel/random/uuid)
+            node=$(cat /proc/sys/kernel/random/uuid)
+        fi
+        printf 'BACURI_SITE_ID=%s\nBACURI_NODE_ID=%s\n' "${BACURI_SITE_ID:-$site}" "${BACURI_NODE_ID:-$node}" >> "$tmp"
+        mv "$tmp" "$config"
+    ) 9>.env.site.lock
+fi
+unset BACURI_SITE_HOST BACURI_SITE_AUTHORITY BACURI_BROWSER_HOST BACURI_DISCOVERY_NAME BACURI_SITE_ID BACURI_NODE_ID
+# Preserve Compose's project .env settings along with the site's confirmed endpoint.
+if [ -f .env ]; then set -- --env-file .env --env-file "$config" "$@"; else set -- --env-file "$config" "$@"; fi
+exec docker compose -f compose.yaml -f compose.site.yaml "$@"

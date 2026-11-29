@@ -247,17 +247,14 @@ bool administration(const Request& req, Response& res, const Sessions& sessions,
             require(value.find("meta+") == value.npos && value.find("super+") == value.npos &&
                     value != "alt+tab" && value != "alt+shift+tab" && value != "ctrl+alt+t");
         }
-        auto updated =
-            db.exec("UPDATE bacuri_inventory.sites SET keymap=$2::jsonb,keymap_revision=keymap_revision+1 WHERE "
-                    "site_id=$1 AND keymap_revision::text=$3 RETURNING keymap_revision",
-                    {site, body["bindings"].dump(), revision});
-        if (!updated.size())
+        const auto updated = inventory::publish_keymap(db, site, body["bindings"].dump(), revision);
+        if (!updated)
             throw Failure{ErrorCode::revision_conflict};
         db.exec("INSERT INTO bacuri_access.access_audit(site_id,actor,method,action,resource) "
                 "VALUES($1,$2,$3,'keyboard_profile.publish',$4)",
-                {site, user, Sessions::desktop_request(req) ? "desktop" : "browser", updated.get(0)});
+                {site, user, Sessions::desktop_request(req) ? "desktop" : "browser", *updated});
         db.exec("COMMIT");
-        respond(res, {{"revision", updated.get(0)}});
+        respond(res, {{"revision", *updated}});
         return true;
     }
     auto slash = path.find('/');
@@ -335,10 +332,12 @@ bool administration(const Request& req, Response& res, const Sessions& sessions,
         auto query = object_body(req, {"actor", "resource"});
         const auto actor = query.contains("actor") ? string_field(query, "actor", 128) : "";
         const auto target = query.contains("resource") ? string_field(query, "resource", 256) : "";
-        value = list(db.exec("SELECT to_jsonb(a)-'site_id' FROM bacuri_access.access_audit a WHERE site_id=$1 "
-                             "AND ($2='' OR actor=$2) AND ($3='' OR resource=$3 OR "
-                             "$3=ANY(string_to_array(resource,'/'))) ORDER BY recorded_at DESC,id DESC LIMIT 200",
-                             {site, actor, target}));
+        value = list(db.exec(
+            "SELECT jsonb_build_object('id',id,'actor',actor,'method',method,'action',action,"
+            "'resource',resource,'recorded_at',recorded_at) FROM bacuri_access.access_audit WHERE site_id=$1 "
+            "AND ($2='' OR actor=$2) AND ($3='' OR resource=$3 OR "
+            "$3=ANY(string_to_array(resource,'/'))) ORDER BY recorded_at DESC,id DESC LIMIT 200",
+            {site, actor, target}));
     }
     auto version = scope_revision(db, site);
     db.exec("COMMIT");

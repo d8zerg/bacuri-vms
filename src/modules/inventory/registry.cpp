@@ -145,9 +145,6 @@ void CameraRegistry::points(const Request& req, Response& res, const std::string
         R"sql(
             SELECT coalesce(jsonb_agg(jsonb_build_object('id',p.point_id,'name',p.name,
               'connection','unknown','recording','unknown') ||
-              jsonb_build_object('can_snapshot',bacuri_access.can_use(p.site_id,$10,p.point_id,'export',NULL,NULL,'export')
-                  AND bacuri_access.can_use(p.site_id,$10,p.point_id,'view',NULL,NULL,''),
-                  'can_preview',bacuri_access.can_use(p.site_id,$10,p.point_id,'view',NULL,NULL,'thumbnail')) ||
               CASE WHEN p.point_id=ANY($9::uuid[]) THEN jsonb_build_object('can_record',true) ELSE '{}'::jsonb END ||
               CASE WHEN p.point_id=ANY($3::uuid[])
               THEN jsonb_build_object('can_export',true) ELSE '{}'::jsonb END ||
@@ -175,12 +172,18 @@ void CameraRegistry::points(const Request& req, Response& res, const std::string
          postgresql::array_parameter(access::granted_point_ids(db, site, identity.user, "audio")),
          postgresql::array_parameter(access::granted_point_ids(db, site, identity.user, "audio_record")),
          postgresql::array_parameter(access::granted_point_ids(db, site, identity.user, "audio_talk")),
-         postgresql::array_parameter(manual), identity.user});
+         postgresql::array_parameter(manual)});
     const auto policy_revision = access::scope_revision(db, site);
     auto points = Json::parse(rows.get(0));
     std::vector<std::string> ids;
     for (const auto& point : points)
         ids.push_back(point.at("id"));
+    const auto permissions = access::image_permissions(db, site, identity.user, ids);
+    for (auto& point : points) {
+        const auto& image = permissions.at(point.at("id").get<std::string>());
+        point["can_snapshot"] = image.snapshot;
+        point["can_preview"] = image.preview;
+    }
     const auto recorded = recordings::last_recorded(db, site, ids);
     db.exec("COMMIT");
     // The recorder is asked outside the transaction. Without an answer only the archive is reported.

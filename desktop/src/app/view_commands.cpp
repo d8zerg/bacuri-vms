@@ -17,9 +17,19 @@ void WindowCommands::saveView()
     if (history_.size() >= 20)
         history_.removeFirst();
     history_.append({navigation_->save(), window_->screen(), window_->geometry(), window_->visibility(),
-                     temporaryLayout_, archive_.time(), focusedAlert_});
+                     fullScreenOrigin_, temporaryLayout_, archive_.time(), focusedAlert_});
     emit changed();
     updateShortcuts();
+}
+void WindowCommands::leavePlayerFullScreen()
+{
+    if (!fullScreenOrigin_)
+        return;
+    const auto previous = *fullScreenOrigin_;
+    fullScreenOrigin_.reset();
+    if (window_->visibility() == QWindow::FullScreen)
+        window_->setVisibility(previous);
+    emit playerFullScreenChanged();
 }
 void WindowCommands::undoView()
 {
@@ -28,11 +38,13 @@ void WindowCommands::undoView()
     const auto view = history_.takeLast();
     if (view.screen)
         window_->setScreen(view.screen);
+    temporaryLayout_ = view.layout;
+    navigation_->restore(view.navigation);
+    fullScreenOrigin_ = view.fullScreenOrigin;
     window_->setVisibility(view.visibility);
     if (view.visibility == QWindow::Windowed)
         window_->setGeometry(view.geometry);
-    temporaryLayout_ = view.layout;
-    navigation_->restore(view.navigation);
+    emit playerFullScreenChanged();
     archive_.setTime(view.archiveTime);
     focusedAlert_ = view.alert;
     emit layoutChanged();
@@ -90,6 +102,16 @@ bool WindowCommands::eventFilter(QObject* obj, QEvent* event)
         ctrlTimer_.stop();
         setHints(false);
         stopMotion();
+    }
+    if (playerFullScreen() && !modal_ &&
+        (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier) {
+            event->accept();
+            if (event->type() == QEvent::KeyPress && !key->isAutoRepeat())
+                leavePlayerFullScreen();
+            return true;
+        }
     }
     if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease)
         return false;

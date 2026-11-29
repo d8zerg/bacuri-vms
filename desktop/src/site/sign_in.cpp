@@ -1,4 +1,5 @@
 #include "site/sign_in.hpp"
+#include "site/site_access.hpp"
 
 #include <QDesktopServices>
 #include <QFile>
@@ -6,6 +7,8 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QProcess>
+#include <QRegularExpression>
+#include <QDateTime>
 #include <QSslCertificate>
 #include <QTcpSocket>
 #include <QUrlQuery>
@@ -43,6 +46,9 @@ QNetworkRequest site_request(const QUrl& url, const QString& ca_file, const QStr
 {
     QNetworkRequest request(url);
     request.setSslConfiguration(site_tls(ca_file));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     if (!token.isEmpty())
         request.setRawHeader("Authorization", "Bearer " + token.toLatin1());
     return request;
@@ -76,12 +82,21 @@ void SignIn::start()
     }
     redirect_ = QStringLiteral("http://127.0.0.1:%1%2").arg(server_.serverPort()).arg(callback_path);
     timeout_.start(options_.timeout_seconds * 1000);
-    const auto url = confirmation_url();
-    const bool opened = options_.browser.isEmpty()
-                            ? QDesktopServices::openUrl(url)
-                            : QProcess::startDetached(options_.browser, {url.toString(QUrl::FullyEncoded)});
-    if (!opened)
-        finish_with(QStringLiteral("browser_unavailable"));
+    // Verify the selected HTTPS endpoint before handing the sign-in URL to the browser.
+    auto* probe = network_.head(site_request(options_.site.resolved(QUrl("/desktop-sign-in")), options_.ca_file));
+    connect(probe, &QNetworkReply::finished, this, [this, probe] {
+        probe->deleteLater();
+        if (done_) return;
+        if (probe->error() == QNetworkReply::SslHandshakeFailedError)
+            return finish_with(QStringLiteral("certificate_untrusted"));
+        if (!probe->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid())
+            return finish_with(QStringLiteral("site_unreachable"));
+        const auto url = confirmation_url();
+        const bool opened = options_.browser.isEmpty()
+                                ? QDesktopServices::openUrl(url)
+                                : QProcess::startDetached(options_.browser, {url.toString(QUrl::FullyEncoded)});
+        if (!opened) finish_with(QStringLiteral("browser_unavailable"));
+    });
 }
 
 void SignIn::accept()
@@ -122,11 +137,22 @@ void SignIn::exchange(const QString& code)
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     const QJsonObject body{{"code", code}, {"code_verifier", pkce_.verifier}, {"redirect_uri", redirect_}};
     auto* reply = network_.post(request, QJsonDocument{body}.toJson(QJsonDocument::Compact));
+    boundReply(reply, 1024 * 1024);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto json = QJsonDocument::fromJson(reply->readAll()).object();
-        if (status == 201 && json.value("token").toString().startsWith("d1.")) {
+        if (done_)
+            return;
+        static const QRegularExpression tokenFormat(QStringLiteral("^d1\\.[0-9a-f]{64}$"));
+        if (status == 201 && json.contains("api_major") && json.value("api_major") != 1) {
+            finish_with("incompatible_api");
+            return;
+        }
+        const auto expires = QDateTime::fromString(json.value("expires_at").toString(), Qt::ISODateWithMs);
+        if (reply->error() == QNetworkReply::NoError && status == 201 && tokenFormat.match(json.value("token").toString()).hasMatch() &&
+            !json.value("user_id").toString().isEmpty() && json.value("site_roles").isArray() &&
+            expires.isValid() && expires > QDateTime::currentDateTimeUtc()) {
             done_ = true;
             timeout_.stop();
             emit signed_in({json.value("token").toString(), json.value("user_id").toString(),

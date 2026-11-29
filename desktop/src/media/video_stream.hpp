@@ -22,7 +22,7 @@ class QQuickWindow;
 
 namespace bacuri::vms::client
 {
-enum class StreamSource { file_or_rtsp, webrtc };
+enum class StreamSource { file_or_rtsp, webrtc, archive_block };
 
 enum class DecoderChoice { automatic, hardware, software };
 
@@ -37,6 +37,7 @@ struct StreamOptions {
     QSize max_size{};
     int max_rate{};
     StreamSource transport{StreamSource::file_or_rtsp};
+    qint64 archiveOffsetUs{};
 };
 
 // The hardware decoder of a codec on this station: NVDEC, then VA-API, or empty without one.
@@ -71,6 +72,12 @@ class VideoStream
     void attachFrameOwner(QQuickItem* item);
     static bool registerVideoItem();
     GstElement* webRtcPeer() const;
+    bool loadArchiveBlock(QByteArray bytes);
+    bool setPaused(bool paused);
+    bool ended() const
+    {
+        return ended_;
+    }
     void onFirstFrame(std::function<void()> handler);
     bool hardwareActive() const
     {
@@ -94,6 +101,7 @@ class VideoStream
     bool live() const;
     // Presentation time of the last frame that reached the sink.
     std::optional<std::int64_t> last_pts() const;
+    std::optional<qint64> elapsedFrameUs() const;
     QJsonObject report() const;
     QString error() const;
 
@@ -120,12 +128,14 @@ class VideoStream
     Resume resume_;
     std::function<void()> firstFrame_;
     bool hardware_{};
+    bool ended_{};
     mutable std::mutex mutex_;
     QString decoder_features_;
     QString error_;
     std::int64_t frames_{};
     std::optional<std::int64_t> last_pts_;
     std::optional<std::int64_t> first_pts_;
+    std::optional<qint64> archiveFirstPts_;
     std::optional<std::chrono::steady_clock::time_point> created_;
     std::optional<double> first_frame_ms_;
     std::optional<std::chrono::steady_clock::time_point> seek_requested_;

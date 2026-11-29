@@ -14,6 +14,7 @@ class WindowGroup final : public QObject
   public:
     WindowGroup(SignInOptions options, bool catalog);
     QQuickWindow* open(const QVariantList& intents = {});
+    ~WindowGroup() override;
     void finish();
     QQmlApplicationEngine& engine()
     {
@@ -21,16 +22,20 @@ class WindowGroup final : public QObject
     }
 
   private slots:
-    void openWindow()
-    {
-        open();
-    }
+    void openWindow();
+    void connectServer(QString address, bool newWindow);
 
   private:
-    Workspace workspace_;
+    Workspace* workspaceFor(const QUrl& site);
+    QQuickWindow* createWindow(Workspace* source, const QVariantList& intents = {});
+    void retire(Workspace* source);
+    SignInOptions options_;
+    QSet<Workspace*> workspaces_;
+    QHash<QQuickWindow*, Workspace*> windows_;
+    QSet<Workspace*> signingOut_;
+    bool finishing_{};
     QQmlApplicationEngine engine_;
     QQmlComponent shell_;
     bool show_catalog_;
-    bool waitingForExports_{};
 };
 } // namespace bacuri::vms::client

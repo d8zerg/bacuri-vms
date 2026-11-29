@@ -348,12 +348,17 @@ void refresh_identities(const std::stop_token& stop, const Key& key)
             db.exec("BEGIN");
             const auto site = setting("BACURI_SITE_ID");
             lock_policy(db, site, true);
-            auto rows = db.exec(R"sql(SELECT b.token_hash,b.oidc_site,b.sealed_refresh_token,e.subject,r.role
-                FROM bacuri_access.browser_sessions b JOIN bacuri_access.external_identities e ON (e.user_id,e.site_id)=(b.user_id,b.oidc_site)
-                JOIN bacuri_access.site_roles r ON (r.user_id,r.site_id)=(b.user_id,b.oidc_site)
-                WHERE b.oidc_site=$1 AND b.oidc_until BETWEEN clock_timestamp() AND clock_timestamp()+interval '25 seconds'
-                AND b.expires_at>now() AND b.last_active>now()-interval '30 minutes' AND r.enabled ORDER BY b.oidc_until
-                LIMIT 1 FOR UPDATE OF b SKIP LOCKED)sql",
+            db.exec(
+                "DELETE FROM bacuri_access.oidc_grants g WHERE site_id=$1 AND (valid_until<=clock_timestamp() OR "
+                "NOT EXISTS(SELECT FROM bacuri_access.browser_sessions b WHERE b.oidc_grant_hash=g.grant_hash))",
+                {site});
+            auto rows = db.exec(R"sql(SELECT g.grant_hash,g.site_id,g.sealed_refresh_token,e.subject,r.role
+                FROM bacuri_access.oidc_grants g JOIN bacuri_access.browser_sessions b ON b.oidc_grant_hash=g.grant_hash
+                JOIN bacuri_access.external_identities e ON (e.user_id,e.site_id)=(b.user_id,g.site_id)
+                JOIN bacuri_access.site_roles r ON (r.user_id,r.site_id)=(b.user_id,g.site_id)
+                WHERE g.site_id=$1 AND g.valid_until BETWEEN clock_timestamp() AND clock_timestamp()+interval '25 seconds'
+                AND b.expires_at>now() AND b.last_active>now()-interval '30 minutes' AND r.enabled ORDER BY g.valid_until
+                LIMIT 1 FOR UPDATE OF g SKIP LOCKED)sql",
                                 {site});
             if (rows.size()) {
                 auto hash = rows.get(0);
@@ -367,13 +372,13 @@ void refresh_identities(const std::stop_token& stop, const Key& key)
                     valid(id.at("sub") == rows.get(0, 3) &&
                           (rows.get(0, 4) != "administrator" || id.value("acr", "") == config.acr));
                     db.exec(
-                        "UPDATE bacuri_access.browser_sessions SET oidc_until=now()+interval '55 "
-                        "seconds',sealed_refresh_token=$2 WHERE token_hash=$1 AND oidc_until>clock_timestamp()",
+                        "UPDATE bacuri_access.oidc_grants SET valid_until=now()+interval '55 "
+                        "seconds',sealed_refresh_token=$2 WHERE grant_hash=$1 AND valid_until>clock_timestamp()",
                         {hash,
                          seal(key, "oidc-session/" + hash, refreshed.at("refresh_token").get<std::string>())});
                 } catch (const Failure& f) {
                     if (f.status() == 401)
-                        db.exec("DELETE FROM bacuri_access.browser_sessions WHERE token_hash=$1", {hash});
+                        db.exec("DELETE FROM bacuri_access.oidc_grants WHERE grant_hash=$1", {hash});
                     else
                         throw;
                 }

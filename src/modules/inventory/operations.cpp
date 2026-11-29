@@ -14,6 +14,27 @@ std::map<std::string, std::int64_t> recording_bindings(postgresql::QuerySession&
         result.emplace(rows.get(i), std::stoll(rows.get(i, 1)));
     return result;
 }
+std::map<std::string, SitePreferences> site_preferences(postgresql::QuerySession& db,
+                                                        const std::vector<std::string>& sites)
+{
+    std::map<std::string, SitePreferences> result;
+    if (sites.empty())
+        return result;
+    auto rows = db.exec("SELECT site_id,time_zone,keymap,keymap_revision FROM bacuri_inventory.sites WHERE "
+                        "site_id=ANY($1::uuid[])",
+                        {postgresql::array_parameter(sites)});
+    for (int i = 0; i < rows.size(); ++i)
+        result.emplace(rows.get(i), SitePreferences{rows.get(i, 1), rows.get(i, 2), rows.get(i, 3)});
+    return result;
+}
+std::optional<std::string> publish_keymap(postgresql::QuerySession& db, const std::string& site,
+                                          const std::string& bindings, const std::string& revision)
+{
+    auto rows = db.exec("UPDATE bacuri_inventory.sites SET keymap=$2::jsonb,keymap_revision=keymap_revision+1 "
+                        "WHERE site_id=$1 AND keymap_revision::text=$3 RETURNING keymap_revision",
+                        {site, bindings, revision});
+    return rows.size() ? std::optional{rows.get(0)} : std::nullopt;
+}
 bool lock_point(postgresql::Database& db, const std::string& site, const std::string& point)
 {
     return db

@@ -26,6 +26,7 @@ class Workspace : public SiteAccess
     Q_PROPERTY(ExportJobs* exports READ exports CONSTANT FINAL)
     Q_PROPERTY(State state READ state NOTIFY changed FINAL)
     Q_PROPERTY(QString address READ address NOTIFY changed FINAL)
+    Q_PROPERTY(QString serverLabel READ serverLabel NOTIFY changed FINAL)
     Q_PROPERTY(QString cause READ cause NOTIFY changed FINAL)
     Q_PROPERTY(QString failureMessage READ failureText NOTIFY messageChanged FINAL)
     Q_PROPERTY(bacuri::vms::client::PointModel* points READ points CONSTANT FINAL)
@@ -45,6 +46,7 @@ class Workspace : public SiteAccess
     {
         return options_.site.toString();
     }
+    QString serverLabel() const { return options_.site.authority(); }
     QString cause() const
     {
         return cause_;
@@ -109,12 +111,14 @@ class Workspace : public SiteAccess
     QTimeZone timeZone(const QString& pointId) const override;
     static QString errorMessage(const QString& code);
     virtual void loadCommandObjects();
+    QNetworkReply* readMedia(const QString& session, const QString& part = {}) override;
     void releaseMedia(const QString& session) override;
     QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) override;
     QNetworkReply* pointRequest(const QString& pointId, const QString& action, const QUrlQuery& query,
                                 const QJsonObject& body = {}) override;
 
   signals:
+    void authenticated(QString origin);
     void changed();
     void leavingReady();
     void layoutsChanged();
@@ -131,7 +135,9 @@ class Workspace : public SiteAccess
     CommandRegistry registry_{this};
     ExportJobs exports_{this};
     void clearCommandObjects();
+    void readSession(bool background);
     void fetchSite();
+    QTimer accessPoll_;
     void followAlerts(const QString& site, const QString& cursor);
     QVariantMap indexRow(const QString& site, const QString& kind, const QJsonObject& row) const;
     QSet<QString> loaded_;

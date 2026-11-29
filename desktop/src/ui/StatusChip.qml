@@ -7,6 +7,7 @@ Control {
     id: chip
     required property string text
     required property string symbol
+    property bool compact: false
     property int severity: StatusChip.Neutral
     enum Severity { Neutral, Good, Caution, Critical }
 
@@ -25,12 +26,16 @@ Control {
             Accessible.ignored: true
         }
         KitLabel {
+            visible: !chip.compact
             text: chip.text
             typeSize: Tokens.textCaption
             color: chip.foreground
             Accessible.ignored: true
         }
     }
+    HoverHandler { id: hover }
+    ToolTip.visible: chip.compact && hover.hovered
+    ToolTip.text: chip.text
     background: Rectangle {
         color: [Tokens.infoBg, Tokens.successBg, Tokens.warningBg, Tokens.dangerBg][chip.severity]
         radius: Math.min(height / 2, Tokens.radius / 2)

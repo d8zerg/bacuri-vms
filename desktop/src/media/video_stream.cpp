@@ -9,6 +9,7 @@
 #include <QThreadPool>
 
 #include <gst/gst.h>
+#include <gst/app/gstappsrc.h>
 
 #include <cstdlib>
 #include <map>
@@ -108,7 +109,18 @@ QString hardware_decoder(const QString& codec)
 struct VideoStream::Probe {
     static GstPadProbeReturn decoded(GstPad* pad, GstPadProbeInfo* info, gpointer data)
     {
-        static_cast<VideoStream*>(data)->native_.receive(pad, gst_pad_probe_info_get_buffer(info));
+        auto* stream = static_cast<VideoStream*>(data);
+        auto* frame = gst_pad_probe_info_get_buffer(info);
+        if (stream->options_.transport == StreamSource::archive_block && frame && GST_BUFFER_PTS_IS_VALID(frame)) {
+            std::scoped_lock lock{stream->mutex_};
+            const qint64 pts = GST_BUFFER_PTS(frame);
+            if (!stream->archiveFirstPts_)
+                stream->archiveFirstPts_ = pts;
+            const auto duration = GST_BUFFER_DURATION_IS_VALID(frame) ? qint64(GST_BUFFER_DURATION(frame)) : 1;
+            if (pts - *stream->archiveFirstPts_ + duration <= stream->options_.archiveOffsetUs * 1000)
+                return GST_PAD_PROBE_DROP;
+        }
+        stream->native_.receive(pad, frame);
         return GST_PAD_PROBE_OK;
     }
     static GstPadProbeReturn caps(GstPad*, GstPadProbeInfo* info, gpointer data)
@@ -191,6 +203,28 @@ GstElement* VideoStream::webRtcPeer() const
     return webRtc() && pipeline_ ? gst_bin_get_by_name(GST_BIN(pipeline_), "peer") : nullptr;
 }
 
+bool VideoStream::loadArchiveBlock(QByteArray bytes)
+{
+    if (!pipeline_ || options_.transport != StreamSource::archive_block)
+        return false;
+    auto* input = GST_APP_SRC(gst_bin_get_by_name(GST_BIN(pipeline_), "block"));
+    auto* storage = new QByteArray(std::move(bytes));
+    auto* buffer = gst_buffer_new_wrapped_full(GST_MEMORY_FLAG_READONLY, const_cast<char*>(storage->constData()),
+                                               gsize(storage->size()), 0, gsize(storage->size()), storage,
+                                               [](gpointer p) { delete static_cast<QByteArray*>(p); });
+    gst_app_src_set_size(input, storage->size());
+    const bool ok =
+        gst_app_src_push_buffer(input, buffer) == GST_FLOW_OK && gst_app_src_end_of_stream(input) == GST_FLOW_OK;
+    gst_object_unref(input);
+    return ok;
+}
+
+bool VideoStream::setPaused(bool paused)
+{
+    return pipeline_ && gst_element_set_state(pipeline_, paused ? GST_STATE_PAUSED : GST_STATE_PLAYING) !=
+                            GST_STATE_CHANGE_FAILURE;
+}
+
 void VideoStream::onFirstFrame(std::function<void()> handler)
 {
     std::scoped_lock lock{mutex_};
@@ -219,6 +253,8 @@ void VideoStream::build(bool hardware)
         source =
             QStringLiteral("webrtcbin name=peer bundle-policy=max-bundle peer. ! queue ! rtp%1depay ! %1parse")
                 .arg(options_.codec);
+    } else if (options_.transport == StreamSource::archive_block) {
+        source = QStringLiteral("appsrc name=block format=bytes ! qtdemux ! %1parse").arg(options_.codec);
     } else if (live()) {
         source = QStringLiteral("rtspsrc location=\"%1\" protocols=tcp latency=0%2 ! rtp%3depay ! %3parse")
                      .arg(options_.source, camera_credentials(), options_.codec);
@@ -248,6 +284,8 @@ void VideoStream::build(bool hardware)
         return;
     }
     sink_ = gst_bin_get_by_name(GST_BIN(pipeline_), "sink");
+    if (options_.archiveOffsetUs > 0)
+        g_object_set(sink_, "ts-offset", -gint64(options_.archiveOffsetUs * 1000), nullptr);
     if (auto* decoder = gst_bin_get_by_name(GST_BIN(pipeline_), "decoder")) {
         auto* pad = gst_element_get_static_pad(decoder, "src");
         gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, &Probe::decoded, this, nullptr);
@@ -345,12 +383,14 @@ void VideoStream::inject_decoder_fault()
 int VideoStream::on_bus(GstBus*, GstMessage* message, void* data)
 {
     auto* cell = static_cast<VideoStream*>(data);
+    if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_EOS)
+        cell->ended_ = true;
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
         GError* failure{};
         gst_message_parse_error(message, &failure, nullptr);
         const auto reason = QString::fromUtf8(failure->message);
         g_error_free(failure);
-        if (cell->hardware_ && !cell->webRtc()) {
+        if (cell->hardware_ && cell->options_.transport == StreamSource::file_or_rtsp) {
             // The watch belongs to the pipeline that fall_back replaces.
             cell->bus_watch_ = 0;
             cell->fall_back(reason);
@@ -464,6 +504,14 @@ std::optional<std::int64_t> VideoStream::last_pts() const
 {
     std::scoped_lock lock{mutex_};
     return last_pts_;
+}
+
+std::optional<qint64> VideoStream::elapsedFrameUs() const
+{
+    std::scoped_lock lock{mutex_};
+    if (!first_pts_ || !last_pts_)
+        return {};
+    return (*last_pts_ - archiveFirstPts_.value_or(*first_pts_)) / 1000;
 }
 
 QString VideoStream::error() const

@@ -4,6 +4,11 @@
       {
         "children": [],
         "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Site sign-in",
         "role": "StaticText"
       },
       {
@@ -13,33 +18,13 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Site sign-in",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Site address",
-        "role": "StaticText"
       },
       {
         "children": [],
         "name": "Site address",
         "role": "EditableText"
-      },
-      {
-        "children": [],
-        "name": "Confirm sign-in in your system browser.",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -53,12 +38,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Site address",
@@ -66,7 +47,7 @@
       },
       {
         "name": "Sign in",
-        "object": ""
+        "object": "siteSignIn"
       }
     ],
     "name": "Site sign-in | Bacuri VMS",
@@ -76,7 +57,7 @@
     "children": [
       {
         "children": [],
-        "name": "Bacuri VMS",
+        "name": "Site sign-in",
         "role": "StaticText"
       },
       {
@@ -86,33 +67,13 @@
       },
       {
         "children": [],
-        "name": "New window",
+        "name": "Window menu",
         "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Settings",
-        "role": "Button"
-      },
-      {
-        "children": [],
-        "name": "Site sign-in",
-        "role": "StaticText"
-      },
-      {
-        "children": [],
-        "name": "Site address",
-        "role": "StaticText"
       },
       {
         "children": [],
         "name": "Site address",
         "role": "EditableText"
-      },
-      {
-        "children": [],
-        "name": "Confirm sign-in in your system browser.",
-        "role": "StaticText"
       },
       {
         "children": [],
@@ -126,12 +87,8 @@
         "object": "palette"
       },
       {
-        "name": "New window",
-        "object": "newWindow"
-      },
-      {
-        "name": "Settings",
-        "object": "settings"
+        "name": "Window menu",
+        "object": "windowMenu"
       },
       {
         "name": "Site address",
@@ -139,7 +96,7 @@
       },
       {
         "name": "Sign in",
-        "object": ""
+        "object": "siteSignIn"
       }
     ],
     "name": "Site sign-in | Bacuri VMS",
