@@ -55,6 +55,38 @@ Workspace::Workspace(SignInOptions options, QObject* parent) : SiteAccess{parent
     options_.site = ServerDirectory::origin(savedAddress);
 }
 
+QStringList Workspace::adminSites() const
+{
+    QStringList result;
+    if (ready())
+        for (const auto& value : session_.site_roles) {
+            const auto role = value.toObject();
+            if (role.value("role") == "administrator")
+                result.append(role.value("site_id").toString());
+        }
+    return result;
+}
+
+QNetworkReply* Workspace::inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
+                                           const QJsonObject& body, const QByteArray& condition)
+{
+    if (!adminSites().contains(site))
+        return nullptr;
+    auto req = request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/" + path);
+    QNetworkReply* reply{};
+    if (method == "GET")
+        reply = network_.get(req);
+    else {
+        req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        if (!condition.isEmpty())
+            req.setRawHeader(method == "PUT" ? "If-Match" : "Idempotency-Key", condition);
+        const auto payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
+        reply = method == "PUT" ? network_.put(req, payload) : network_.post(req, payload);
+    }
+    boundReply(reply, 4 * 1024 * 1024);
+    return reply;
+}
+
 QVariantMap Workspace::siteRole(const QString& pointId) const
 {
     if (session_.site_roles.isEmpty())

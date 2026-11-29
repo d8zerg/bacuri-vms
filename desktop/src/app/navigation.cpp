@@ -26,11 +26,15 @@ QQuickItem* Navigation::findTarget(QQuickItem* parent, const QString& id) const
 Navigation::Page Navigation::page() const
 {
     const auto p = stack_.last().toMap().value("page").toString();
-    return p == "settings" ? Settings : p == "point" ? Point : p == "layout" ? Layout : Overview;
+    return p == "fleet"      ? Fleet
+           : p == "settings" ? Settings
+           : p == "point"    ? Point
+           : p == "layout"   ? Layout
+                             : Overview;
 }
 QVariantMap Navigation::intent(Page page, const QString& id)
 {
-    static const QStringList pages{"overview", "point", "settings", "layout"};
+    static const QStringList pages{"overview", "point", "settings", "layout", "fleet"};
     QVariantMap target{{"role", "control"}, {"id", page == Overview ? "settings" : "back"}};
     return {{"page", pages.at(page)}, {"id", id}, {"focus", target}};
 }
@@ -60,7 +64,7 @@ bool Navigation::restore(const QVariantList& intents)
                 (focus.value("role") != "point" && focus.value("role") != "control"))
                 return false;
         }
-        if (p != "overview" && p != "settings" &&
+        if (p != "overview" && p != "settings" && p != "fleet" &&
             !((p == "point" || p == "layout") && !map.value("id").toString().isEmpty()))
             return false;
     }
@@ -70,7 +74,7 @@ bool Navigation::restore(const QVariantList& intents)
 }
 void Navigation::push(Page next, const QString& id, const QVariantMap& focus)
 {
-    if ((next != Settings && next != Point && next != Layout) ||
+    if ((next != Settings && next != Fleet && next != Point && next != Layout) ||
         ((next == Point || next == Layout) && id.isEmpty()) ||
         (next == page() && (next == Settings || id == currentId())))
         return;

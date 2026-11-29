@@ -1,11 +1,17 @@
 #pragma once
 
+#include "administration/camera_setup.hpp"
 #include "export/export_jobs.hpp"
 #include "archive/archive_player.hpp"
 #include "live/live_preview.hpp"
 
 namespace bacuri::vms::client
 {
+struct CameraSetupType {
+    Q_GADGET
+    QML_FOREIGN(CameraSetup)
+    QML_NAMED_ELEMENT(CameraSetup)
+};
 struct ArchivePlayerType {
     Q_GADGET
     QML_FOREIGN(ArchivePlayer)

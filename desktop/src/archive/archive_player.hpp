@@ -45,6 +45,9 @@ class ArchivePlayer : public QQuickItem
         return point_;
     }
     Q_INVOKABLE void open(QObject* site, const QString& point, const QVariantMap& interval);
+    Q_INVOKABLE void openBound(QObject* site, const QString& point, const QVariantMap& interval,
+                               const QString& binding);
+    Q_INVOKABLE void openFresh(QObject* site, const QString& point, const QString& binding);
     qint64 rangeStart() const;
     qint64 rangeEnd() const;
     QVariantList spans() const;
@@ -59,6 +62,10 @@ class ArchivePlayer : public QQuickItem
   private:
     void stop(State state, const QString& failure = {});
     void setState(State state);
+    void startArchive(QObject* site, const QString& point, const QVariantMap& interval, const QString& binding,
+                      bool fresh);
+    void requestSession(const QString& binding, bool fresh);
+    QElapsedTimer recordingWait_;
     void manifest(bool recheck);
     void loadPart(bool initialization);
     void playBlock(DecoderChoice decoder);
@@ -66,7 +73,7 @@ class ArchivePlayer : public QQuickItem
 
     QPointer<SiteAccess> site_;
     QQuickItem* surface_{};
-    QString point_, session_, codec_, failure_;
+    QString point_, session_, codec_, failure_, binding_;
     QVariant revision_;
     QJsonObject interval_;
     QJsonArray parts_;

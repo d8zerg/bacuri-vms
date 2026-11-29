@@ -445,6 +445,7 @@ scenarios:
 
   # Camera fleet and recording
   inventory-discovery:
+    status: ready
     function: inventory
     area: fleet
     role: administrator
@@ -459,6 +460,7 @@ scenarios:
     test: desktop/fleet/discovery
     material: Discovery log and profile list
   inventory-manual-entry:
+    status: ready
     function: inventory
     area: fleet
     role: administrator
@@ -473,6 +475,7 @@ scenarios:
     test: desktop/fleet/manual-entry
     material: Camera revision, first recorded frame
   inventory-edit:
+    status: ready
     function: inventory
     area: fleet
     role: administrator
@@ -487,6 +490,7 @@ scenarios:
     test: desktop/fleet/edit
     material: Desired and applied revisions
   inventory-replacement:
+    status: ready
     function: inventory
     area: fleet
     role: administrator
@@ -496,7 +500,7 @@ scenarios:
     failure: A replacement camera without a first frame is not confirmed
     steps: ["3.1"]
     platform: ["9.2"]
-    operations: [updateCamera, previousRecording]
+    operations: [registerCamera, getCamera, previousRecording, createMediaSession, getPlaybackManifest]
     web: /cameras
     test: desktop/fleet/replacement
     material: Frames before and after the replacement

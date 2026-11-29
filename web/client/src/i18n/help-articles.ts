@@ -384,7 +384,7 @@ export const articles: Article[] = [
     ],
     en: {
       before:
-        "In Cameras, sign in as a site administrator with the camera details and permission to replace the device if required.",
+        "In Cameras, sign in as a site administrator with the camera details and permission to replace the device if required. On the Linux workstation, open Camera setup from the window menu.",
       diagnosis: [
         {
           symptom: "Discovery succeeds but recording is unconfirmed.",
@@ -409,14 +409,14 @@ export const articles: Article[] = [
         "In Cameras, search the connected device catalog before adding a camera. For a new device open Connection and choose ONVIF discovery or Manual. If discovery expired, run it again.",
         "Choose the recording and live profiles and select Check both streams. For an authentication error, have the administrator verify the camera account. For a trust error, ask the administrator to verify the camera certificate and name before continuing.",
         "For a replacement select the existing observation point in the ONVIF replacement workflow. Verify the new device and its profiles, apply the change and wait for the recorder to confirm it.",
-        "Choose Create a test recording, then Open the recording. Confirm the frame after you see the new recording. After replacement also open the previous recording at the same point.",
+        "Choose Create a test recording, then Open the recording. Confirm the frame after you see the new recording. On the Linux workstation, select Check new recording and confirm the displayed frame. After replacement also open the previous recording at the same point.",
       ],
       result:
         "The point shows a new archive frame. A replacement leaves earlier recordings available on the existing point.",
     },
     ru: {
       before:
-        "Откройте «Камеры» с правами администратора площадки. Подготовьте данные подключения и согласуйте замену устройства, если она нужна.",
+        "Откройте «Камеры» с правами администратора площадки. На настольном посту Linux откройте «Настройка камер» в меню окна. Подготовьте данные подключения и согласуйте замену устройства, если она нужна.",
       diagnosis: [
         {
           symptom: "Камера найдена, но запись не подтверждена.",
@@ -441,7 +441,7 @@ export const articles: Article[] = [
         "В разделе «Камеры» сначала найдите устройство в каталоге подключённых. Для нового устройства в «Подключение» выберите поиск ONVIF или ручной ввод. Если результат поиска устарел, повторите поиск.",
         "Выберите профили записи и эфира и нажмите «Проверить два потока». При ошибке входа проверьте учётную запись камеры. При ошибке доверия проверьте сертификат камеры и имя, на которое он выдан, до продолжения подключения.",
         "При замене выберите существующую точку в разделе поиска ONVIF и замены камеры. Проверьте новое устройство и его профили, примените изменение и дождитесь подтверждения рекордера.",
-        "Нажмите «Создать тестовую запись», затем «Открыть запись». Подтвердите кадр после появления нового изображения. При замене откройте также предыдущую запись той же точки.",
+        "Нажмите «Создать тестовую запись», затем «Открыть запись». Подтвердите кадр после появления нового изображения. На настольном посту выберите «Проверить новую запись» и подтвердите показанный кадр. При замене откройте также прежнюю запись той же точки.",
       ],
       result:
         "В архиве точки виден новый кадр. После замены на той же точке открываются и прежние записи.",

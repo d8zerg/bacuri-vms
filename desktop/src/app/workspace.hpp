@@ -23,6 +23,7 @@ class Workspace : public SiteAccess
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Shared by the windows of the application")
+    Q_PROPERTY(QStringList adminSites READ adminSites NOTIFY changed FINAL)
     Q_PROPERTY(ExportJobs* exports READ exports CONSTANT FINAL)
     Q_PROPERTY(State state READ state NOTIFY changed FINAL)
     Q_PROPERTY(QString address READ address NOTIFY changed FINAL)
@@ -76,7 +77,7 @@ class Workspace : public SiteAccess
     {
         return points_.lookup(id);
     }
-    QString describeError(const QString& code) const override
+    Q_INVOKABLE QString describeError(const QString& code) const override
     {
         return errorMessage(code);
     }
@@ -101,6 +102,9 @@ class Workspace : public SiteAccess
     {
         return &registry_;
     }
+    QStringList adminSites() const;
+    QNetworkReply* inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
+                                    const QJsonObject& body = {}, const QByteArray& condition = {}) override;
     QVariantMap siteRole(const QString& pointId) const;
     void publishKeymap(const QString& pointId, const QVariantMap& overrides);
     QString profileForSite(const QString& site) const;

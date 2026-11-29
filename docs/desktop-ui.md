@@ -49,6 +49,15 @@ The normal and high-contrast palettes are tested under standard vision, protanop
 
 Run `task desktop:shell:stand` for the physical Ubuntu display and reference H.264 recording. At system text scales of 100% and 125%, Xft.dpi was 192 and 240, Qt window DPR was 2 and 2.5, and Qt reported 96 logical DPI and a 9-point font in both cases. The sign-in field stayed at 16 logical pixels and grew from 32 to 40 physical pixels. The client applies the X11 scale once. Transfer between 96 and 192 DPI is tested with virtual screens. Physical transfer requires a second monitor.
 
+## Camera setup and replacement
+
+Open **Camera setup** from the window menu as a site administrator. Select **Add camera** for a new observation point, or choose an existing camera to edit its configuration.
+
+- For manual entry, enter the camera name and both RTSP or RTSPS stream addresses. Enter credentials in the separate fields. Leaving them blank on an edit retains the stored credentials. A separate checkbox removes them.
+- With **ONVIF discovery**, search from the site, select a device, enter its credentials and read its profiles. Select the main and secondary streams by name, codec and resolution. The site verifies the device certificate.
+- To retain a point and its archive across a device change, select its camera and choose **Replace camera**. If another administrator changes the configuration, reload the current version and review the changes before saving.
+- The form shows the desired revision, applied revision and recorder state. Stream diagnostics report each stream separately. Once the configuration is applied, **Check new recording** waits for a complete new block. Confirmation becomes available after the player decodes a frame. **Open previous recording** opens an archive block from the earlier device at the same point.
+
 ## Screen mockups
 
 Mockups of the operator workstation of the desktop client. The screens use the [common color tokens](../design/bacuri/tokens.css) in the dark theme. The interface is in English by default, the EN and RU buttons in the header of each screen switch it to Russian and back, the choice is kept, and `?lang=ru` opens a screen in Russian. Each file is a Design Component source for the design canvas: an HTML page with `<x-dc>` markup and a `DCLogic` class. The local [support.js](desktop-ui/support.js) renders the files without network access: open [index.html](desktop-ui/index.html) in a browser. Links between screens and the command line work, fonts come from the design kit. Video frames are drawn as placeholder scenes. [Русская версия](ru/desktop-ui.md)

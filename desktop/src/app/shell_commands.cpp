@@ -36,11 +36,12 @@ void installShellCommands(CommandRegistry& registry)
           [overview](const W& w) { return !overview(w); }, trigger("back")},
          {"settings", "Settings", "settings-2", keys(K::Preferences, K("Ctrl+,")), S::Global, P::None, always,
           trigger("settings")},
-         {"help", "Help", "circle-help", keys(K::HelpContents, K("F1")), S::Global, P::None, always, trigger("help")},
+         {"help", "Help", "circle-help", keys(K::HelpContents, K("F1")), S::Global, P::None, always,
+          trigger("help")},
          {"find", "Find", "search", keys(K::Find), S::Global, P::None,
           [](const W& w) {
-              return w.navigation_->page() != Navigation::Settings && w.workspace_->signedIn() &&
-                     w.workspace_->points()->count();
+              return w.navigation_->page() != Navigation::Fleet && w.navigation_->page() != Navigation::Settings &&
+                     w.workspace_->signedIn() && w.workspace_->points()->count();
           },
           trigger("find")},
          {"refresh", "Refresh", "rotate-cw", keys(K::Refresh, K("F5")), S::Global, P::None,
@@ -66,6 +67,16 @@ void installShellCommands(CommandRegistry& registry)
                       return role.value("role") == "administrator" && role.contains("keymap_revision");
                   },
                   [](W& w) { emit w.tool("publish-keymap", {}); }});
+    registry.add({"camera-setup",
+                  "Camera setup",
+                  "cctv",
+                  {},
+                  S::Global,
+                  P::None,
+                  [](const W& w) {
+                      return !w.workspace_->adminSites().isEmpty() && w.navigation_->page() != Navigation::Fleet;
+                  },
+                  trigger("camera-setup")});
     registry.add({"undo",
                   "Undo view change",
                   "rotate-cw",

@@ -1,3 +1,5 @@
+#include "administration/camera_setup.hpp"
+#include <QSaveFile>
 #include "app/navigation.hpp"
 #include "app/server_directory.hpp"
 #include "archive/archive_player.hpp"
@@ -1263,6 +1265,245 @@ class ShellTest : public QObject
         QVERIFY(!list->isVisible());
         QDesktopServices::unsetUrlHandler("https");
     }
+    void cameraRegistrationRetry()
+    {
+        const QDir files(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        QFile admin(files.filePath("commission-admin")), wrongBinding(files.filePath("wrong-binding"));
+        QVERIFY(admin.open(QFile::WriteOnly));
+        const auto cleanup = qScopeGuard([&] {
+            admin.remove();
+            wrongBinding.remove();
+            QDesktopServices::unsetUrlHandler("https");
+        });
+        QDesktopServices::setUrlHandler("https", this, "confirm");
+        WindowGroup windows(
+            {QUrl(qEnvironmentVariable("BACURI_TEST_SITE")), qEnvironmentVariable("BACURI_TEST_CA"), {}, 8},
+            false);
+        auto* window = windows.open();
+        QVERIFY(window);
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn(site->address());
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }));
+        QVERIFY(QMetaObject::invokeMethod(window, "openCameraSetup"));
+        auto* setup = window->findChild<CameraSetup*>("cameraSetup");
+        QVERIFY(setup && QTest::qWaitFor([&] { return !setup->busy(); }));
+        setup->save("Gate", "rtsps://camera/main", "rtsps://camera/sub", {}, {}, false, false, false);
+        QVERIFY(QTest::qWaitFor([&] { return setup->retryPending() && !setup->busy(); }));
+        QCOMPARE(setup->cause(), "dependency_unavailable");
+        setup->retryRegistration();
+        QVERIFY(QTest::qWaitFor([&] { return !setup->busy() && !setup->retryPending(); }));
+        QCOMPARE(setup->cameras().size(), 1);
+        QCOMPARE(setup->camera().value("name").toString(), "Gate");
+        QVERIFY(wrongBinding.open(QFile::WriteOnly));
+        auto* player = window->findChild<ArchivePlayer*>("commissioningPlayer");
+        auto* button = item(window->contentItem(), "newCameraRecording", true);
+        QVERIFY(player && button && button->isEnabled() && QMetaObject::invokeMethod(button, "click"));
+        QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Unavailable; }));
+        QVERIFY(!item(window->contentItem(), "confirmRecording")->isEnabled());
+    }
+
+    void cameraCommissioning()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        const QDir report(qEnvironmentVariable("BACURI_SHELL_REPORT"));
+        QFile secret(shared.filePath("password"));
+        QVERIFY(secret.open(QFile::ReadOnly));
+        const auto password = QString::fromUtf8(secret.readAll());
+        const QString address = "https://localhost:8443";
+        WindowGroup windows({QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45},
+                            false);
+        auto* window = windows.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        windows.engine()
+            .singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences")
+            ->setLanguage("ru");
+        auto* site = window->property("workspace").value<Workspace*>();
+        auto* root = window->contentItem();
+        const auto login = [&] {
+            site->signIn(address);
+            return QTest::qWaitFor([&] { return site->ready(); }, 45000);
+        };
+        QVERIFY2(login(), qPrintable(site->failureText()));
+        const auto open = [&] {
+            window->findChild<WindowCommands*>("commandRegistry")->invoke("camera-setup");
+            return window->findChild<CameraSetup*>("cameraSetup");
+        };
+        auto* setup = open();
+        QVERIFY(setup && QTest::qWaitFor([&] { return !setup->busy(); }));
+        QVERIFY(setup->cause().isEmpty());
+        const auto click = [&](const char* name) {
+            auto* target = item(root, name, true);
+            return target && target->isEnabled() && QMetaObject::invokeMethod(target, "click");
+        };
+        const auto field = [&](const char* name, const QString& value) {
+            auto* target = item(root, name, true);
+            return target && target->setProperty("text", value);
+        };
+        const auto applied = [&] {
+            return QTest::qWaitFor(
+                [&] {
+                    return !setup->busy() && setup->camera().value("state") == "applied" &&
+                           setup->camera().value("desired_revision") == setup->camera().value("applied_revision");
+                },
+                35000);
+        };
+        const auto expectCause = [&](const QString& code) {
+            return QTest::qWaitFor([&] { return setup->cause() == code && !setup->busy(); }, 10000);
+        };
+        const auto signalSite = [&](const QString& request, const QString& ack) {
+            QFile file(shared.filePath(request));
+            if (!file.open(QFile::WriteOnly))
+                return false;
+            file.close();
+            return QTest::qWaitFor([&] { return shared.exists(ack); }, 10000);
+        };
+        QVERIFY(field("cameraName", "Camera A"));
+        QVERIFY(field("mainUrl", "https://localhost/video"));
+        QVERIFY(field("secondaryUrl", "rtsps://localhost:8554/sub"));
+        QVERIFY(click("saveCamera"));
+        QVERIFY(expectCause("invalid_request"));
+        QVERIFY(field("mainUrl", "rtsps://localhost:8554/main"));
+        QVERIFY(click("saveCamera"));
+        QVERIFY2(applied(), qPrintable(setup->cause()));
+        const QString point = setup->camera().value("point_id").toString();
+        const QString first = setup->camera().value("id").toString();
+        QVERIFY(validMediaId(point) && validMediaId(first));
+        QVERIFY(QTest::qWaitFor([&] { return !site->point(point).isEmpty(); }, 8000));
+        auto* page = item(root, "cameraSetupPage");
+        auto* player = window->findChild<ArchivePlayer*>("commissioningPlayer");
+        QVERIFY(page && player);
+        const auto frame = [&](bool previous) {
+            if (!click(previous ? "previousCameraRecording" : "newCameraRecording"))
+                return false;
+            qInfo() << (previous ? "Previous" : "Current") << "recording requested";
+            auto* confirmButton = item(root, "confirmRecording");
+            if (!confirmButton || (confirmButton->isVisible() && confirmButton->isEnabled()))
+                return false;
+            if (!QTest::qWaitFor(
+                    [&] {
+                        return player->playbackState() == ArchivePlayer::Paused ||
+                               player->playbackState() == ArchivePlayer::Unavailable;
+                    },
+                    45000) ||
+                player->playbackState() != ArchivePlayer::Paused) {
+                qWarning() << "Commissioning playback" << player->playbackState() << player->failure();
+                return false;
+            }
+            if (player->point() != point || !player->position().isValid())
+                return false;
+            if (previous)
+                return !page->property("seenFrame").toBool() && !confirmButton->isVisible();
+            const bool confirmed =
+                click("confirmRecording") && QTest::qWaitFor([&] { return page->property("confirmed").toBool(); });
+            if (!confirmed)
+                qWarning() << "Confirmation state" << page->property("seenFrame") << setup->cause()
+                           << setup->conflict();
+            return confirmed;
+        };
+        QVERIFY2(frame(false), qPrintable(player->failure() + " " + setup->cause()));
+        QVERIFY(window->grabWindow().save(report.filePath("first-recording.png")));
+        QVERIFY(signalSite("edit", "edited"));
+        QVERIFY(field("cameraName", "Stale edit"));
+        QVERIFY(click("saveCamera"));
+        QVERIFY(expectCause("precondition_failed"));
+        QVERIFY(setup->conflict());
+        QVERIFY(click("reloadCamera"));
+        QVERIFY(applied());
+        QCOMPARE(setup->camera().value("name").toString(), "Concurrent edit");
+        QVERIFY(field("cameraName", "Edited by desktop"));
+        QVERIFY(click("saveCamera"));
+        QVERIFY(applied());
+        QCOMPARE(setup->camera().value("name").toString(), "Edited by desktop");
+        QVERIFY(click("streamDiagnostics"));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return setup->issues().contains("main") && setup->issues().contains("secondary"); }));
+
+        QVERIFY(click("cameraChange-1"));
+        QVERIFY(click("cameraSource-1"));
+        QVERIFY(click("discoverCameras"));
+        QVERIFY(QTest::qWaitFor([&] { return !setup->devices().isEmpty() && !setup->busy(); }, 10000));
+        const auto chooseEmulator = [&] {
+            auto* combo = item(root, "onvifDevice", true);
+            for (qsizetype i = 0; combo && i < setup->devices().size(); ++i) {
+                const auto host = QUrl(setup->devices()[i].toMap().value("device_service").toString()).host();
+                if (host == "localhost" || host == "127.0.0.1")
+                    return combo->setProperty("currentIndex", i);
+            }
+            return false;
+        };
+        const auto physicalHost = qEnvironmentVariable("BACURI_DEVELOPMENT_CAMERA_NETWORK").section('/', 0, 0);
+        if (!physicalHost.isEmpty()) {
+            auto* combo = item(root, "onvifDevice", true);
+            const auto devices = setup->devices();
+            const auto physical = std::find_if(devices.begin(), devices.end(), [&](const QVariant& candidate) {
+                return QUrl(candidate.toMap().value("device_service").toString()).host() == physicalHost;
+            });
+            if (physical != devices.end()) {
+                QVERIFY(combo && combo->setProperty("currentIndex", std::distance(devices.begin(), physical)));
+                QVERIFY(field("cameraUser", "certificate-check"));
+                QVERIFY(click("inspectCamera"));
+                QVERIFY(expectCause("camera_tls_error"));
+                qInfo() << "Development camera discovered; the site rejected its untrusted certificate";
+            } else
+                qInfo() << "Development camera did not answer directed discovery";
+        }
+        QVERIFY(chooseEmulator());
+        QVERIFY(field("cameraUser", "fixture"));
+        QVERIFY(field("cameraPassword", password));
+        QVERIFY(click("inspectCamera"));
+        QVERIFY(expectCause("camera_tls_error"));
+        QVERIFY(signalSite("correct-host", "host-ready"));
+        QVERIFY(click("discoverCameras"));
+        QVERIFY(QTest::qWaitFor([&] { return !setup->devices().isEmpty() && !setup->busy(); }, 10000));
+        QVERIFY(chooseEmulator());
+        QVERIFY(field("cameraPassword", "incorrect"));
+        QVERIFY(click("inspectCamera"));
+        QVERIFY(expectCause("camera_authentication_failed"));
+        QVERIFY(field("cameraPassword", password));
+        QVERIFY(click("inspectCamera"));
+        QVERIFY2(
+            QTest::qWaitFor([&] { return setup->inspection().value("profiles").toList().size() == 2; }, 10000),
+            qPrintable(setup->cause()));
+        QVERIFY(field("cameraName", "Camera B"));
+        QVERIFY(window->grabWindow().save(report.filePath("onvif-profiles.png")));
+        QVERIFY(click("saveCamera"));
+        QVERIFY2(applied(), qPrintable(setup->cause()));
+        QCOMPARE(setup->camera().value("point_id").toString(), point);
+        QCOMPARE(setup->camera().value("binding_revision").toString(), "2");
+        const QString device = setup->camera().value("id").toString();
+        QVERIFY(device != first);
+        QVERIFY2(frame(false), qPrintable(player->failure() + " " + setup->cause()));
+
+        site->signOut();
+        QVERIFY(QTest::qWaitFor([&] { return !site->signedIn(); }));
+        QVERIFY2(login(), qPrintable(site->failureText()));
+        setup = open();
+        QVERIFY(setup && QTest::qWaitFor([&] { return setup->cameras().size() == 1 && !setup->busy(); }));
+        auto* choice = item(root, "setupCameraChoice", true);
+        QVERIFY(choice && choice->setProperty("currentIndex", 1));
+        QVERIFY(QMetaObject::invokeMethod(choice, "activated", Q_ARG(int, 1)));
+        QVERIFY(applied());
+        QCOMPARE(setup->camera().value("id").toString(), device);
+        QCOMPARE(setup->camera().value("point_id").toString(), point);
+        page = item(root, "cameraSetupPage");
+        player = window->findChild<ArchivePlayer*>("commissioningPlayer");
+        QVERIFY(page && player);
+        QVERIFY2(frame(true), qPrintable(player->failure() + " " + setup->cause()));
+        const auto previous = player->position().toUTC().toString(Qt::ISODateWithMs);
+        QVERIFY(window->grabWindow().save(report.filePath("previous-recording.png")));
+        QVERIFY2(frame(false), qPrintable(player->failure() + " " + setup->cause()));
+        QVERIFY(window->grabWindow().save(report.filePath("replacement-recording.png")));
+        const QJsonObject evidence{{"point", point},
+                                   {"device", device},
+                                   {"revision", setup->camera().value("applied_revision").toString()},
+                                   {"previous", previous},
+                                   {"current", player->position().toUTC().toString(Qt::ISODateWithMs)}};
+        QSaveFile out(shared.filePath("evidence.json"));
+        QVERIFY(out.open(QFile::WriteOnly));
+        out.write(QJsonDocument(evidence).toJson());
+        QVERIFY(out.commit());
+    }
+
     void siteHelp()
     {
         QSettings().remove("site");

@@ -1,4 +1,4 @@
-foreach(feature IN ITEMS live archive export)
+foreach(feature IN ITEMS live archive export administration)
     file(GLOB_RECURSE sources LIST_DIRECTORIES false
         "${SOURCE_DIR}/${feature}/*.cpp" "${SOURCE_DIR}/${feature}/*.hpp"
         "${SOURCE_DIR}/${feature}/*.cc" "${SOURCE_DIR}/${feature}/*.h" "${SOURCE_DIR}/${feature}/*.qml")

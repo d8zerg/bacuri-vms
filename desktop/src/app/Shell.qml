@@ -171,8 +171,11 @@ ApplicationWindow {
         }
         onTriggered: id => {
             switch (id) {
+            case "camera-setup":
+                win.openCameraSetup()
+                break;
             case "help":
-                win.requestHelp(!win.connected ? "sign-in" : nav.page === Navigation.Point ?
+                win.requestHelp(!win.connected ? "sign-in" : nav.page === Navigation.Fleet ? "connect-camera" : nav.page === Navigation.Point ?
                                     (playerView.archive ? "archive-playback" : "start-monitoring") : "", "")
                 break;
             case "bindings":
@@ -256,7 +259,7 @@ ApplicationWindow {
         return workspace.points.lookup(nav.pointId);
     }
     readonly property bool overview: nav.page === Navigation.Overview
-    readonly property string section: nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
+    readonly property string section: nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
 
     width: 1000
     height: 720
@@ -307,6 +310,12 @@ ApplicationWindow {
         return {id: activeFocusItem?.objectName || (overview ? "windowMenu" : "back"), role: "control"}
     }
     function saveNavigation():var { return nav.save(currentFocusTarget()) }
+    function openCameraSetup() {
+        if (!workspace.adminSites.length) return
+        nav.push(Navigation.Fleet, "", currentFocusTarget())
+        backButton.forceActiveFocus(Qt.TabFocusReason)
+        viewport.contentY = 0
+    }
     function settings() {
         if (nav.page === Navigation.Settings)
             return;
@@ -336,6 +345,7 @@ ApplicationWindow {
     Connections {
         target: win.workspace
         function onChanged() {
+            if (nav.page === Navigation.Fleet && !win.workspace.adminSites.length) nav.reset()
             if (!win.workspace.signedIn) {
                 win.overviewContent?.filterPanel.reset();
                 if (nav.containsPoint || nav.page === Navigation.Layout)
@@ -468,6 +478,7 @@ ApplicationWindow {
                             commands.invoke(commandId)
                         }
                     }
+                    WindowAction { commandId: "camera-setup"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "settings" }
                     WindowAction { commandId: "new" }
                     WindowAction { commandId: "help" }
@@ -499,6 +510,15 @@ ApplicationWindow {
             width: win.connected && win.overview && !win.overviewTools ? scroll.availableWidth - 2 * Tokens.space3 : Math.min(preferredWidth, scroll.availableWidth - 2 * Tokens.space3)
             y: Tokens.space2
             spacing: Tokens.space3
+            Loader {
+                Layout.fillWidth: true
+                active: nav.page === Navigation.Fleet && win.workspace.adminSites.length > 0
+                visible: active
+                sourceComponent: CameraSetupPage {
+                    workspace: win.workspace
+                    onHelpRequested: cause => win.requestHelp("connect-camera", cause)
+                }
+            }
             Loader {
                 id: settingsPage
                 Layout.fillWidth: true

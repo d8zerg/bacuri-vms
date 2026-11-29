@@ -87,9 +87,10 @@ add_subdirectory(src/commands)
 add_subdirectory(src/live)
 add_subdirectory(src/archive)
 add_subdirectory(src/export)
+add_subdirectory(src/administration)
 add_subdirectory(src/app)
 
-set(feature_modules live archive export)
+set(feature_modules live archive export administration)
 add_custom_target(desktop-architecture
     COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check_features.cmake

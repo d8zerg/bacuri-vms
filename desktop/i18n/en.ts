@@ -2,6 +2,57 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en">
     <context>
+        <name>CameraSetupPage</name>
+        <message><source>No compatible secondary profile</source><translation>No compatible secondary profile</translation></message>
+        <message><source>Previous recording · %1</source><translation>Previous recording · %1</translation></message>
+        <message><source>New recording · %1</source><translation>New recording · %1</translation></message>
+        <message><source>Untrusted camera certificate</source><translation>Untrusted camera certificate</translation></message>
+        <message><source>Incompatible stream</source><translation>Incompatible stream</translation></message>
+        <message><source>No specific fault reported</source><translation>No specific fault reported</translation></message>
+        <message><source>Site</source><translation>Site</translation></message>
+        <message><source>Camera</source><translation>Camera</translation></message>
+        <message><source>Add camera</source><translation>Add camera</translation></message>
+        <message><source>Change camera</source><translation>Change camera</translation></message>
+        <message><source>Edit</source><translation>Edit</translation></message>
+        <message><source>Replace camera</source><translation>Replace camera</translation></message>
+        <message><source>Connection method</source><translation>Connection method</translation></message>
+        <message><source>Manual entry</source><translation>Manual entry</translation></message>
+        <message><source>ONVIF discovery</source><translation>ONVIF discovery</translation></message>
+        <message><source>Find ONVIF cameras</source><translation>Find ONVIF cameras</translation></message>
+        <message><source>No cameras found</source><translation>No cameras found</translation></message>
+        <message><source>Discovered camera</source><translation>Discovered camera</translation></message>
+        <message><source>Camera name</source><translation>Camera name</translation></message>
+        <message><source>Camera username</source><translation>Camera username</translation></message>
+        <message><source>Camera password</source><translation>Camera password</translation></message>
+        <message><source>Remove stored credentials</source><translation>Remove stored credentials</translation></message>
+        <message><source>Read profiles</source><translation>Read profiles</translation></message>
+        <message><source>Main stream</source><translation>Main stream</translation></message>
+        <message><source>Secondary stream</source><translation>Secondary stream</translation></message>
+        <message><source>Main RTSP or RTSPS address</source><translation>Main RTSP or RTSPS address</translation></message>
+        <message><source>Secondary RTSP or RTSPS address</source><translation>Secondary RTSP or RTSPS address</translation></message>
+        <message><source>Save changes</source><translation>Save changes</translation></message>
+        <message><source>Retry registration</source><translation>Retry registration</translation></message>
+        <message><source>Contacting site…</source><translation>Contacting site…</translation></message>
+        <message><source>Configuration applied</source><translation>Configuration applied</translation></message>
+        <message><source>Configuration rejected</source><translation>Configuration rejected</translation></message>
+        <message><source>Applying configuration</source><translation>Applying configuration</translation></message>
+        <message><source>Desired revision %1 · Applied revision %2</source><translation>Desired revision %1 · Applied revision %2</translation></message>
+        <message><source>Pending</source><translation>Pending</translation></message>
+        <message><source>Camera unreachable</source><translation>Camera unreachable</translation></message>
+        <message><source>Invalid configuration</source><translation>Invalid configuration</translation></message>
+        <message><source>Reload configuration</source><translation>Reload configuration</translation></message>
+        <message><source>Stream diagnostics</source><translation>Stream diagnostics</translation></message>
+        <message><source>Help</source><translation>Help</translation></message>
+        <message><source>Main stream: %1</source><translation>Main stream: %1</translation></message>
+        <message><source>Secondary stream: %1</source><translation>Secondary stream: %1</translation></message>
+        <message><source>Check new recording</source><translation>Check new recording</translation></message>
+        <message><source>Open previous recording</source><translation>Open previous recording</translation></message>
+        <message><source>Waiting for a complete recorded block…</source><translation>Waiting for a complete recorded block…</translation></message>
+        <message><source>Recording unavailable</source><translation>Recording unavailable</translation></message>
+        <message><source>Recording confirmed</source><translation>Recording confirmed</translation></message>
+        <message><source>Confirm recording</source><translation>Confirm recording</translation></message>
+    </context>
+    <context>
         <name>CameraList</name>
         <message><source>Find camera</source><translation>Find camera</translation></message>
     </context>
@@ -273,6 +324,7 @@
             <source>Case</source>
             <translation>Case</translation>
         </message>
+        <message><source>Camera setup</source><translation>Camera setup</translation></message>
         <message>
             <source>Command palette</source>
             <translation>Command palette</translation>

@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 
 site_id = "00000000-0000-4000-8000-000000000001"
 point = "00000000-0000-4000-8000-000000000003"
+camera_path = f"/api/v1/sites/{site_id}/cameras"
 point_path = f"/api/v1/sites/{site_id}/points/{point}"
 second_site = "00000000-0000-4000-8000-000000000004"
 archive_ids = [str(uuid.uuid4()), str(uuid.uuid4())]
@@ -71,8 +72,10 @@ class Site(BaseHTTPRequestHandler):
         data = json.dumps(body).encode() if body is not None else b""
         self.send_body(status, "application/json", data)
 
-    def send_body(self, status, content_type, data):
+    def send_body(self, status, content_type, data, etag=None):
         self.send_response(status)
+        if etag:
+            self.send_header("ETag", etag)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -92,6 +95,18 @@ class Site(BaseHTTPRequestHandler):
             size = int(peer.stdout.readline())
             return self.send_body(200, "application/sdp", peer.stdout.read(size))
         body = json.loads(raw)
+        if self.path == camera_path and self.authorized():
+            key = self.headers.get("Idempotency-Key")
+            if not key or str(uuid.UUID(key)) != key:
+                return self.respond(400, {"code": "invalid_request"})
+            if not hasattr(self.server, "registration"):
+                self.server.registration = (key, body)
+                self.server.camera = dict(body, id=str(uuid.uuid4()), point_id=point, binding_revision="2",
+                                          desired_revision="1", applied_revision="1", state="applied")
+                return self.respond(503, {"code": "dependency_unavailable"})
+            if self.server.registration != (key, body):
+                return self.respond(409, {"code": "idempotency_conflict"})
+            return self.send_body(201, "application/json", json.dumps(self.server.camera).encode(), '"opaque-tag"')
         if self.path.startswith(point_path):
             if not self.authorized():
                 return self.respond(401, {})
@@ -105,6 +120,8 @@ class Site(BaseHTTPRequestHandler):
                     self.server.archives[sid] = body["interval"]
                     (files / "archive-created").write_text(sid)
                 self.server.media[sid] = None
+                if (files / "wrong-binding").exists():
+                    body["binding_revision"] = "1"
                 return self.respond(201, {"id": sid, "point_id": point, "selection": body, "video": {"codec": "h264"}, "expires_at":
                                     (datetime.now(UTC) + timedelta(minutes=1)).isoformat()})
             if self.path == point_path + "/snapshot-receipts" and body.get("access_revision") == "1":
@@ -128,7 +145,7 @@ class Site(BaseHTTPRequestHandler):
         if self.path != "/api/v1/session/desktop" or body.get("code") != "test-code":
             return self.respond(400, {})
         self.server.active = True
-        self.server.session = {"site_roles": [{"site_id": site_id, "role": "operator", "time_zone": "Europe/Moscow"}, {"site_id": second_site, "role": "viewer"}],
+        self.server.session = {"site_roles": [{"site_id": site_id, "role": "administrator" if (files / "commission-admin").exists() else "operator", "time_zone": "Europe/Moscow"}, {"site_id": second_site, "role": "viewer"}],
                            "user_id": "00000000-0000-4000-8000-000000000002",
                            "expires_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat()}
         self.respond(201, {"token": self.server.token, "api_major": 2 if (files / "incompatible").exists() else 1, **self.server.session})
@@ -158,6 +175,10 @@ class Site(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return
             return self.respond(200, self.server.session)
+        if self.path == camera_path:
+            return self.respond(200, [self.server.camera] if hasattr(self.server, "camera") else [])
+        if hasattr(self.server, "camera") and self.path == camera_path + "/" + self.server.camera["id"]:
+            return self.send_body(200, "application/json", json.dumps(self.server.camera).encode(), '"opaque-tag"')
         path = self.path.split("/")
         if len(path) >= 6 and path[3] == "media-sessions" and path[4] in self.server.archives:
             if (files / "archive-revoked").exists():

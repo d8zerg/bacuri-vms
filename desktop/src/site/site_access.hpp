@@ -27,6 +27,8 @@ class SiteAccess : public QObject
     virtual quint64 accessGeneration() const = 0;
     virtual QNetworkReply* pointRequest(const QString& id, const QString& action, const QUrlQuery& query,
                                         const QJsonObject& body = {}) = 0;
+    virtual QNetworkReply* inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
+                                            const QJsonObject& body = {}, const QByteArray& condition = {}) = 0;
     virtual QNetworkReply* readMedia(const QString& session, const QString& part = {}) = 0;
     virtual void releaseMedia(const QString& session) = 0;
     virtual QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) = 0;

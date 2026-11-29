@@ -2,6 +2,57 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru">
     <context>
+        <name>CameraSetupPage</name>
+        <message><source>No compatible secondary profile</source><translation>Нет совместимого дополнительного профиля</translation></message>
+        <message><source>Previous recording · %1</source><translation>Прежняя запись · %1</translation></message>
+        <message><source>New recording · %1</source><translation>Новая запись · %1</translation></message>
+        <message><source>Untrusted camera certificate</source><translation>Недоверенный сертификат камеры</translation></message>
+        <message><source>Incompatible stream</source><translation>Несовместимый поток</translation></message>
+        <message><source>No specific fault reported</source><translation>Причина не определена</translation></message>
+        <message><source>Site</source><translation>Площадка</translation></message>
+        <message><source>Camera</source><translation>Камера</translation></message>
+        <message><source>Add camera</source><translation>Добавить камеру</translation></message>
+        <message><source>Change camera</source><translation>Изменение камеры</translation></message>
+        <message><source>Edit</source><translation>Изменить</translation></message>
+        <message><source>Replace camera</source><translation>Заменить камеру</translation></message>
+        <message><source>Connection method</source><translation>Способ подключения</translation></message>
+        <message><source>Manual entry</source><translation>Ввод вручную</translation></message>
+        <message><source>ONVIF discovery</source><translation>Поиск ONVIF</translation></message>
+        <message><source>Find ONVIF cameras</source><translation>Найти камеры ONVIF</translation></message>
+        <message><source>No cameras found</source><translation>Камеры не найдены</translation></message>
+        <message><source>Discovered camera</source><translation>Найденная камера</translation></message>
+        <message><source>Camera name</source><translation>Название камеры</translation></message>
+        <message><source>Camera username</source><translation>Логин камеры</translation></message>
+        <message><source>Camera password</source><translation>Пароль камеры</translation></message>
+        <message><source>Remove stored credentials</source><translation>Удалить сохранённые учётные данные</translation></message>
+        <message><source>Read profiles</source><translation>Получить профили</translation></message>
+        <message><source>Main stream</source><translation>Основной поток</translation></message>
+        <message><source>Secondary stream</source><translation>Дополнительный поток</translation></message>
+        <message><source>Main RTSP or RTSPS address</source><translation>Адрес RTSP или RTSPS основного потока</translation></message>
+        <message><source>Secondary RTSP or RTSPS address</source><translation>Адрес RTSP или RTSPS дополнительного потока</translation></message>
+        <message><source>Save changes</source><translation>Сохранить изменения</translation></message>
+        <message><source>Retry registration</source><translation>Повторить регистрацию</translation></message>
+        <message><source>Contacting site…</source><translation>Запрос к площадке…</translation></message>
+        <message><source>Configuration applied</source><translation>Конфигурация применена</translation></message>
+        <message><source>Configuration rejected</source><translation>Конфигурация отклонена</translation></message>
+        <message><source>Applying configuration</source><translation>Применение конфигурации</translation></message>
+        <message><source>Desired revision %1 · Applied revision %2</source><translation>Заданная версия %1 · Применённая версия %2</translation></message>
+        <message><source>Pending</source><translation>Ожидание</translation></message>
+        <message><source>Camera unreachable</source><translation>Камера недоступна</translation></message>
+        <message><source>Invalid configuration</source><translation>Некорректная конфигурация</translation></message>
+        <message><source>Reload configuration</source><translation>Загрузить актуальную конфигурацию</translation></message>
+        <message><source>Stream diagnostics</source><translation>Диагностика потоков</translation></message>
+        <message><source>Help</source><translation>Помощь</translation></message>
+        <message><source>Main stream: %1</source><translation>Основной поток: %1</translation></message>
+        <message><source>Secondary stream: %1</source><translation>Дополнительный поток: %1</translation></message>
+        <message><source>Check new recording</source><translation>Проверить новую запись</translation></message>
+        <message><source>Open previous recording</source><translation>Открыть прежнюю запись</translation></message>
+        <message><source>Waiting for a complete recorded block…</source><translation>Ожидание полного блока записи…</translation></message>
+        <message><source>Recording unavailable</source><translation>Запись недоступна</translation></message>
+        <message><source>Recording confirmed</source><translation>Запись подтверждена</translation></message>
+        <message><source>Confirm recording</source><translation>Подтвердить запись</translation></message>
+    </context>
+    <context>
         <name>CameraList</name>
         <message><source>Find camera</source><translation>Найти камеру</translation></message>
     </context>
@@ -273,6 +324,7 @@
             <source>Case</source>
             <translation>Дело</translation>
         </message>
+        <message><source>Camera setup</source><translation>Настройка камер</translation></message>
         <message>
             <source>Command palette</source>
             <translation>Палитра команд</translation>

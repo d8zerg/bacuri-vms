@@ -5522,6 +5522,22 @@
                 "children": [
                   {
                     "children": [],
+                    "name": "Camera setup",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Camera setup",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Camera setup",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
                     "name": "Undo view change",
                     "role": "Cell"
                   },
@@ -5891,6 +5907,10 @@
       {
         "name": "Change shortcut for Publish site keyboard profile",
         "object": "shortcut-publish-keymap"
+      },
+      {
+        "name": "Change shortcut for Camera setup",
+        "object": "shortcut-camera-setup"
       },
       {
         "name": "Change shortcut for Undo view change",

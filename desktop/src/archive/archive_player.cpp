@@ -121,9 +121,39 @@ void ArchivePlayer::stop(State state, const QString& failure)
 
 void ArchivePlayer::open(QObject* source, const QString& point, const QVariantMap& interval)
 {
+    startArchive(source, point, interval, {}, false);
+}
+
+void ArchivePlayer::openBound(QObject* source, const QString& point, const QVariantMap& interval,
+                              const QString& binding)
+{
+    if (binding.toULongLong() == 0) {
+        close();
+        return;
+    }
+    startArchive(source, point, interval, binding, false);
+}
+
+void ArchivePlayer::openFresh(QObject* source, const QString& point, const QString& binding)
+{
+    if (binding.toULongLong() == 0) {
+        close();
+        return;
+    }
+    const auto now = QDateTime::currentDateTimeUtc();
+    startArchive(
+        source, point,
+        {{"start", now.toString(Qt::ISODateWithMs)}, {"end", now.addMSecs(1).toString(Qt::ISODateWithMs)}},
+        binding, true);
+}
+
+void ArchivePlayer::startArchive(QObject* source, const QString& point, const QVariantMap& interval,
+                                 const QString& binding, bool fresh)
+{
     close();
     site_ = qobject_cast<SiteAccess*>(source);
     point_ = point;
+    binding_ = binding;
     interval_ = QJsonObject::fromVariantMap(interval);
     const auto start = micros(interval_.value("start").toString()),
                end = micros(interval_.value("end").toString());
@@ -140,22 +170,48 @@ void ArchivePlayer::open(QObject* source, const QString& point, const QVariantMa
     };
     rights_ = connect(site_, &SiteAccess::pointsChanged, this, verify);
     access_ = connect(site_, &SiteAccess::accessChanged, this, verify);
-    const QJsonObject body{{"mode", "archive"}, {"interval", interval_}, {"hevc", true}, {"accept_masked", true}};
-    auto* reply = site_->pointRequest(point, "media-sessions", {}, body);
+    recordingWait_.start();
+    setState(Loading);
+    if (fresh)
+        QTimer::singleShot(500, this, [this, binding, generation = generation_] {
+            if (generation_ == generation)
+                requestSession(binding, true);
+        });
+    else
+        requestSession(binding, false);
+}
+
+void ArchivePlayer::requestSession(const QString& binding, bool fresh)
+{
+    if (fresh)
+        interval_["end"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    QJsonObject body{{"mode", "archive"}, {"interval", interval_}, {"hevc", true}, {"accept_masked", true}};
+    if (!binding.isEmpty())
+        body["binding_revision"] = binding;
+    auto* reply = site_->pointRequest(point_, "media-sessions", {}, body);
     if (!reply) {
         stop(Unavailable);
         return;
     }
-    setState(Loading);
     // A cancelled POST can still allocate a session. Release it when the server returns its ID.
     connect(reply, &QNetworkReply::finished, site_,
-            [guard = QPointer<ArchivePlayer>(this), site = site_.data(), generation = generation_, reply] {
+            [guard = QPointer<ArchivePlayer>(this), site = site_.data(), generation = generation_, reply, binding,
+             fresh] {
                 reply->deleteLater();
                 const auto data = QJsonDocument::fromJson(reply->readAll()).object();
                 const auto id = data.value("id").toString();
                 if (!guard || guard->generation_ != generation) {
                     if (validMediaId(id))
                         site->releaseMedia(id);
+                    return;
+                }
+                if (fresh && id.isEmpty() &&
+                    reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 409 &&
+                    guard->recordingWait_.elapsed() < 35000) {
+                    QTimer::singleShot(500, guard, [guard, binding, generation] {
+                        if (guard && guard->generation_ == generation)
+                            guard->requestSession(binding, true);
+                    });
                     return;
                 }
                 const auto selection = data.value("selection").toObject();
@@ -167,6 +223,7 @@ void ArchivePlayer::open(QObject* source, const QString& point, const QVariantMa
                 const auto remaining = QDateTime::currentDateTimeUtc().msecsTo(expiry);
                 if (!success(*reply, 201, "application/json") || guard->session_.isEmpty() ||
                     data.value("point_id").toString() != guard->point_ || selection.value("mode") != "archive" ||
+                    (!binding.isEmpty() && selection.value("binding_revision") != binding) ||
                     micros(returned.value("start").toString()) !=
                         micros(guard->interval_.value("start").toString()) ||
                     micros(returned.value("end").toString()) != micros(guard->interval_.value("end").toString()) ||
@@ -361,7 +418,8 @@ void ArchivePlayer::seek(qint64 utcMs)
         return;
     if (state_ == Finished) {
         const auto point = point_;
-        open(site_, point, interval_.toVariantMap());
+        const auto binding = binding_;
+        startArchive(site_, point, interval_.toVariantMap(), binding, false);
     }
     if (state_ == Unavailable)
         return;
@@ -392,7 +450,8 @@ void ArchivePlayer::togglePlayback()
 {
     if (state_ == Finished) {
         const auto point = point_;
-        open(site_, point, interval_.toVariantMap());
+        const auto binding = binding_;
+        startArchive(site_, point, interval_.toVariantMap(), binding, false);
         return;
     }
     if (state_ != Playing && state_ != Paused)

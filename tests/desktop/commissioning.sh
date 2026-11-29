@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Run the desktop, the browser and the recorder against a disposable camera registry.
+set -euo pipefail
+report=$(mktemp -d "$PWD/build/desktop/commissioning-XXXXXXXX")
+runtime=$(mktemp -d)
+project="bacuri-commission-${report##*-}"
+project=${project,,}
+server="$project-backend"
+client="$project-window"
+desktop_image=$(docker compose config --images desktop)
+export BACURI_POSTGRES_IMAGE=$(docker compose config --images postgres)
+export BACURI_DEV_IMAGE=$(docker compose config --images dev)
+compose=(docker compose --profile playback-test --profile tools -p "$project")
+cleanup() {
+    docker rm -f "$client" "$server" >/dev/null 2>&1 || :
+    "${compose[@]}" down --volumes --timeout 3 > "$report/cleanup.log" 2>&1
+    rm -r -- "$runtime"
+}
+trap cleanup EXIT
+echo "Commissioning report $report"
+"${compose[@]}" up -d --wait postgres playback-chrome > "$report/start.log" 2>&1
+inside=/workspace/${report#"$PWD/"}
+"${compose[@]}" run -d --no-deps -T --name "$server" -v "$runtime:/run/commission" --user "$(id -u):$(id -g)" \
+    -e BACURI_TEST_CAMERA_HOST=localhost -e BACURI_COMMISSION_RUNTIME=/run/commission \
+    -e BACURI_WORKSPACE_RESULTS="$inside" -e BACURI_DEVELOPMENT_CAMERA_NETWORK dev \
+    sh tests/check-control.sh gcc-debug desktop-commissioning >/dev/null
+for ((i=0;i<400;i++)); do
+    [[ -f $runtime/ready ]] && break
+    [[ $(docker inspect -f '{{.State.Running}}' "$server") == true ]] || break
+    sleep .25
+done
+docker logs "$server" > "$report/site.log" 2>&1
+test -f "$runtime/ready"
+display=(xvfb-run -a)
+graphics=()
+if [[ ${BACURI_COMMISSION_DISPLAY:-virtual} == workstation ]]; then
+    graphics=(-e DISPLAY -e XAUTHORITY=/run/xauth -v "$XAUTHORITY:/run/xauth:ro" -v /tmp/.X11-unix:/tmp/.X11-unix:ro)
+    if [[ -d /dev/dri ]]; then
+        graphics+=(--device /dev/dri)
+        for node in /dev/dri/*; do [[ ! -c $node ]] || graphics+=(--group-add "$(stat -c %g "$node")"); done
+    fi
+    if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null; then
+        graphics+=(--gpus all -e NVIDIA_DRIVER_CAPABILITIES=graphics,video,compute,utility -e __NV_PRIME_RENDER_OFFLOAD=1 -e __GLX_VENDOR_LIBRARY_NAME=nvidia)
+    fi
+    display=()
+fi
+rc=0
+docker run --rm --name "$client" --network "container:$server" --user "$(id -u):$(id -g)" \
+    -v "$PWD:/workspace" -v "$runtime:/run/commission" -w /workspace "${graphics[@]}" \
+    -e BACURI_DEVELOPMENT_CAMERA_NETWORK -e BACURI_COMMISSION_RUNTIME=/run/commission -e BACURI_SHELL_REPORT="$inside" -e BACURI_SIGNIN_URL_FILE=/run/commission/url \
+    -e XDG_RUNTIME_DIR=/run/commission -e XDG_CONFIG_HOME=/run/commission/config "$desktop_image" \
+    sh -ec '
+        if ! getent passwd "$(id -u)" >/dev/null; then
+            export NSS_WRAPPER_PASSWD="$XDG_RUNTIME_DIR/passwd" NSS_WRAPPER_GROUP="$XDG_RUNTIME_DIR/group"
+            cat /etc/passwd > "$NSS_WRAPPER_PASSWD"
+            printf "workstation:x:%s:%s:Workstation:%s:/bin/sh\n" "$(id -u)" "$(id -g)" "$XDG_RUNTIME_DIR" >> "$NSS_WRAPPER_PASSWD"
+            cat /etc/group > "$NSS_WRAPPER_GROUP"
+            printf "workstation:x:%s:\n" "$(id -g)" >> "$NSS_WRAPPER_GROUP"
+            export LD_PRELOAD=libnss_wrapper.so
+        fi
+        exec dbus-run-session -- "$@"
+    ' sh "${display[@]}" build/desktop/gcc/bacuri-vms-client-shell-tests cameraCommissioning \
+    > "$report/window.log" 2>&1 || rc=$?
+if [[ $rc == 0 ]]; then rc=$(docker wait "$server"); fi
+docker logs "$server" > "$report/site.log" 2>&1
+cat "$report/window.log"
+exit "$rc"

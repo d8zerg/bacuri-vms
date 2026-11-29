@@ -89,6 +89,11 @@ case "${2:-control}" in
     hold-capacity) PYTHONDONTWRITEBYTECODE=1 python3 tests/archive/hold_capacity.py "$test_dir" ;;
     retention) PYTHONDONTWRITEBYTECODE=1 python3 tests/archive/retention.py "$test_dir" ;;
     archive) PYTHONDONTWRITEBYTECODE=1 python3 tests/archive/recording.py "$test_dir" ;;
+    desktop-commissioning)
+        export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
+        export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128${BACURI_DEVELOPMENT_CAMERA_NETWORK:+,$BACURI_DEVELOPMENT_CAMERA_NETWORK}"
+        export BACURI_CAMERA_CA_FILE="$BACURI_TLS_CERT"
+        python3 -B tests/desktop/commissioning_site.py "$test_dir" ;;
     playback|live|monitoring|alerts|workspace|maps|commissioning|batches|edge|investigations|export|policies)
         export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
         if [ "$2" = policies ]; then
