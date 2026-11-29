@@ -31,7 +31,7 @@ class SiteAccess : public QObject
     virtual void releaseMedia(const QString& session) = 0;
     virtual QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) = 0;
     virtual QString describeError(const QString& code) const = 0;
-    QString actionFailure(QNetworkReply* reply) const;
+    QString actionFailure(QNetworkReply* reply, QString* cause = nullptr) const;
 
   signals:
     void accessChanged();

@@ -4,6 +4,13 @@
 
 namespace bacuri::vms::client
 {
+void WindowContext::reportFailure(QNetworkReply* reply, const QString& article)
+{
+    QString cause;
+    auto message = site().actionFailure(reply, &cause);
+    actionError(message, article, cause);
+}
+
 QDateTime WindowContext::parseTime(const QString& input, const QString& point)
 {
     auto value = commandTime(input, site().timeZone(point), QDateTime::currentDateTimeUtc());

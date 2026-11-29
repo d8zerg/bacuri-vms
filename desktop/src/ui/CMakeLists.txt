@@ -24,4 +24,4 @@ endforeach()
 list(TRANSFORM assets PREPEND "${design_dir}/")
 qt_add_resources(bacuri-vms-client-ui design PREFIX /design BASE ${design_dir} FILES ${assets})
 qt_add_resources(bacuri-vms-client-ui desktop_icons PREFIX /design BASE ${CMAKE_CURRENT_SOURCE_DIR}
-    FILES icons/clock.svg icons/panel-left.svg icons/chevron-down.svg icons/ellipsis.svg icons/arrow-left.svg icons/new-window.svg icons/shrink.svg)
+    FILES icons/circle-help.svg icons/clock.svg icons/panel-left.svg icons/chevron-down.svg icons/ellipsis.svg icons/arrow-left.svg icons/new-window.svg icons/shrink.svg)

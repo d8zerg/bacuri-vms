@@ -2320,6 +2320,90 @@
     "name": "Каталог компонентов | Bacuri VMS",
     "role": "Window"
   },
+  "help-unavailable-ru": {
+    "children": [
+      {
+        "children": [],
+        "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Вход на площадку",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Палитра команд",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Меню окна",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Адрес площадки",
+        "role": "EditableText"
+      },
+      {
+        "children": [],
+        "name": "Войти",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Помощь",
+        "role": "Button"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "name": "Помощь площадки недоступна. Проверьте соединение и повторите попытку.",
+            "role": "StaticText"
+          },
+          {
+            "children": [],
+            "name": "Повторить",
+            "role": "Button"
+          },
+          {
+            "children": [],
+            "name": "Закрыть",
+            "role": "Button"
+          }
+        ],
+        "name": "Помощь площадки недоступна. Проверьте соединение и повторите попытку.",
+        "role": "Dialog"
+      }
+    ],
+    "focusOrder": [
+      {
+        "name": "Палитра команд",
+        "object": "palette"
+      },
+      {
+        "name": "Меню окна",
+        "object": "windowMenu"
+      },
+      {
+        "name": "Адрес площадки",
+        "object": "origin"
+      },
+      {
+        "name": "Войти",
+        "object": "siteSignIn"
+      },
+      {
+        "name": "Помощь",
+        "object": "signInHelp"
+      }
+    ],
+    "name": "Вход на площадку | Bacuri VMS",
+    "role": "Window"
+  },
   "large-text": {
     "children": [
       {
@@ -3180,6 +3264,189 @@
       }
     ],
     "name": "Каталог компонентов | Bacuri VMS",
+    "role": "Window"
+  },
+  "ptz-error-help-ru": {
+    "children": [
+      {
+        "children": [],
+        "name": "Bacuri VMS",
+        "role": "Graphic"
+      },
+      {
+        "children": [],
+        "name": "Назад",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Камеры",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Gate A",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "На связи",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Идёт запись",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Действия с камерой",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "127.0.0.1:28443",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
+        "name": "Палитра команд",
+        "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Меню окна",
+        "role": "Button"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "name": "Записи",
+            "role": "Button"
+          },
+          {
+            "children": [],
+            "name": "Во весь экран",
+            "role": "Button"
+          }
+        ],
+        "name": "Управление видео",
+        "role": "ToolBar"
+      },
+      {
+        "children": [],
+        "name": "Камеры",
+        "role": "StaticText"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "name": "Найти камеру",
+            "role": "EditableText"
+          },
+          {
+            "children": [],
+            "name": "Параметры фильтра",
+            "role": "CheckBox"
+          }
+        ],
+        "name": "Фильтры",
+        "role": "Grouping"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "name": "Gate A",
+            "role": "ListItem"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "name": "Нет связи",
+                "role": "StaticText"
+              },
+              {
+                "children": [],
+                "name": "Запись остановлена",
+                "role": "StaticText"
+              }
+            ],
+            "name": "South",
+            "role": "ListItem"
+          }
+        ],
+        "name": "Точки наблюдения",
+        "role": "List"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "name": "Камерой управляет другой оператор.",
+            "role": "StaticText"
+          },
+          {
+            "children": [],
+            "name": "Помощь",
+            "role": "Button"
+          },
+          {
+            "children": [],
+            "name": "Закрыть",
+            "role": "Button"
+          }
+        ],
+        "name": "Камерой управляет другой оператор.",
+        "role": "Dialog"
+      }
+    ],
+    "focusOrder": [
+      {
+        "name": "Назад",
+        "object": "back"
+      },
+      {
+        "name": "Камеры",
+        "object": "cameraPaneToggle"
+      },
+      {
+        "name": "Действия с камерой",
+        "object": "cameraActions"
+      },
+      {
+        "name": "Палитра команд",
+        "object": "palette"
+      },
+      {
+        "name": "Меню окна",
+        "object": "windowMenu"
+      },
+      {
+        "name": "Записи",
+        "object": "recordingsButton"
+      },
+      {
+        "name": "Во весь экран",
+        "object": "videoFullScreen"
+      },
+      {
+        "name": "Найти камеру",
+        "object": "filter"
+      },
+      {
+        "name": "Параметры фильтра",
+        "object": "filterOptions"
+      },
+      {
+        "name": "Точки наблюдения",
+        "object": "pointList"
+      }
+    ],
+    "name": "Gate A | 127.0.0.1:28443 | Bacuri VMS",
     "role": "Window"
   },
   "ru-dark-state-0": {
@@ -5159,6 +5426,22 @@
                 "children": [
                   {
                     "children": [],
+                    "name": "Help",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Help",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Help",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
                     "name": "Find",
                     "role": "Cell"
                   },
@@ -5586,6 +5869,10 @@
         "object": "shortcut-settings"
       },
       {
+        "name": "Change shortcut for Help",
+        "object": "shortcut-help"
+      },
+      {
         "name": "Change shortcut for Find",
         "object": "shortcut-find"
       },
@@ -5711,6 +5998,11 @@
         "children": [],
         "name": "Enter address manually",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Help",
+        "role": "Button"
       }
     ],
     "focusOrder": [
@@ -5725,6 +6017,10 @@
       {
         "name": "Enter address manually",
         "object": "manualAddress"
+      },
+      {
+        "name": "Help",
+        "object": "signInHelp"
       }
     ],
     "name": "Site sign-in | Bacuri VMS",
@@ -5763,6 +6059,11 @@
         "role": "Button"
       },
       {
+        "children": [],
+        "name": "Help",
+        "role": "Button"
+      },
+      {
         "children": [
           {
             "children": [],
@@ -5795,6 +6096,10 @@
       {
         "name": "Sign in",
         "object": "siteSignIn"
+      },
+      {
+        "name": "Help",
+        "object": "signInHelp"
       }
     ],
     "name": "Site sign-in | Bacuri VMS",
@@ -5833,6 +6138,11 @@
         "role": "Button"
       },
       {
+        "children": [],
+        "name": "Помощь",
+        "role": "Button"
+      },
+      {
         "children": [
           {
             "children": [],
@@ -5865,6 +6175,10 @@
       {
         "name": "Войти",
         "object": "siteSignIn"
+      },
+      {
+        "name": "Помощь",
+        "object": "signInHelp"
       }
     ],
     "name": "Вход на площадку | Bacuri VMS",

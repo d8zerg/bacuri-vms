@@ -16,6 +16,7 @@ Item {
     required property string archiveTime
     required property bool fullScreen
     required property bool fullScreenAvailable
+    signal helpRequested()
     signal toggleFullScreen()
     readonly property real transportHeight: showPanel ? bar.height : 0
     signal openRecords()
@@ -45,6 +46,7 @@ Item {
         clip: true
     }
     KitLabel {
+        id: mediaStatus
         anchors.centerIn: media
         width: Math.max(0, media.width - 2 * Tokens.space3)
         horizontalAlignment: Text.AlignHCenter
@@ -55,6 +57,15 @@ Item {
                 : view.playback.playbackState === ArchivePlayer.Unavailable ? view.playback.failure || qsTr("Recording unavailable") : "")
             : view.liveRequested && !view.liveStream?.ready
                 ? (view.liveStream?.point ? qsTr("Connecting to live video…") : qsTr("Live video unavailable")) : ""
+    }
+
+    KitButton {
+        anchors { top: mediaStatus.bottom; horizontalCenter: media.horizontalCenter }
+        visible: mediaStatus.visible && (view.archive ? view.playback.playbackState === ArchivePlayer.Unavailable
+                                                       : view.liveRequested && !view.liveStream?.point)
+        text: qsTranslate("Shell", "Help")
+        symbol: "circle-help"
+        onClicked: view.helpRequested()
     }
 
     component MediaButton: ToolButton {

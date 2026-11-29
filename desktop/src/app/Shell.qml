@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Bacuri.Vms.Client.Ui
+import Bacuri.Vms.Client.Settings
 import org.freedesktop.gstreamer.Qt6GLVideoItem
 
 ApplicationWindow {
@@ -27,6 +28,27 @@ ApplicationWindow {
     readonly property Flickable viewport: scroll.contentItem as Flickable
     signal newWindow
     signal connectServer(string address, bool newWindow)
+    function requestHelp(article: string, cause: string) {
+        const picker = nav.page === Navigation.Settings ? settingsServers.item as ServerPicker : overviewContent?.servers
+        const address = connected || cause.length ? workspace.address : picker?.address || ""
+        if (!connected && !ServerDirectory.validAddress(address) && picker) {
+            picker.requestAddress()
+            return
+        }
+        if (picker) picker.enteringHelpAddress = false
+        helpNotice.article = article
+        helpNotice.cause = cause
+        helpPortal.open(workspace, address, Preferences.language, Preferences.theme, article, cause)
+    }
+    HelpPortal {
+        id: helpPortal
+        onFailed: message => helpNotice.show(message, true)
+    }
+    HelpNotice {
+        id: helpNotice
+        parent: Overlay.overlay
+        onRequested: win.requestHelp(article, cause)
+    }
     PointFilterModel {
         id: pointProxy
         sourceModel: win.workspace.points
@@ -91,6 +113,7 @@ ApplicationWindow {
         transportHeight: nav.page === Navigation.Point ? playerView.transportHeight : 0
         workspace: win.workspace
         showPreview: !!win.previewStream.point
+        onHelpRequested: article => win.requestHelp(article, "")
         onPlayRecording: (id, interval) => {
             panel.close()
             win.openPoint(id, false)
@@ -104,7 +127,7 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing
+        modal: helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -121,6 +144,12 @@ ApplicationWindow {
             panel.show(kind, data);
         }
         onResultsChanged: if (panel.visible && panel.searching) panel.refresh(true)
+        onActionError: (message, article, cause) => {
+            helpPortal.cancel()
+            helpNotice.article = article
+            helpNotice.cause = cause
+            helpNotice.show(message, false)
+        }
         onFeedback: message => {
             if (panel.visible) panel.notify(message);
             else { toast.text = message; toast.open(); scroll.announceStatus(message); }
@@ -142,6 +171,10 @@ ApplicationWindow {
         }
         onTriggered: id => {
             switch (id) {
+            case "help":
+                win.requestHelp(!win.connected ? "sign-in" : nav.page === Navigation.Point ?
+                                    (playerView.archive ? "archive-playback" : "start-monitoring") : "", "")
+                break;
             case "bindings":
                 win.settings();
                 Qt.callLater(() => win.appearance?.openShortcuts());
@@ -236,6 +269,8 @@ ApplicationWindow {
     Navigation {
         id: nav
         onChanged: {
+            helpPortal.cancel()
+            helpNotice.close()
             win.cameraOverlay = false
             if (panel.sideTool && panel.visible) panel.close()
             if (win.displayedStream && (!containsPoint || pointId !== win.displayedStream.point || page === Navigation.Layout))
@@ -435,6 +470,7 @@ ApplicationWindow {
                     }
                     WindowAction { commandId: "settings" }
                     WindowAction { commandId: "new" }
+                    WindowAction { commandId: "help" }
                     WindowAction { commandId: "refresh"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "sign-out"; visible: enabled; height: visible ? implicitHeight : 0 }
                 }
@@ -471,11 +507,13 @@ ApplicationWindow {
                 sourceComponent: AppearancePage { registry: commands }
             }
             Loader {
+                id: settingsServers
                 Layout.fillWidth: true
                 active: nav.page === Navigation.Settings && win.workspace.sessionActions
                 visible: active
                 sourceComponent: ServerPicker {
                     settings: true
+                    onHelpRequested: win.requestHelp("sign-in", "")
                     workspace: win.workspace
                     onConnectTo: (address, newWindow) => {
                         win.connectServer(address, newWindow)
@@ -614,6 +652,7 @@ ApplicationWindow {
                 archiveTime: commands.archiveTime
                 fullScreen: commands.playerFullScreen
                 fullScreenAvailable: !!commands.entries.expand?.available
+                onHelpRequested: win.requestHelp(playerView.archive ? "archive-playback" : "start-monitoring", "")
                 onToggleFullScreen: commands.invoke("expand")
                 onOpenArchive: commands.invoke("archive")
                 onOpenRecords: win.showRecordings()
@@ -657,6 +696,7 @@ ApplicationWindow {
         background: Rectangle { color: Tokens.surface; border.color: Tokens.line }
     }
     component OverviewContent: ColumnLayout {
+        readonly property alias servers: loginServers
         readonly property ListView list: cameraList.list
         readonly property PointFilters filterPanel: cameraList.filterPanel
         property alias listHost: placeholder
@@ -667,6 +707,8 @@ ApplicationWindow {
             sourceComponent: win.overviewTools
         }
         ServerPicker {
+            id: loginServers
+            onHelpRequested: win.requestHelp("sign-in", "")
             Layout.fillWidth: true
             visible: !win.connected && win.overview
             workspace: win.workspace
@@ -690,6 +732,8 @@ ApplicationWindow {
                 return qsTr("No observation points are available.");
             }
             action: win.stationState === Workspace.Authorizing ? qsTr("Cancel") : failure && win.connected ? qsTr("Retry") : ""
+            helpAvailable: failure && !!win.workspace.address && win.workspace.cause !== "invalid_site"
+            onHelpRequested: win.requestHelp(win.connected ? "" : "sign-in", win.workspace.cause)
             actionSymbol: win.stationState === Workspace.Authorizing ? "circle-x" : "rotate-cw"
             onTriggered: {
                 if (!win.connected)

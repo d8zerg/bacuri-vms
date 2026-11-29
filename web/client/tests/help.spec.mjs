@@ -94,6 +94,10 @@ test("Visitors find a recording fault by symptom and error code in both language
   page,
 }) => {
   await page.goto(origin + "/help#lang=en");
+  const { version } = JSON.parse(
+    readFileSync("/workspace/build/contracts/product-version.json", "utf8"),
+  );
+  await expect(page.getByRole("contentinfo")).toContainText(version);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const search = page.getByRole("searchbox");
   await search.fill("live video but no recording");
@@ -199,12 +203,25 @@ test("Public article links open directly, keep the theme and fit a narrow displa
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(heading).not.toHaveText(english);
   const byCode = await heading.innerText();
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  await page.getByRole("radio", { name: "English" }).check();
+  await page.getByRole("radio", { name: /light/i }).check();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/code=camera_ptz_busy/);
+  await expect(heading).not.toHaveText(byCode);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-workspace-theme",
+    "light",
+  );
   await page.goto(origin + "/help#lang=ru&article=ptz-busy");
   await expect(heading).toHaveText(byCode);
   await page.goto(origin + "/help#lang=en&code=unknown_code");
   await expect(page.getByRole("searchbox")).toBeVisible();
   await expect(page.getByRole("status")).toContainText("no matching article");
   await expect(heading).not.toHaveText(byCode);
+  await page.goto(origin + "/help#lang=en&theme=light&search=1");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await expect(page.getByRole("status")).toContainText("no matching article");
 });
 
 test("Role navigation narrows the catalog and browser Back restores it", async ({

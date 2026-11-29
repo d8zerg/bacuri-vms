@@ -111,6 +111,8 @@ class Site(BaseHTTPRequestHandler):
                 if body.get("width") == 320 and body.get("height") == 180 and len(body.get("sha256_rgba8","")) == 64:
                     return self.respond(200, {"receipt": "e8af2570-ef06-42f4-a70a-5831317a9e7b"})
             if self.path == point_path + "/ptz":
+                if (files / "ptz-busy").exists() and body.get("command") != "stop":
+                    return self.respond(409, {"code": "camera_ptz_busy"})
                 if body.get("device_id") == "device" and body.get("command") in ("left", "stop", "preset_goto") and self.headers.get("Idempotency-Key"):
                     with (files / "ptz.log").open("a") as log:
                         print(body["command"], body.get("target", ""), file=log)
@@ -135,6 +137,18 @@ class Site(BaseHTTPRequestHandler):
         return self.server.active and self.headers.get("Authorization") == "Bearer " + self.server.token
 
     def do_GET(self):
+        if self.path == "/help":
+            if self.headers.get("Authorization") or self.headers.get("Cookie"):
+                return self.respond(403, {})
+            if (files / "help-offline").exists():
+                self.close_connection = True
+                return
+            if portal := os.environ.get("BACURI_TEST_HELP_ORIGIN"):
+                self.send_response(307)
+                self.send_header("Location", portal + "/help")
+                self.end_headers()
+                return
+            return self.send_body(200, "text/html", b"<title>Bacuri VMS</title>")
         if not self.authorized():
             return self.respond(401, {})
         if self.path == "/api/v1/session":

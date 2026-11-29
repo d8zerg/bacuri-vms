@@ -33,6 +33,12 @@ QByteArray answer(int status, const QString& text)
 }
 } // namespace
 
+bool open_browser(const QUrl& url, const QString& command)
+{
+    return command.isEmpty() ? QDesktopServices::openUrl(url)
+                             : QProcess::startDetached(command, {url.toString(QUrl::FullyEncoded)});
+}
+
 QSslConfiguration site_tls(const QString& ca_file)
 {
     auto tls = QSslConfiguration::defaultConfiguration();
@@ -92,10 +98,7 @@ void SignIn::start()
         if (!probe->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid())
             return finish_with(QStringLiteral("site_unreachable"));
         const auto url = confirmation_url();
-        const bool opened = options_.browser.isEmpty()
-                                ? QDesktopServices::openUrl(url)
-                                : QProcess::startDetached(options_.browser, {url.toString(QUrl::FullyEncoded)});
-        if (!opened) finish_with(QStringLiteral("browser_unavailable"));
+        if (!open_browser(url, options_.browser)) finish_with(QStringLiteral("browser_unavailable"));
     });
 }
 

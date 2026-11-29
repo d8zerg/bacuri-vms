@@ -17,6 +17,7 @@ Popup {
     readonly property alias previewHost: previewHost
     property bool showPreview: false
     property string hoveredPoint: ""
+    signal helpRequested(string article)
     signal inspectPoint(string point)
     signal playRecording(string point, var interval)
     Timer { id: hoverDelay; interval: 240; onTriggered: if (panel.visible && panel.searching) panel.inspectPoint(panel.hoveredPoint) }
@@ -347,6 +348,12 @@ Popup {
                             text: parent.modelData.point + " · " + parent.modelData.start + " · " +
                                 (parent.modelData.error || parent.modelData.path || (parent.modelData.total > 0 ?
                                     Math.round(100 * parent.modelData.received / parent.modelData.total) + "%" : panel.jobState(parent.modelData.state)))
+                        }
+                        KitButton {
+                            visible: parent.modelData.state === "failed"
+                            text: qsTranslate("Shell", "Help")
+                            symbol: "circle-help"
+                            onClicked: panel.helpRequested("export-fragment")
                         }
                         KitButton {
                             visible: ["failed", "cancelled", "queued", "running"].includes(parent.modelData.state)

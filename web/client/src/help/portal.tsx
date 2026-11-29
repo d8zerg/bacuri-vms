@@ -69,7 +69,7 @@ function address() {
     article,
     code: article && code && article.codes.includes(code) ? code : undefined,
     section,
-    unknown: !!(id || code) && !article,
+    unknown: (!!(id || code) || params.get("search") === "1") && !article,
   };
 }
 function fragment(language: Language, theme: string, item?: Article | Section) {

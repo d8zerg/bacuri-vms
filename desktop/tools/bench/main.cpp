@@ -286,7 +286,7 @@ int main(int argc, char* argv[])
         auto* help = new QShortcut(QKeySequence::HelpContents, window);
         QObject::connect(help, &QShortcut::activated, window, [&parser] {
             if (!open_help(QUrl{parser.value("site")}, parser.value("language"), parser.value("theme"),
-                           HelpPage::site_map))
+                           u"camera-on-map"))
                 qWarning("Could not open the site help portal");
         });
     }

@@ -26,6 +26,8 @@ struct SignInOptions {
     int timeout_seconds{300};
 };
 
+bool open_browser(const QUrl& url, const QString& command);
+
 // TLS settings of requests to the site: the given certificates, or the system store.
 QSslConfiguration site_tls(const QString& ca_file);
 QNetworkRequest site_request(const QUrl& url, const QString& ca_file, const QString& token = {});

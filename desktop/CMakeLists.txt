@@ -69,6 +69,16 @@ qt_add_executable(bacuri-vms-client-signin tools/signin/main.cpp)
 target_link_libraries(bacuri-vms-client-signin PRIVATE bacuri-vms-client-site)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(messages ${CMAKE_CURRENT_BINARY_DIR}/messages.json)
+set(root ${PROJECT_SOURCE_DIR}/..)
+add_custom_command(OUTPUT ${messages}
+    COMMAND ${Python3_EXECUTABLE} ${root}/tools/errors.py json
+        ${CMAKE_CURRENT_BINARY_DIR}/retry.json ${CMAKE_CURRENT_BINARY_DIR}/codes.json ${messages}
+    DEPENDS ${root}/tools/errors.py ${root}/contracts/v1/errors.yaml
+        ${root}/web/client/src/i18n/en.ts ${root}/web/client/src/i18n/ru.ts VERBATIM)
+set_source_files_properties(${messages} PROPERTIES GENERATED TRUE QT_RESOURCE_ALIAS messages.json)
+qt_add_resources(bacuri-vms-client-site site_messages PREFIX /site FILES ${messages})
+
 set(qml_dir ${CMAKE_CURRENT_BINARY_DIR}/qml/Bacuri/Vms/Client)
 set(design_dir ${CMAKE_CURRENT_SOURCE_DIR}/../design/bacuri)
 add_subdirectory(src/settings)

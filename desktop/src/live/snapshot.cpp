@@ -75,7 +75,7 @@ void LiveCommands::snapshot(const QString& id)
         connect(receipt, &QNetworkReply::finished, this,
                 [this, receipt, frame, point, id, generation, image = std::move(image)]() mutable {
                     if (receipt->error() != QNetworkReply::NoError) {
-                        context_.feedback(context_.site().actionFailure(receipt));
+                        context_.reportFailure(receipt, "start-monitoring");
                         return;
                     }
                     const auto audit =

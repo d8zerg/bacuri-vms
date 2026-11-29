@@ -2,7 +2,7 @@
 #include "app/server_directory.hpp"
 #include "app/window_commands.hpp"
 
-#include <QFile>
+#include "site/help.hpp"
 #include <QCryptographicHash>
 #include <QLocale>
 #include <QJsonDocument>
@@ -341,12 +341,7 @@ QString Workspace::failureText() const
 
 QString Workspace::errorMessage(const QString& code)
 {
-    static const QJsonObject catalog = [] {
-        QFile file(":/site/messages.json");
-        if (!file.open(QIODevice::ReadOnly))
-            qFatal("Missing site error catalog");
-        return QJsonDocument::fromJson(file.readAll()).object();
-    }();
+    const auto& catalog = public_site_messages();
     const auto entry = catalog.value(catalog.contains(code) ? code : QStringLiteral("internal_error")).toObject();
     return entry.value(QLocale().name().section('_', 0, 0)).toString(entry.value("en").toString());
 }

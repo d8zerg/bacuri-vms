@@ -10,23 +10,27 @@ namespace
 TEST(Help, CarriesOnlyPublicContextAndWorkstationPreferences)
 {
     const QUrl site{QStringLiteral("https://example.invalid:8443")};
-    EXPECT_EQ(help_url(site, u"ru", u"dark", HelpPage::sign_in).toString(),
+    EXPECT_EQ(help_url(site, u"ru", u"dark", u"sign-in").toString(),
               QStringLiteral("https://example.invalid:8443/help#lang=ru&theme=dark&article=sign-in"));
-    EXPECT_EQ(help_url(site, u"en", u"system", HelpPage::home).fragment(), QStringLiteral("lang=en&theme=system"));
-    EXPECT_EQ(help_url(site, u"ru", u"dark", HelpPage::sign_in, u"desktop_code_invalid").fragment(),
+    EXPECT_EQ(help_url(site, u"en", u"system", u"").fragment(), QStringLiteral("lang=en&theme=system"));
+    EXPECT_EQ(help_url(site, u"ru", u"dark", u"sign-in", u"desktop_code_invalid").fragment(),
               QStringLiteral("lang=ru&theme=dark&code=desktop_code_invalid"));
-    EXPECT_EQ(help_url(site, u"ru", u"dark", HelpPage::sign_in, u"certificate_untrusted").fragment(),
+    EXPECT_EQ(help_url(site, u"ru", u"dark", u"sign-in", u"certificate_untrusted").fragment(),
               QStringLiteral("lang=ru&theme=dark&article=connection-lost"));
-    EXPECT_EQ(help_url(site, u"en", u"light", HelpPage::sign_in, u"private-detail").fragment(),
-              QStringLiteral("lang=en&theme=light&article=sign-in"));
-    EXPECT_EQ(help_url(site, u"en", u"system", HelpPage::site_map).fragment(),
+    EXPECT_EQ(help_url(site, u"en", u"light", u"sign-in", u"private-detail").fragment(),
+              QStringLiteral("lang=en&theme=light&search=1"));
+    EXPECT_EQ(help_url(site, u"ru", u"dark", u"ptz-control", u"camera_ptz_busy").fragment(),
+              QStringLiteral("lang=ru&theme=dark&code=camera_ptz_busy"));
+    EXPECT_EQ(help_url(site, u"en", u"system", u"camera-on-map").fragment(),
               QStringLiteral("lang=en&theme=system&article=camera-on-map"));
-    EXPECT_TRUE(help_url(site, u"ru", u"unknown", HelpPage::home).isEmpty());
-    EXPECT_TRUE(help_url(site, u"de", u"light", HelpPage::home).isEmpty());
+    EXPECT_EQ(help_url(site, u"en", u"light", u"private-article").fragment(),
+              QStringLiteral("lang=en&theme=light&search=1"));
+    EXPECT_TRUE(help_url(site, u"ru", u"unknown", u"").isEmpty());
+    EXPECT_TRUE(help_url(site, u"de", u"light", u"").isEmpty());
     EXPECT_TRUE(
-        help_url(QUrl{"https://example.invalid/?session=private"}, u"en", u"system", HelpPage::home).isEmpty());
-    EXPECT_TRUE(help_url(QUrl{"https://user@example.invalid"}, u"en", u"system", HelpPage::home).isEmpty());
-    EXPECT_TRUE(help_url(QUrl{"http://example.invalid"}, u"en", u"system", HelpPage::home).isEmpty());
+        help_url(QUrl{"https://example.invalid/?session=private"}, u"en", u"system", u"").isEmpty());
+    EXPECT_TRUE(help_url(QUrl{"https://user@example.invalid"}, u"en", u"system", u"").isEmpty());
+    EXPECT_TRUE(help_url(QUrl{"http://example.invalid"}, u"en", u"system", u"").isEmpty());
 }
 
 TEST(Pkce, ComputesTheChallengeOfTheRfc7636Example)

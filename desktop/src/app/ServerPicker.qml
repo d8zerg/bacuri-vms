@@ -10,10 +10,19 @@ KitPanel {
     property bool manual: false
     property string choice: ""
     property bool invalid: false
+    property bool enteringHelpAddress: false
+    function requestAddress() {
+        enteringHelpAddress = true
+        manual = true
+        invalid = true
+        field.forceActiveFocus(Qt.TabFocusReason)
+    }
     function submit(newWindow: bool) {
+        enteringHelpAddress = false
         if (settings && !ServerDirectory.validAddress(address)) { invalid = true; return }
         connectTo(address, newWindow)
     }
+    signal helpRequested()
     signal connectTo(string address, bool newWindow)
     readonly property var sites: {
         const rows = ServerDirectory.servers.slice()
@@ -59,8 +68,8 @@ KitPanel {
             text: picker.address.replace(/^https:\/\//, "")
         }
         KitButton {
-            objectName: picker.settings ? "settingsManualAddress" : "manualAddress"
-            visible: !picker.manual && !picker.waiting && (picker.settings || !picker.sites.length)
+            objectName: picker.settings ? "settingsManualAddress" : ""
+            visible: picker.settings && !picker.manual
             text: qsTr("Enter address manually")
             onClicked: { picker.manual = true; field.forceActiveFocus(Qt.TabFocusReason) }
         }
@@ -72,8 +81,12 @@ KitPanel {
             label: qsTr("Site address")
             placeholderText: "https://vms.example:8443"
             readOnly: picker.waiting
-            onTextEdited: picker.invalid = false
-            onAccepted: if (text.trim() && !picker.waiting) picker.submit(false)
+            onTextChanged: picker.invalid = false
+            onAccepted: {
+                if (!text.trim() || picker.waiting) return
+                if (picker.enteringHelpAddress) picker.helpRequested()
+                else picker.submit(false)
+            }
         }
         KitLabel {
             visible: picker.manual && picker.invalid
@@ -82,28 +95,41 @@ KitPanel {
             Accessible.role: Accessible.AlertMessage
         }
         Flow {
-            visible: !picker.waiting && (picker.manual || picker.sites.length > 0)
+            visible: !picker.settings || picker.manual || picker.sites.length > 0
             Layout.fillWidth: true
             spacing: Tokens.space2
             KitButton {
+                objectName: picker.settings ? "" : "manualAddress"
+                visible: !picker.settings && !picker.manual && !picker.waiting && !picker.sites.length
+                text: qsTr("Enter address manually")
+                onClicked: { picker.manual = true; field.forceActiveFocus(Qt.TabFocusReason) }
+            }
+            KitButton {
                 objectName: picker.settings ? "switchServer" : "siteSignIn"
-                visible: !picker.settings || !picker.workspace.signedIn || picker.address !== picker.workspace.address
+                visible: !picker.waiting && (picker.manual || picker.sites.length > 0) && (!picker.settings || !picker.workspace.signedIn || picker.address !== picker.workspace.address)
                 text: picker.settings ? qsTr("Connect in this window") : qsTr("Sign in")
                 enabled: picker.address.length > 0
                 primary: true
                 onClicked: picker.submit(false)
             }
             KitButton {
-                visible: picker.settings
+                visible: picker.settings && (picker.manual || picker.sites.length > 0)
                 objectName: "serverNewWindow"
                 text: qsTr("Open in new window")
                 enabled: picker.address.length > 0
                 onClicked: picker.submit(true)
             }
             KitButton {
-                visible: picker.manual && picker.sites.length > 0
+                visible: !picker.waiting && picker.manual && picker.sites.length > 0
                 text: qsTr("Select site")
-                onClicked: picker.manual = false
+                onClicked: { picker.manual = false; picker.enteringHelpAddress = false }
+            }
+            KitButton {
+                objectName: "signInHelp"
+                visible: !picker.settings
+                text: qsTranslate("Shell", "Help")
+                symbol: "circle-help"
+                onClicked: picker.helpRequested()
             }
         }
     }

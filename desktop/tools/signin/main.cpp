@@ -53,7 +53,7 @@ int main(int argc, char* argv[])
     }
 
     if (parser.isSet("open-help")) {
-        if (open_help(options.site, parser.value("language"), parser.value("theme"), HelpPage::sign_in,
+        if (open_help(options.site, parser.value("language"), parser.value("theme"), u"sign-in",
                       parser.value("cause")))
             return 0;
         std::fputs("Could not open the site help portal. Check the site address and default browser.\n", stderr);
@@ -78,7 +78,7 @@ int main(int argc, char* argv[])
     QObject::connect(&sign_in, &SignIn::failed, &application, [&](const QString& cause) {
         report.insert("error", cause);
         const auto help =
-            help_url(options.site, parser.value("language"), parser.value("theme"), HelpPage::sign_in, cause);
+            help_url(options.site, parser.value("language"), parser.value("theme"), u"sign-in", cause);
         if (!help.isEmpty())
             report.insert("help_url", help.toString(QUrl::FullyEncoded));
         finish(1);

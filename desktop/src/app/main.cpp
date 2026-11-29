@@ -19,7 +19,7 @@ int main(int argc, char* argv[])
     parser.addOptions({
         {"site", "HTTPS origin of the site.", "url"},
         {"ca", "Certificates trusted for the site.", "file"},
-        {"browser", "Command that opens the site confirmation URL.", "command"},
+        {"browser", "Command that opens site links in the system browser.", "command"},
     });
     parser.process(app);
 #ifdef BACURI_COMPONENT_CATALOG

@@ -7,6 +7,8 @@ KitPanel {
     property string action: ""
     property string actionSymbol: ""
     property bool failure: false
+    property bool helpAvailable: false
+    signal helpRequested()
     signal triggered()
     function announceState() {
         if (visible && Window.window?.active && message) Accessible.announce(message)
@@ -26,12 +28,22 @@ KitPanel {
             text: pane.message
             Accessible.role: Accessible.StatusBar
         }
-        KitButton {
-            objectName: "stateAction"
-            visible: pane.action !== ""
-            text: pane.action
-            symbol: pane.actionSymbol
-            onClicked: pane.triggered()
+        RowLayout {
+            visible: pane.action !== "" || pane.helpAvailable
+            KitButton {
+                objectName: "stateAction"
+                visible: pane.action !== ""
+                text: pane.action
+                symbol: pane.actionSymbol
+                onClicked: pane.triggered()
+            }
+            KitButton {
+                objectName: "stateHelp"
+                visible: pane.helpAvailable
+                text: qsTranslate("Shell", "Help")
+                symbol: "circle-help"
+                onClicked: pane.helpRequested()
+            }
         }
     }
 }

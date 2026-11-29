@@ -46,6 +46,7 @@ class Workspace : public SiteAccess
     {
         return options_.site.toString();
     }
+    const SignInOptions& siteOptions() const { return options_; }
     QString serverLabel() const { return options_.site.authority(); }
     QString cause() const
     {

@@ -116,10 +116,15 @@ void LiveCommands::sendMotion()
                         owner->motionTimer_.start(450);
                     } else {
                         owner->stopMotion();
-                        owner->context_.feedback(workspace->actionFailure(reply));
+                        owner->context_.reportFailure(reply, "ptz-control");
                     }
                     return;
                 }
+                // A short press can end before the site reports that another operator owns the camera.
+                if (owner && owner->motionGeneration_ == generation + 1 && owner->motionPoint_.isEmpty() &&
+                    workspace->ready() && owner->context_.focusedCamera() == id &&
+                    reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() >= 400)
+                    owner->context_.reportFailure(reply, "ptz-control");
                 // Release may precede acknowledgement of a move that was already in flight.
                 if (owner && owner->motionPoint_ == id && owner->motionDevice_ == device)
                     return;
@@ -131,9 +136,9 @@ void LiveCommands::sendMotion()
 void LiveCommands::stopMotion()
 {
     motionTimer_.stop();
-    ++motionGeneration_;
     if (motionPoint_.isEmpty())
         return;
+    ++motionGeneration_;
     const auto id = std::exchange(motionPoint_, {}), device = std::exchange(motionDevice_, {});
     emit motionStopped();
     if (auto* stop = context_.site().pointRequest(id, "ptz", {}, {{"device_id", device}, {"command", "stop"}}))
@@ -166,9 +171,10 @@ void LiveCommands::sendPtz(const CommandInput& input)
         reply->deleteLater();
         if (reply->error() == QNetworkReply::OperationCanceledError)
             return;
-        context_.feedback(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute) == 204
-                              ? message("Camera command acknowledged.")
-                              : context_.site().actionFailure(reply));
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute) == 204)
+            context_.feedback(message("Camera command acknowledged."));
+        else
+            context_.reportFailure(reply, "ptz-control");
     });
 }
 } // namespace bacuri::vms::client

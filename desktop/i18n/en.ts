@@ -138,6 +138,7 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Help</source><translation>Help</translation></message>
         <message><source>Window menu</source><translation>Window menu</translation></message>
         <message><source>Cameras</source><translation>Cameras</translation></message>
         <message>
@@ -887,5 +888,12 @@
             <source>Live</source>
             <translation>Live</translation>
         </message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::HelpPortal</name>
+        <message><source>Enter the HTTPS address of the site.</source><translation>Enter the HTTPS address of the site.</translation></message>
+        <message><source>The site certificate is not trusted.</source><translation>The site certificate is not trusted.</translation></message>
+        <message><source>Site help is unavailable. Restore the connection and try again.</source><translation>Site help is unavailable. Restore the connection and try again.</translation></message>
+        <message><source>The system browser could not be opened.</source><translation>The system browser could not be opened.</translation></message>
     </context>
 </TS>

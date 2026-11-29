@@ -138,6 +138,7 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Help</source><translation>Помощь</translation></message>
         <message><source>Window menu</source><translation>Меню окна</translation></message>
         <message><source>Cameras</source><translation>Камеры</translation></message>
         <message>
@@ -887,5 +888,12 @@
             <source>Live</source>
             <translation>Эфир</translation>
         </message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::HelpPortal</name>
+        <message><source>Enter the HTTPS address of the site.</source><translation>Введите HTTPS-адрес площадки.</translation></message>
+        <message><source>The site certificate is not trusted.</source><translation>Сертификат площадки не является доверенным.</translation></message>
+        <message><source>Site help is unavailable. Restore the connection and try again.</source><translation>Помощь площадки недоступна. Проверьте соединение и повторите попытку.</translation></message>
+        <message><source>The system browser could not be opened.</source><translation>Не удалось открыть системный браузер.</translation></message>
     </context>
 </TS>

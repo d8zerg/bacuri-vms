@@ -15,6 +15,8 @@ class WindowContext
     virtual QString focusedCamera() const = 0;
     virtual QQuickItem* frameFor(const QVariantMap& point) const = 0;
     virtual void feedback(QString message) = 0;
+    virtual void actionError(QString message, QString article, QString cause) = 0;
+    void reportFailure(QNetworkReply* reply, const QString& article);
     virtual void tool(QString kind, QVariantMap data) = 0;
     virtual void submitted() = 0;
 

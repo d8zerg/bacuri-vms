@@ -136,6 +136,10 @@ class ShellTest : public QObject
   public slots:
     void confirm(const QUrl& url)
     {
+        if (url.path() == "/help") {
+            helpVisits_.append(url);
+            return;
+        }
         const QUrlQuery query(url);
         QUrl callback(query.queryItemValue("redirect_uri", QUrl::FullyDecoded));
         QUrlQuery answer;
@@ -148,6 +152,7 @@ class ShellTest : public QObject
 
   private:
     QNetworkAccessManager browser_;
+    QList<QUrl> helpVisits_;
 
   private slots:
     void init()
@@ -1257,6 +1262,100 @@ class ShellTest : public QObject
         QVERIFY(QTest::qWaitFor([&] { return !shared->signedIn(); }));
         QVERIFY(!list->isVisible());
         QDesktopServices::unsetUrlHandler("https");
+    }
+    void siteHelp()
+    {
+        QSettings().remove("site");
+        const auto origin = qEnvironmentVariable("BACURI_TEST_SITE");
+        const auto launcher = qEnvironmentVariable("BACURI_TEST_HELP_BROWSER");
+        const auto portal = qEnvironmentVariable("BACURI_TEST_HELP_ORIGIN", origin);
+        WindowGroup group({{}, qEnvironmentVariable("BACURI_TEST_CA"), launcher, 8}, false);
+        auto* window = group.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        const auto root = window->contentItem();
+        auto* prefs = group.engine().singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences");
+        prefs->setLanguage("ru");
+        prefs->setTheme("dark");
+        auto* site = window->property("workspace").value<Workspace*>();
+        auto* nav = window->property("navigation").value<Navigation*>();
+        auto* registry = window->findChild<WindowCommands*>("commandRegistry");
+        auto* button = item(root, "signInHelp", true);
+        QVERIFY(site && nav && registry && button);
+        if (launcher.isEmpty())
+            QDesktopServices::setUrlHandler("https", this, "confirm");
+        const auto cleanup = qScopeGuard([] { QDesktopServices::unsetUrlHandler("https"); });
+        helpVisits_.clear();
+        QVERIFY(QMetaObject::invokeMethod(button, "click"));
+        auto* field = item(root, "origin", true);
+        QVERIFY(field && field->hasActiveFocus());
+        field->setProperty("text", origin);
+        const QDir files(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        const auto checkVisit = [&](int count, const QString& fragment) {
+            const QString expected = portal + "/help#" + fragment;
+            if (launcher.isEmpty()) {
+                QVERIFY(QTest::qWaitFor([&] { return helpVisits_.size() == count; }));
+                QCOMPARE(helpVisits_.last().toString(), expected);
+            } else {
+                QFile receipt(files.filePath(QString("help-visit-%1").arg(count)));
+                QVERIFY(QTest::qWaitFor([&] { return receipt.exists(); }, 45000));
+                QVERIFY(receipt.open(QFile::ReadOnly));
+                QCOMPARE(QString::fromUtf8(receipt.readAll()).trimmed(), expected);
+                window->requestActivate();
+                QVERIFY(QTest::qWaitForWindowActive(window));
+            }
+        };
+        QFile outage(files.filePath("help-offline"));
+        QVERIFY(outage.open(QFile::WriteOnly));
+        outage.close();
+        QTest::keyClick(window, Qt::Key_Return);
+        auto* notice = window->findChild<QObject*>("helpNotice");
+        QVERIFY(notice && QTest::qWaitFor([&] { return notice->property("opened").toBool(); }));
+        QCOMPARE(notice->property("retry").toBool(), true);
+        QCOMPARE(helpVisits_.size(), 0);
+        capture(window, "help-unavailable-ru", notice->property("message").toString());
+        QVERIFY(outage.remove());
+        QTest::keyClick(window, Qt::Key_Space);
+        checkVisit(1, "lang=ru&theme=dark&article=sign-in");
+        if (QTest::currentTestFailed())
+            return;
+        QVERIFY(!site->signedIn());
+        site->signIn(origin);
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }));
+        const QString point = "00000000-0000-4000-8000-000000000003";
+        QVERIFY(registry->temporaryLayout({"point/" + point, "point/second"}, 1));
+        QCOMPARE(nav->page(), Navigation::Layout);
+        const auto layout = registry->layout();
+        QVERIFY(QMetaObject::invokeMethod(window, "openPoint", Q_ARG(QVariant, point), Q_ARG(QVariant, false)));
+        auto* camera = item(root, "cameraInput", true);
+        QVERIFY(camera);
+        camera->forceActiveFocus(Qt::TabFocusReason);
+        const auto navigation = nav->save();
+        QTest::keyClick(window, Qt::Key_F1);
+        checkVisit(2, "lang=ru&theme=dark&article=start-monitoring");
+        if (QTest::currentTestFailed())
+            return;
+        QFile busy(files.filePath("ptz-busy"));
+        QVERIFY(busy.open(QFile::WriteOnly));
+        busy.close();
+        QTest::keyClick(window, Qt::Key_Left);
+        QVERIFY(QTest::qWaitFor([&] { return notice->property("opened").toBool(); }));
+        QCOMPARE(notice->property("cause").toString(), "camera_ptz_busy");
+        QCOMPARE(notice->property("retry").toBool(), false);
+        capture(window, "ptz-error-help-ru", notice->property("message").toString());
+        QVERIFY(busy.remove());
+        QTest::keyClick(window, Qt::Key_Space);
+        checkVisit(3, "lang=ru&theme=dark&code=camera_ptz_busy");
+        if (QTest::currentTestFailed())
+            return;
+        QCOMPARE(nav->save(), navigation);
+        QCOMPARE(window->activeFocusItem(), camera);
+        QVERIFY(QMetaObject::invokeMethod(window, "back"));
+        QCOMPARE(nav->page(), Navigation::Layout);
+        QCOMPARE(registry->layout(), layout);
+        group.finish();
+        QVERIFY(QTest::qWaitFor([&] { return !site->signedIn(); }));
     }
     void serverWindows()
     {

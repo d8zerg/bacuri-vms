@@ -52,6 +52,7 @@ export const articles: Article[] = [
       steps: [
         "Open Monitoring, choose Live and select an observation point. Check the point name and wait for a moving image.",
         "Check the recording state beside the point. If it shows a delay or a stop, note the time and open Archive to check the latest recorded frame.",
+        "To work on another monitor, choose Window menu, then New window, and move the new window to that monitor. Each window keeps its selected camera and layout. F1 opens help for the current window.",
         "In the desktop client, press Ctrl+K to search cameras, layouts, alarms, cases, screens and actions. Select a result with the arrow keys and press Enter. Append @ 14:30 to a camera name to open its archive at the site’s local time. The palette shows the UTC equivalent before Enter.",
         "To change Ctrl+K, expand Keyboard shortcuts in Settings. Select the shortcut cell in the Command palette row and press the new combination. The reset icon in that row restores the default.",
         "Use the multi-camera view to choose a layout. Expand a camera to examine it, then press Escape to return to the grid.",
@@ -85,6 +86,7 @@ export const articles: Article[] = [
         "заняты все соединения",
       ],
       steps: [
+        "Для работы на другом мониторе выберите «Меню окна» -> «Новое окно» и переместите окно на нужный экран. Каждое окно сохраняет выбранную камеру и раскладку. F1 открывает помощь текущего окна.",
         "В настольном клиенте нажмите Ctrl+K для поиска камер, раскладок, тревог, дел, экранов и действий. Выберите результат стрелками и нажмите Enter. Добавьте @ 14:30 к имени камеры, чтобы открыть архив по местному времени площадки. До нажатия Enter палитра покажет соответствующее время UTC.",
         "Чтобы изменить Ctrl+K, разверните «Сочетания клавиш» в настройках. В строке «Палитра команд» выберите ячейку сочетания и нажмите новые клавиши. Значок сброса в этой строке вернёт исходное назначение.",
         "Откройте «Мониторинг», выберите «Эфир» и точку наблюдения. Сверьте название точки и дождитесь движущегося изображения.",
@@ -909,6 +911,7 @@ export const articles: Article[] = [
       ],
       steps: [
         "In Monitoring open Live and select the camera. Check the console for the current control owner and the state of the last command.",
+        "In the desktop client, choose Help in the camera error message. The article opens in the system browser. Switch back to the client to continue with the same camera.",
         "If another operator is using the camera, coordinate with that operator and wait for control to be released. If the situation requires a takeover, ask the site administrator to review it.",
         "When control is available, give one short movement command, release the control and check the live image. If the outcome is unknown, check the command log before sending another command.",
       ],
@@ -943,6 +946,7 @@ export const articles: Article[] = [
       ],
       steps: [
         "В «Мониторинге» откройте «Эфир» и выберите камеру. На пульте проверьте, кто управляет камерой и в каком состоянии последняя команда.",
+        "В настольном клиенте нажмите «Помощь» в сообщении об ошибке камеры. Статья откроется в системном браузере. Вернитесь в окно клиента, чтобы продолжить работу с той же камерой.",
         "Если камерой пользуется другой оператор, свяжитесь с ним и дождитесь освобождения управления. Если ситуация требует перехвата, обратитесь к администратору площадки.",
         "После освобождения камеры подайте короткую команду движения, отпустите кнопку и сверьте изображение. При неизвестном исходе проверьте журнал команд перед повтором.",
       ],
@@ -988,6 +992,7 @@ export const articles: Article[] = [
       steps: [
         "Open the trusted site address. The first sign-in opens in English. Select RU beside Bacuri VMS for Russian, or EN to return to English. Use your local account or the corporate sign-in option. If attempts have been limited, wait before trying again.",
         "For administrator sign-in follow the browser's security-key prompt. Initial enrollment also needs the one-time code issued by the node administrator. If the key is lost, contact the administrator responsible for account recovery.",
+        "For help before signing in, select the site in the desktop client or enter its HTTPS address, then choose Help. The portal uses the language and theme of the client and works with a local connection to the site.",
         "For desktop sign-in, start in the application, check the account in the system browser and approve the request you just started. If the request expired, start a new sign-in from the application.",
         "If the corporate provider is unavailable, tell the site administrator. An authorized local administrator can use the site's local sign-in and their registered security key.",
       ],
@@ -1019,6 +1024,7 @@ export const articles: Article[] = [
       steps: [
         "Откройте доверенный адрес площадки. При первом посещении форма входа открывается на английском. Нажмите RU рядом с Bacuri VMS для перехода на русский или EN для возврата на английский. Войдите с локальной учётной записью или через корпоративный вход. При ограничении числа попыток подождите перед повтором.",
         "При входе администратора следуйте запросу браузера на подтверждение ключом безопасности. Для первичной регистрации нужен одноразовый код от администратора узла. При утрате ключа обратитесь к сотруднику, отвечающему за восстановление учётных записей.",
+        "Чтобы открыть помощь до входа, выберите площадку в настольном клиенте или укажите её HTTPS-адрес и нажмите «Помощь». Портал использует язык и тему клиента. Для доступа достаточно связи с площадкой по локальной сети.",
         "Для входа из настольного клиента начните операцию в приложении, проверьте учётную запись в системном браузере и подтвердите свой запрос. Если время запроса истекло, начните новый вход из приложения.",
         "При недоступности корпоративного провайдера сообщите администратору площадки. Уполномоченный локальный администратор может войти с локальной учётной записью и зарегистрированным ключом.",
       ],
@@ -1621,6 +1627,7 @@ export const articles: Article[] = [
         "Open Export a fragment. Enter the start and end UTC. The end is excluded. Check the point, the first frame and the material you intend to release.",
         "Choose an available representation. An original may include decoding context around the requested bounds. Choose a permitted masked copy when the recipient should receive only the selected frames with the applicable masks.",
         "Choose Prepare the package. If the size limit is reached, narrow the interval. Once preparation succeeds, choose Save the package.",
+        "In the desktop client, use Export interval for the selected camera. Open Export jobs from the command palette to follow the download, cancel a queued job or retry a failed transfer. A completed job shows the saved file path.",
         "Ask the recipient to verify the package before use. Supply the trusted public verification key via the site's independent trusted channel.",
       ],
       result:
@@ -1651,6 +1658,7 @@ export const articles: Article[] = [
         "Раскройте экспорт фрагмента. Укажите начало и конец в UTC. Момент окончания в интервал не входит. Сверьте точку, первый кадр и материал, предназначенный к выдаче.",
         "Выберите доступный вид выдачи. Оригинал может включать соседние кадры для декодирования. Если получателю нужны только выбранные кадры с действующими масками, выберите разрешённую копию с масками.",
         "Нажмите «Подготовить комплект». Если превышен предел размера, сократите интервал. После подготовки нажмите «Сохранить комплект».",
+        "В настольном клиенте выберите «Экспорт интервала» для нужной камеры. Через палитру команд откройте «Очередь экспорта», чтобы проверить загрузку, отменить задание или повторить его после сбоя. У завершённого задания указан путь к файлу.",
         "Попросите получателя проверить комплект перед использованием. Доверенный открытый ключ для проверки передайте по независимому доверенному каналу площадки.",
       ],
       result:

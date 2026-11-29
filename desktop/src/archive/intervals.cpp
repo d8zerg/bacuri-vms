@@ -66,7 +66,7 @@ void ArchiveCommands::open(const CommandInput& input, bool showIntervals)
             return;
         read_.clear();
         if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute) != 200) {
-            context_.feedback(context_.site().actionFailure(reply));
+            context_.reportFailure(reply, "archive-playback");
             return;
         }
         const auto rows = QJsonDocument::fromJson(reply->readAll()).object().value("items");

@@ -30,6 +30,11 @@
         "children": [],
         "name": "Sign in",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Help",
+        "role": "Button"
       }
     ],
     "focusOrder": [
@@ -48,6 +53,10 @@
       {
         "name": "Sign in",
         "object": "siteSignIn"
+      },
+      {
+        "name": "Help",
+        "object": "signInHelp"
       }
     ],
     "name": "Site sign-in | Bacuri VMS",
@@ -79,6 +88,11 @@
         "children": [],
         "name": "Sign in",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "Help",
+        "role": "Button"
       }
     ],
     "focusOrder": [
@@ -97,6 +111,10 @@
       {
         "name": "Sign in",
         "object": "siteSignIn"
+      },
+      {
+        "name": "Help",
+        "object": "signInHelp"
       }
     ],
     "name": "Site sign-in | Bacuri VMS",

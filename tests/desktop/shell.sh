@@ -77,6 +77,7 @@ if [ "$scale" = 1 ]; then
     BACURI_TEST_SITE=$(cat "$temp/origin")
     export BACURI_TEST_SITE
     run commandTimes commandProfiles siteSession commandWorkflow largePalette archiveTransport
+    run siteHelp
     python3 "$(dirname "$0")/workspace_site.py" "$BACURI_TEST_CA" "$temp/site.key" 28444 > "$temp/other-origin" &
     other=$!
     trap 'publish; kill "$portal_pid" "$server" "$other" 2>/dev/null || :; wait "$server" "$other" 2>/dev/null || :; rm -rf "$temp"' EXIT

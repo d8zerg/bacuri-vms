@@ -118,6 +118,7 @@ class WindowCommands : public QObject, private WindowContext
     void changed();
     void resultsChanged();
     void feedback(QString message) override;
+    void actionError(QString message, QString article, QString cause) override;
     void archiveLoaded(QString id, QString at, QVariantList intervals);
 
   private:
