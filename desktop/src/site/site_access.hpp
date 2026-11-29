@@ -12,6 +12,7 @@ namespace bacuri::vms::client
 void boundReply(QNetworkReply* reply, qint64 limit);
 bool validMediaId(const QString& id);
 
+class SiteProxy;
 class SiteAccess : public QObject
 {
     Q_OBJECT
@@ -31,6 +32,8 @@ class SiteAccess : public QObject
                                             const QJsonObject& body = {}, const QByteArray& condition = {}) = 0;
     virtual QNetworkReply* alertRequest(const QString& site, const QString& path, const QByteArray& method,
                                         const QJsonObject& body, const QByteArray& key) = 0;
+    virtual QNetworkReply* mapRequest(const QString& site, const QString& path) = 0;
+    virtual SiteProxy* mapTiles(const QString& site, const QString& revision, QObject* owner) = 0;
     virtual QNetworkReply* readMedia(const QString& session, const QString& part = {}) = 0;
     virtual void releaseMedia(const QString& session) = 0;
     virtual QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) = 0;

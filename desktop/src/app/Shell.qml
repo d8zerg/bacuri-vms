@@ -88,6 +88,34 @@ ApplicationWindow {
             visible: archivePlayer.playbackState === ArchivePlayer.Playing || archivePlayer.playbackState === ArchivePlayer.Paused
         }
     }
+    AlertWork {
+        id: monitorWork
+        onInvalidated: monitorCard.close()
+        onArchiveReady: (point, interval, at) => {
+            monitorCard.close()
+            win.closeDisplayedStream()
+            win.liveRequested = false
+            archivePlayer.openAt(win.workspace, point, interval, at)
+        }
+        onArchiveStatus: (state, reason) => monitorCard.notice = [AlertLabels.archive(state),AlertLabels.archive(reason)].filter(Boolean).join(" · ")
+    }
+    AdminDrawer {
+        id: monitorCard; title: qsTr("Alert"); workspace: win.workspace; preferredWidth: 480
+        property string notice
+        onClosed: { notice = ""; monitorWork.dismiss() }
+        body: Component {
+            AlertCard {
+                controller: monitorWork; workspace: win.workspace
+                site: win.selected.site_id || ""; archiveNotice: monitorCard.notice
+                onJournalRequested: {
+                    const id = monitorWork.alert
+                    monitorCard.close()
+                    win.openAlerts(site, "")
+                    alertPage.item?.openJournal(id)
+                }
+            }
+        }
+    }
     function showRecordings() {
         if (!wide) cameraOverlay = false
         if (panel.visible && panel.mode === "intervals") {
@@ -128,7 +156,7 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing
+        modal: monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -186,6 +214,7 @@ ApplicationWindow {
         }
         onTriggered: id => {
             switch (id) {
+            case "map": nav.push(Navigation.Map, "", currentFocusTarget()); viewport.contentY = 0; backButton.forceActiveFocus(Qt.TabFocusReason); break
             case "alerts": win.openAlerts("", ""); break;
             case "administration":
                 win.openAdministration()
@@ -278,7 +307,7 @@ ApplicationWindow {
         return workspace.points.lookup(nav.pointId);
     }
     readonly property bool overview: nav.page === Navigation.Overview
-    readonly property string section: nav.page === Navigation.Alerts ? qsTr("Alerts") : nav.page === Navigation.Administration ? qsTr("Site administration") : nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
+    readonly property string section: nav.page === Navigation.Map ? qsTr("Map") : nav.page === Navigation.Alerts ? qsTr("Alerts") : nav.page === Navigation.Administration ? qsTr("Site administration") : nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
 
     width: 1000
     height: 720
@@ -291,6 +320,7 @@ ApplicationWindow {
     Navigation {
         id: nav
         onChanged: {
+            if (page !== Navigation.Point && monitorCard.visible) monitorCard.close()
             playerView.stopAudio()
             playerView.searchStart = 0
             playerView.searchEnd = 0
@@ -366,7 +396,7 @@ ApplicationWindow {
     function openPoint(id, live = true) {
         const target = previewStream.point === id ? previewStream : displayedStream?.point === id ? displayedStream : previewStream;
         if (nav.page === Navigation.Point && nav.pointId !== id) nav.replacePoint(id);
-        else nav.push(Navigation.Point, id, nav.page === Navigation.Alerts ? currentFocusTarget() : {
+        else nav.push(Navigation.Point, id, (nav.page === Navigation.Map || nav.page === Navigation.Alerts) ? currentFocusTarget() : {
             id: id,
             role: "point"
         });
@@ -388,7 +418,7 @@ ApplicationWindow {
             if ((nav.page === Navigation.Fleet || nav.page === Navigation.Administration) && !win.workspace.adminSites.length) nav.reset()
             if (!win.workspace.signedIn) {
                 win.overviewContent?.filterPanel.reset();
-                if (nav.containsPoint || nav.containsAlerts || nav.page === Navigation.Layout)
+                if (nav.containsMap || nav.containsPoint || nav.containsAlerts || nav.page === Navigation.Layout)
                     nav.reset();
             }
         }
@@ -548,6 +578,7 @@ ApplicationWindow {
                             commands.invoke(commandId)
                         }
                     }
+                    WindowAction { commandId: "map"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "alerts"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "administration"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "camera-setup"; visible: enabled; height: visible ? implicitHeight : 0 }
@@ -579,9 +610,26 @@ ApplicationWindow {
         ColumnLayout {
             x: Math.max(Tokens.space3, (scroll.availableWidth - width) / 2)
             readonly property real preferredWidth: 880
-            width: win.connected && win.overview && !win.overviewTools ? scroll.availableWidth - 2 * Tokens.space3 : Math.min(preferredWidth, scroll.availableWidth - 2 * Tokens.space3)
+            width: nav.page === Navigation.Map || (win.connected && win.overview && !win.overviewTools) ? scroll.availableWidth - 2 * Tokens.space3 : Math.min(preferredWidth, scroll.availableWidth - 2 * Tokens.space3)
             y: Tokens.space2
             spacing: Tokens.space3
+            Loader {
+                id: mapPage; Layout.fillWidth: true
+                active: nav.containsMap && win.workspace.siteIds.length > 0
+                visible: nav.page === Navigation.Map
+                sourceComponent: MapPage {
+                    workspace: win.workspace
+                    onMonitor: (point, event, site, live, interval, at) => {
+                        win.openPoint(point, live)
+                        if (!live && at) archivePlayer.openAt(win.workspace, point, interval, at)
+                        if (event) {
+                            monitorWork.attach(win.workspace, site)
+                            monitorWork.select(event)
+                            monitorCard.open()
+                        }
+                    }
+                }
+            }
             Loader {
                 id: alertPage; Layout.fillWidth: true
                 active: nav.containsAlerts && win.workspace.alertSites.length > 0

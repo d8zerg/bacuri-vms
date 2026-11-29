@@ -882,6 +882,7 @@ scenarios:
 
   # Maps
   maps-view:
+    status: ready
     function: maps
     area: maps
     role: operator

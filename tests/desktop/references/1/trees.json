@@ -5552,6 +5552,22 @@
                 "children": [
                   {
                     "children": [],
+                    "name": "Map",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Map",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Map",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
                     "name": "Alerts",
                     "role": "Cell"
                   },
@@ -5969,6 +5985,10 @@
       {
         "name": "Change shortcut for Publish site keyboard profile",
         "object": "shortcut-publish-keymap"
+      },
+      {
+        "name": "Change shortcut for Map",
+        "object": "shortcut-map"
       },
       {
         "name": "Change shortcut for Alerts",

@@ -40,7 +40,7 @@ void installShellCommands(CommandRegistry& registry)
           trigger("help")},
          {"find", "Find", "search", keys(K::Find), S::Global, P::None,
           [](const W& w) {
-              return w.navigation_->page() != Navigation::Alerts &&
+              return w.navigation_->page() != Navigation::Map && w.navigation_->page() != Navigation::Alerts &&
                      w.navigation_->page() != Navigation::Administration &&
                      w.navigation_->page() != Navigation::Fleet && w.navigation_->page() != Navigation::Settings &&
                      w.workspace_->signedIn() && w.workspace_->points()->count();
@@ -69,6 +69,16 @@ void installShellCommands(CommandRegistry& registry)
                       return role.value("role") == "administrator" && role.contains("keymap_revision");
                   },
                   [](W& w) { emit w.tool("publish-keymap", {}); }});
+    registry.add({"map",
+                  "Map",
+                  "map-pin",
+                  {},
+                  S::Global,
+                  P::None,
+                  [](const W& w) {
+                      return !w.workspace_->alertSites().isEmpty() && w.navigation_->page() != Navigation::Map;
+                  },
+                  trigger("map")});
     registry.add({"alerts",
                   "Alerts",
                   "bell-ring",

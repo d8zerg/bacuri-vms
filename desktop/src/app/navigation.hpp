@@ -9,6 +9,7 @@ class Navigation : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(bool containsMap READ containsMap NOTIFY changed FINAL)
     Q_PROPERTY(bool containsAlerts READ containsAlerts NOTIFY changed FINAL)
     Q_PROPERTY(QString alertTarget READ alertTarget NOTIFY changed FINAL)
     Q_PROPERTY(bool containsPoint READ containsPoint NOTIFY changed FINAL)
@@ -16,12 +17,13 @@ class Navigation : public QObject
     Q_PROPERTY(QString pointId READ pointId NOTIFY changed FINAL)
     Q_PROPERTY(QVariantMap focusTarget READ focusTarget NOTIFY changed FINAL)
   public:
-    enum Page { Overview, Point, Settings, Layout, Fleet, Administration, Alerts };
+    enum Page { Overview, Point, Settings, Layout, Fleet, Administration, Alerts, Map };
     Q_ENUM(Page)
     using QObject::QObject;
     Page page() const;
     bool containsPoint() const;
     bool containsAlerts() const;
+    bool containsMap() const;
     QString alertTarget() const;
     Q_INVOKABLE QQuickItem* findTarget(QQuickItem* parent, const QString& id) const;
     QString pointId() const;

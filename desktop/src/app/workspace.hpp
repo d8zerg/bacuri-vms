@@ -23,6 +23,7 @@ class Workspace : public SiteAccess
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Shared by the windows of the application")
+    Q_PROPERTY(QStringList siteIds READ alertSites NOTIFY changed FINAL)
     Q_PROPERTY(QStringList alertSites READ alertSites NOTIFY changed FINAL)
     Q_PROPERTY(QStringList adminSites READ adminSites NOTIFY changed FINAL)
     Q_PROPERTY(ExportJobs* exports READ exports CONSTANT FINAL)
@@ -111,6 +112,8 @@ class Workspace : public SiteAccess
     Q_INVOKABLE QVariantList alertFeed(const QString& site) const;
     Q_INVOKABLE void watchAlerts(const QString& site);
     Q_INVOKABLE QString alertFeedState(const QString& site) const;
+    QNetworkReply* mapRequest(const QString& site, const QString& path) override;
+    SiteProxy* mapTiles(const QString& site, const QString& revision, QObject* owner) override;
     QNetworkReply* alertRequest(const QString& site, const QString& path, const QByteArray& method,
                                 const QJsonObject& body, const QByteArray& key) override;
     Q_INVOKABLE QString siteTimeZone(const QString& site) const;

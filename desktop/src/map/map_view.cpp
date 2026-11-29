@@ -6,7 +6,6 @@
 #include <QOpenGLFramebufferObject>
 #include <QQuickWindow>
 #include <QScreen>
-#include <QStandardPaths>
 
 #include <chrono>
 
@@ -23,15 +22,16 @@ std::function<std::string(const std::string&)>& resource_transform()
 class MapRenderer : public QQuickFramebufferObject::Renderer
 {
   public:
-    explicit MapRenderer(MapView* item) : item_{item}
+    explicit MapRenderer(MapView* item)
+        : map_(item->map()), metrics_(item->styleUrl().isEmpty() ? nullptr : item->metrics())
     {
-        item_->map()->createRenderer();
+        map_->createRenderer();
     }
     MapRenderer(const MapRenderer&) = delete;
     MapRenderer& operator=(const MapRenderer&) = delete;
     ~MapRenderer() override
     {
-        item_->map()->destroyRenderer();
+        map_->destroyRenderer();
     }
 
     QOpenGLFramebufferObject* createFramebufferObject(const QSize& size) override
@@ -45,20 +45,23 @@ class MapRenderer : public QQuickFramebufferObject::Renderer
     {
         const auto ratio = item->window() != nullptr ? item->window()->effectiveDevicePixelRatio() : 1.0;
         size_ = (item->size() * ratio).toSize();
-        item_->map()->resize(item->size().toSize());
     }
 
     void render() override
     {
         const auto started = std::chrono::steady_clock::now();
-        item_->map()->setOpenGLFramebufferObject(framebufferObject()->handle(), size_);
-        item_->map()->render();
-        item_->record_render(
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+        map_->setOpenGLFramebufferObject(framebufferObject()->handle(), size_);
+        map_->render();
+        if (metrics_) {
+            std::scoped_lock lock(metrics_->mutex);
+            metrics_->renders.push_back(
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+        }
     }
 
   private:
-    MapView* item_;
+    std::shared_ptr<QMapLibre::Map> map_;
+    std::shared_ptr<MapView::Metrics> metrics_;
     QSize size_;
 };
 } // namespace
@@ -68,11 +71,11 @@ MapView::MapView(QQuickItem* parent) : QQuickFramebufferObject{parent}
     QMapLibre::Settings settings;
     if (resource_transform())
         settings.setResourceTransform(resource_transform());
-    settings.setCacheDatabasePath(QStandardPaths::writableLocation(QStandardPaths::TempLocation) +
-                                  QStringLiteral("/bacuri-map-cache.db"));
+    settings.setCacheDatabasePath(QStringLiteral(":memory:"));
     const auto ratio =
         QGuiApplication::primaryScreen() != nullptr ? QGuiApplication::primaryScreen()->devicePixelRatio() : 1.0;
-    map_ = std::make_unique<QMapLibre::Map>(nullptr, settings, QSize{256, 256}, ratio);
+    map_ = std::shared_ptr<QMapLibre::Map>(new QMapLibre::Map(nullptr, settings, QSize{256, 256}, ratio),
+                                           [](QMapLibre::Map* map) { map->deleteLater(); });
     connect(map_.get(), &QMapLibre::Map::needsRendering, this, &QQuickItem::update);
     setMirrorVertically(true);
 }
@@ -127,21 +130,50 @@ void MapView::setBearing(double value)
 void MapView::apply_camera()
 {
     map_->setCoordinateZoom(QMapLibre::Coordinate{latitude_, longitude_}, zoom_);
+    ++projectionRevision_;
+    emit projectionChanged();
     update();
 }
 
-void MapView::record_render(double milliseconds)
+void MapView::setStyleJson(const QString& style)
 {
-    std::scoped_lock lock{mutex_};
-    renders_.push_back(milliseconds);
+    if (styleJson_ == style || style.isEmpty())
+        return;
+    styleJson_ = style;
+    map_->setStyleJson(style);
+    apply_camera();
+    emit styleChanged();
+}
+void MapView::geometryChange(const QRectF& now, const QRectF& previous)
+{
+    QQuickFramebufferObject::geometryChange(now, previous);
+    if (map_ && now.size() != previous.size() && !now.isEmpty()) {
+        map_->resize(now.size().toSize());
+        ++projectionRevision_;
+        emit projectionChanged();
+    }
+}
+QPointF MapView::project(double longitude, double latitude) const
+{
+    return map_->pixelForCoordinate({latitude, longitude});
+}
+void MapView::pan(double dx, double dy)
+{
+    map_->moveBy({dx, dy});
+    const auto coordinate = map_->coordinate();
+    latitude_ = coordinate.first;
+    longitude_ = coordinate.second;
+    ++projectionRevision_;
+    emit projectionChanged();
+    update();
 }
 
 QVariantMap MapView::statistics() const
 {
-    std::scoped_lock lock{mutex_};
+    std::scoped_lock lock{metrics_->mutex};
     QVariantList values;
-    for (const auto value : renders_)
+    for (const auto value : metrics_->renders)
         values.append(value);
-    return {{"renders", static_cast<qlonglong>(renders_.size())}, {"render_ms", values}};
+    return {{"renders", static_cast<qlonglong>(metrics_->renders.size())}, {"render_ms", values}};
 }
 } // namespace bacuri::vms::client

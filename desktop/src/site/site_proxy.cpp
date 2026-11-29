@@ -5,6 +5,8 @@
 
 #include <QNetworkReply>
 #include <QRandomGenerator>
+#include <QRegularExpression>
+#include "site/site_access.hpp"
 #include <QTcpSocket>
 
 namespace bacuri::vms::client
@@ -21,8 +23,9 @@ QByteArray response(int status, const QByteArray& type, const QByteArray& body)
 }
 } // namespace
 
-SiteProxy::SiteProxy(QUrl site, QString token, QString ca_file, QObject* parent)
-    : QObject{parent}, site_{std::move(site)}, token_{std::move(token)}, ca_file_{std::move(ca_file)}
+SiteProxy::SiteProxy(QUrl site, QString token, QString ca_file, QObject* parent, QString tilePrefix)
+    : QObject{parent}, site_{std::move(site)}, token_{std::move(token)}, ca_file_{std::move(ca_file)},
+      tilePrefix_{tilePrefix.toLatin1()}
 {
     QByteArray random(32, Qt::Uninitialized);
     for (auto& byte : random)
@@ -77,12 +80,23 @@ void SiteProxy::accept()
 
 void SiteProxy::forward(QTcpSocket* socket, const QByteArray& path)
 {
+    if (!tilePrefix_.isEmpty()) {
+        static const QRegularExpression tile(QStringLiteral(R"(^[0-9]{1,2}/[0-9]{1,7}/[0-9]{1,7}\.png$)"));
+        if (!path.startsWith(tilePrefix_) ||
+            !tile.match(QString::fromLatin1(path.mid(tilePrefix_.size()))).hasMatch()) {
+            socket->write(response(404, "text/plain", "Not found"));
+            socket->disconnectFromHost();
+            return;
+        }
+    }
     const auto request =
         site_request(QUrl{QString::fromStdString(origin_) + QString::fromLatin1(path)}, ca_file_, token_);
     auto* reply = network_.get(request);
+    boundReply(reply, 4 * 1024 * 1024);
+    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
+    connect(socket, &QObject::destroyed, reply, &QNetworkReply::abort);
     ++forwarded_;
     connect(reply, &QNetworkReply::finished, socket, [this, socket, reply] {
-        reply->deleteLater();
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status != 200)
             ++failed_;

@@ -1,4 +1,5 @@
 #include "app/workspace.hpp"
+#include "site/site_proxy.hpp"
 #include "app/server_directory.hpp"
 #include "app/window_commands.hpp"
 
@@ -97,6 +98,25 @@ QNetworkReply* Workspace::inventoryRequest(const QString& site, const QString& p
         return nullptr;
     return sendSiteRequest(site, path, method, body,
                            method == "POST" && path == "cameras" ? "Idempotency-Key" : "If-Match", condition);
+}
+
+QNetworkReply* Workspace::mapRequest(const QString& site, const QString& path)
+{
+    if (!alertSites().contains(site))
+        return nullptr;
+    return sendSiteRequest(site, path.isEmpty() ? "maps" : "maps/" + path, "GET", {}, {}, {});
+}
+
+SiteProxy* Workspace::mapTiles(const QString& site, const QString& revision, QObject* owner)
+{
+    if (!alertSites().contains(site) || !validMediaId(revision))
+        return nullptr;
+    auto* proxy = new SiteProxy(options_.site, session_.token, options_.ca_file, owner,
+                                "/api/v1/sites/" + site + "/maps/" + revision + "/tiles/");
+    if (proxy->start())
+        return proxy;
+    delete proxy;
+    return nullptr;
 }
 
 QNetworkReply* Workspace::sendSiteRequest(const QString& site, const QString& path, const QByteArray& method,

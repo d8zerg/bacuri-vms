@@ -28,6 +28,11 @@ if [[ ${1:-} == administration ]]; then
     fi
     services+=(keycloak)
     server_args=(-e BACURI_TEST_IDP_PASSWORD -e BACURI_OIDC_CA_FILE=/run/commission/keycloak/tls.crt)
+elif [[ ${1:-} == maps ]]; then
+    scenario=desktop-maps
+    test_case=mapEvents
+    services=(postgres)
+    compose+=(-f compose.yaml -f tests/desktop/maps.compose.yaml)
 elif [[ ${1:-} == alerts ]]; then
     scenario=desktop-alerts
     test_case=alertHandling

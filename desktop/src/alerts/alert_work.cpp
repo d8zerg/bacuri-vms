@@ -224,11 +224,17 @@ void AlertWork::archive()
 {
     if (busy() || card_.isEmpty())
         return;
+    archiveForPoint(alert_, card_.value("point_id").toString());
+}
+void AlertWork::archiveForPoint(const QString& id, const QString& expectedPoint)
+{
+    if (busy() || !validMediaId(id) || !site_ || site_->point(expectedPoint).value("site_id") != scope_)
+        return;
     cause_.clear();
-    request("alerts/" + alert_ + "/archive", "GET", {}, {}, [this](const auto& row) {
+    request("alerts/" + id + "/archive", "GET", {}, {}, [this, expectedPoint](const auto& row) {
         const auto state = row.value("state").toString();
         const auto point = row.value("point_id").toString();
-        if (point != card_.value("point_id") || site_->point(point).value("site_id") != scope_) {
+        if (point != expectedPoint || site_->point(point).value("site_id") != scope_) {
             cause_ = "not_found";
             return;
         }

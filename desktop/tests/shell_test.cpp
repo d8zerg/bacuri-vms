@@ -1,4 +1,5 @@
 #include "alerts/alert_work.hpp"
+#include "maps/map_scene.hpp"
 #include "administration/camera_setup.hpp"
 #include "administration/site_administration.hpp"
 #include "app/navigation.hpp"
@@ -1900,6 +1901,149 @@ class ShellTest : public QObject
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(QTest::qWaitFor([&] { return !page->property("editing").toBool(); }));
         QVERIFY(save("node", "", {{"mode", "cpu_only"}}));
+    }
+
+    void mapEvents()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        const auto read = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString{};
+        };
+        const auto signal = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::WriteOnly);
+        };
+        const auto point = read("point"), ptz = read("ptz"), event = read("event");
+        const QString address = "https://localhost:8443";
+        WindowGroup group({QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45}, false);
+        auto* window = group.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* preferences =
+            group.engine().singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences");
+        preferences->setLanguage("ru");
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn(address);
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }, 45000));
+        auto* commands = window->findChild<WindowCommands*>("commandRegistry");
+        commands->invoke("map");
+        auto* scene = window->findChild<MapScene*>("mapScene");
+        auto* root = window->contentItem();
+        const auto click = [&](const QString& id) {
+            auto* button = item(root, id, true);
+            return button && button->isEnabled() && QMetaObject::invokeMethod(button, "click");
+        };
+        QVERIFY(scene && QTest::qWaitFor([&] { return scene->status() == "no_region"; }));
+        capture(window, "map-empty", "Регион");
+        QVERIFY(signal("install"));
+        QVERIFY2(
+            QTest::qWaitFor([&] { return scene->status() == "ready" && scene->surfaces().size() == 2; }, 20000),
+            qPrintable(scene->status()));
+        QVERIFY(QTest::qWaitFor([&] { return item(root, "map-marker-" + point, true); }));
+        auto* board = item(root, "mapSurface", true);
+        QVERIFY(board);
+        const auto containsColour = [&](const QColor& colour) {
+            const auto shot = window->grabWindow();
+            auto rect = board->mapRectToScene(board->boundingRect());
+            const auto ratio = window->devicePixelRatio();
+            const auto area =
+                QRectF(rect.topLeft() * ratio, rect.size() * ratio).toRect().intersected(shot.rect());
+            int found{};
+            for (int y = area.top(); y < area.bottom(); y += 3)
+                for (int x = area.left(); x < area.right(); x += 3) {
+                    const auto pixel = shot.pixelColor(x, y);
+                    if (qAbs(pixel.red() - colour.red()) < 3 && qAbs(pixel.green() - colour.green()) < 3 &&
+                        qAbs(pixel.blue() - colour.blue()) < 3 && ++found > 12)
+                        return true;
+                }
+            return false;
+        };
+        QVERIFY(QTest::qWaitFor([&] { return containsColour(QColor(156, 121, 81)); }, 15000));
+        capture(window, "map-region", "Monaco");
+        selectOption(window, item(root, "mapSurfaces", true), 1);
+        QVERIFY(QTest::qWaitFor([&] {
+            return scene->current().value("id") == read("plan") && containsColour(QColor(129, 175, 188));
+        }));
+        QVERIFY(click("map-marker-" + ptz));
+        QVERIFY(item(root, "mapOrientation", true)->property("text").toString().contains("Устаревшее измерение"));
+        capture(window, "map-stale", "Устаревшее измерение");
+        QVERIFY(click("mapClosePanel"));
+        QVERIFY(!item(root, "mapPointPanel", true));
+        QVERIFY(item(root, "mapPoints", true)->hasActiveFocus());
+        QVERIFY(click("map-marker-" + point) && click("mapZoomIn"));
+        const double level = board->property("level").toDouble();
+        auto* floor = item(root, "floorViewport", true);
+        QVERIFY(floor && floor->setProperty("contentX", 60));
+        const auto scrollX = floor->property("contentX").toDouble();
+        QVERIFY(scrollX > 0);
+        QVERIFY(QTest::qWaitFor([&] { return item(root, "map-event-" + event, true); }));
+        QVERIFY(click("map-event-" + event));
+        auto* preview = window->findChild<ArchivePlayer*>("mapArchivePlayer");
+        QVERIFY(preview &&
+                QTest::qWaitFor([&] { return preview->playbackState() == ArchivePlayer::Paused; }, 20000));
+        const auto* source = NativeFrame::source(preview);
+        QVERIFY(source);
+        const auto frame = NativeFrame::decode(source->sample()).image;
+        QVERIFY(!frame.isNull());
+        int ordinal{};
+        for (int bit = 0; bit < 5; ++bit)
+            if (frame.pixelColor((2 * bit + 1) * frame.width() / 10, frame.height() / 4).red() > 180)
+                ordinal |= 1 << bit;
+        QCOMPARE(ordinal, 16);
+        QVERIFY(signal("incoming"));
+        auto* panel = item(root, "mapPointPanel", true);
+        QVERIFY(
+            panel &&
+            QTest::qWaitFor([&] { return !read("new").isEmpty() && item(root, "map-event-" + read("new"), true); },
+                            10000));
+        QCOMPARE(panel->property("eventId").toString(), event);
+        QCOMPARE(preview->playbackState(), ArchivePlayer::Paused);
+        capture(window, "map-plan-event", "Первый этаж");
+        QVERIFY(click("mapMonitor"));
+        auto* nav = window->property("navigation").value<Navigation*>();
+        QVERIFY(
+            QTest::qWaitFor([&] { return nav->page() == Navigation::Point && item(root, "alertArchive", true); }));
+        auto* monitorArchive = window->findChild<ArchivePlayer*>("archivePlayer");
+        QVERIFY(monitorArchive &&
+                QTest::qWaitFor([&] { return monitorArchive->playbackState() == ArchivePlayer::Paused; }, 20000));
+        capture(window, "map-monitor", "Тревога");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(QTest::qWaitFor([&] { return !item(root, "closeAdminDrawer", true); }));
+        commands->invoke("back");
+        QVERIFY(QTest::qWaitFor([&] {
+            auto* target = item(root, "mapMonitor", true);
+            return target && target->hasActiveFocus();
+        }));
+        QCOMPARE(scene->current().value("id").toString(), read("plan"));
+        QCOMPARE(board->property("level").toDouble(), level);
+        QCOMPARE(floor->property("contentX").toDouble(), scrollX);
+        QCOMPARE(panel->property("point").toString(), point);
+        QCOMPARE(panel->property("eventId").toString(), event);
+        QVERIFY(QTest::qWaitFor([&] { return preview->playbackState() == ArchivePlayer::Paused; }, 20000));
+        capture(window, "map-return", "Первый этаж");
+        QVERIFY(click("mapLive"));
+        auto* live = window->findChild<LivePreview*>("mapLivePlayer");
+        QVERIFY2(live && QTest::qWaitFor([&] { return live->ready(); }, 25000),
+                 qPrintable(site->point(point).value("connection").toString()));
+        capture(window, "map-live", "Вход");
+        QVERIFY(signal("hold"));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return !read("pending").isEmpty() && item(root, "map-event-" + read("pending"), true); },
+            30000));
+        QVERIFY(click("map-event-" + read("pending")));
+        QVERIFY(QTest::qWaitFor([&] { return panel->property("archiveState") == "pending_catalog"; }));
+        capture(window, "map-pending", "каталога");
+        QVERIFY(signal("release"));
+        QVERIFY(QTest::qWaitFor([&] { return preview->playbackState() == ArchivePlayer::Paused; }, 25000));
+        QVERIFY(signal("remove"));
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return scene->status() == "plan_unavailable" && scene->markers().isEmpty() &&
+                       scene->asset().isEmpty();
+            },
+            10000));
+        QVERIFY(!item(root, "mapPointPanel", true));
+        capture(window, "map-unavailable", "План этажа недоступен");
     }
 
     void alertHandling()

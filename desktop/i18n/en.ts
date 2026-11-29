@@ -202,6 +202,8 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Map</source><translation>Map</translation></message>
+        <message><source>Alert</source><translation>Alert</translation></message>
         <message><source>Alerts</source><translation>Alerts</translation></message>
         <message><source>Select an interval of up to one hour.</source><translation>Select an interval of up to one hour.</translation></message>
         <message><source>Help</source><translation>Help</translation></message>
@@ -1445,5 +1447,43 @@
         <message><source>Loading alerts</source><translation>Loading alerts</translation></message>
         <message><source>No alerts</source><translation>No alerts</translation></message>
         <message><source>Alert</source><translation>Alert</translation></message>
+    </context>
+    <context>
+        <name>MapSurface</name>
+        <message><source>Floor plan unavailable</source><translation>Floor plan unavailable</translation></message>
+        <message><source>No region installed</source><translation>No region installed</translation></message>
+        <message><source>Loading map…</source><translation>Loading map…</translation></message>
+        <message><source>Map unavailable</source><translation>Map unavailable</translation></message>
+        <message><source>Reload</source><translation>Reload</translation></message>
+        <message><source>Zoom out</source><translation>Zoom out</translation></message>
+        <message><source>Zoom in</source><translation>Zoom in</translation></message>
+    </context>
+    <context>
+        <name>MapPage</name>
+        <message><source>Site</source><translation>Site</translation></message>
+        <message><source>Region or floor</source><translation>Region or floor</translation></message>
+        <message><source>Camera</source><translation>Camera</translation></message>
+    </context>
+    <context>
+        <name>MapEventPanel</name>
+        <message><source>Close</source><translation>Close</translation></message>
+        <message><source>Fixed direction</source><translation>Fixed direction</translation></message>
+        <message><source>Current measurement</source><translation>Current measurement</translation></message>
+        <message><source>Stale measurement</source><translation>Stale measurement</translation></message>
+        <message><source>Direction unknown</source><translation>Direction unknown</translation></message>
+        <message><source>Bearing %1°</source><translation>Bearing %1°</translation></message>
+        <message><source>Field of view %1°</source><translation>Field of view %1°</translation></message>
+        <message><source>Estimated</source><translation>Estimated</translation></message>
+        <message><source>Live</source><translation>Live</translation></message>
+        <message><source>Event recording</source><translation>Event recording</translation></message>
+        <message><source>Open in monitoring</source><translation>Open in monitoring</translation></message>
+        <message><source>Connecting to live video…</source><translation>Connecting to live video…</translation></message>
+        <message><source>Live video unavailable</source><translation>Live video unavailable</translation></message>
+        <message><source>Recording unavailable</source><translation>Recording unavailable</translation></message>
+        <message><source>Loading recording…</source><translation>Loading recording…</translation></message>
+        <message><source>Pause</source><translation>Pause</translation></message>
+        <message><source>Play</source><translation>Play</translation></message>
+        <message><source>Camera events</source><translation>Camera events</translation></message>
+        <message><source>No events</source><translation>No events</translation></message>
     </context>
 </TS>

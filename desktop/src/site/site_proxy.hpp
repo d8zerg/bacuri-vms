@@ -19,7 +19,7 @@ class SiteProxy : public QObject
     Q_OBJECT
 
   public:
-    SiteProxy(QUrl site, QString token, QString ca_file, QObject* parent = nullptr);
+    SiteProxy(QUrl site, QString token, QString ca_file, QObject* parent = nullptr, QString tilePrefix = {});
     bool start();
     // Rewrites a URL of the site to the gateway and leaves any other URL unchanged. Safe to call
     // from other threads after start.
@@ -47,7 +47,7 @@ class SiteProxy : public QObject
     QString ca_file_;
     std::string origin_;
     std::string base_;
-    QByteArray secret_;
+    QByteArray secret_, tilePrefix_;
     QTcpServer server_;
     QNetworkAccessManager network_;
     int forwarded_{};

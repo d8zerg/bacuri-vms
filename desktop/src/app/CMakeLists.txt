@@ -12,10 +12,10 @@ qt_add_qml_module(bacuri-vms-client-app
         window_commands.cpp window_commands.hpp command_actions.cpp shell_commands.cpp view_commands.cpp
         palette_index.cpp palette_index.hpp point_model.cpp point_model.hpp navigation.cpp navigation.hpp
         workspace.cpp workspace_alerts.cpp workspace.hpp window_group.cpp window_group.hpp
-    QML_FILES FramePtz.qml ArchiveScale.qml CameraSetupPage.qml FleetPage.qml AlertPage.qml AlertCard.qml AlertJournal.qml AlertListItem.qml AlertLabels.qml BatchForm.qml BatchChannels.qml BatchReceipt.qml RecordingForm.qml RecordingEditor.qml SiteAdministrationPage.qml AdminDrawer.qml AdminDisclosure.qml AdminCheck.qml AccessForms.qml StorageForm.qml NodeForm.qml MaskForm.qml HelpNotice.qml CameraList.qml ServerPicker.qml VideoPlayerView.qml CommandPanel.qml CameraMenu.qml Shell.qml AppearancePage.qml ShortcutSettings.qml LanguageSwitch.qml PointFilters.qml PointStatus.qml StatusText.qml PointRow.qml
+    QML_FILES FramePtz.qml ArchiveScale.qml CameraSetupPage.qml FleetPage.qml MapPage.qml MapSurface.qml MapMarker.qml MapEventPanel.qml AlertPage.qml AlertCard.qml AlertJournal.qml AlertListItem.qml AlertLabels.qml BatchForm.qml BatchChannels.qml BatchReceipt.qml RecordingForm.qml RecordingEditor.qml SiteAdministrationPage.qml AdminDrawer.qml AdminDisclosure.qml AdminCheck.qml AccessForms.qml StorageForm.qml NodeForm.qml MaskForm.qml HelpNotice.qml CameraList.qml ServerPicker.qml VideoPlayerView.qml CommandPanel.qml CameraMenu.qml Shell.qml AppearancePage.qml ShortcutSettings.qml LanguageSwitch.qml PointFilters.qml PointStatus.qml StatusText.qml PointRow.qml
     NO_IMPORT_SCAN
 )
 target_include_directories(bacuri-vms-client-app PUBLIC .. PRIVATE .)
 target_link_libraries(bacuri-vms-client-app PUBLIC Qt6::DBus Qt6::WebSockets Qt6::Quick Qt6::Concurrent bacuri-vms-client-media bacuri-vms-client-site
     bacuri-vms-client-uiplugin bacuri-vms-client-settings bacuri-vms-client-settingsplugin
-    bacuri-vms-client-administration bacuri-vms-client-alerts bacuri-vms-client-live bacuri-vms-client-archive bacuri-vms-client-export)
+    bacuri-vms-client-administration bacuri-vms-client-alerts bacuri-vms-client-maps bacuri-vms-client-mapplugin bacuri-vms-client-live bacuri-vms-client-archive bacuri-vms-client-export)

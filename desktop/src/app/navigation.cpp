@@ -3,6 +3,10 @@
 
 namespace bacuri::vms::client
 {
+bool Navigation::containsMap() const
+{
+    return std::ranges::any_of(stack_, [](const QVariant& entry) { return entry.toMap().value("page") == "map"; });
+}
 bool Navigation::containsAlerts() const
 {
     return std::ranges::any_of(stack_,
@@ -40,7 +44,8 @@ QQuickItem* Navigation::findTarget(QQuickItem* parent, const QString& id) const
 Navigation::Page Navigation::page() const
 {
     const auto p = stack_.last().toMap().value("page").toString();
-    return p == "alerts"           ? Alerts
+    return p == "map"              ? Map
+           : p == "alerts"         ? Alerts
            : p == "administration" ? Administration
            : p == "fleet"          ? Fleet
            : p == "settings"       ? Settings
@@ -50,7 +55,8 @@ Navigation::Page Navigation::page() const
 }
 QVariantMap Navigation::intent(Page page, const QString& id)
 {
-    static const QStringList pages{"overview", "point", "settings", "layout", "fleet", "administration", "alerts"};
+    static const QStringList pages{"overview", "point",          "settings", "layout",
+                                   "fleet",    "administration", "alerts",   "map"};
     QVariantMap target{{"role", "control"}, {"id", page == Overview ? "settings" : "back"}};
     return {{"page", pages.at(page)}, {"id", id}, {"focus", target}};
 }
@@ -80,8 +86,8 @@ bool Navigation::restore(const QVariantList& intents)
                 (focus.value("role") != "point" && focus.value("role") != "control"))
                 return false;
         }
-        if (p != "alerts" && p != "overview" && p != "settings" && p != "fleet" && p != "administration" &&
-            !((p == "point" || p == "layout") && !map.value("id").toString().isEmpty()))
+        if (p != "map" && p != "alerts" && p != "overview" && p != "settings" && p != "fleet" &&
+            p != "administration" && !((p == "point" || p == "layout") && !map.value("id").toString().isEmpty()))
             return false;
     }
     stack_ = intents;
@@ -90,8 +96,8 @@ bool Navigation::restore(const QVariantList& intents)
 }
 void Navigation::push(Page next, const QString& id, const QVariantMap& focus)
 {
-    if ((next != Settings && next != Fleet && next != Alerts && next != Administration && next != Point &&
-         next != Layout) ||
+    if ((next != Map && next != Settings && next != Fleet && next != Alerts && next != Administration &&
+         next != Point && next != Layout) ||
         ((next == Point || next == Layout) && id.isEmpty()) ||
         (next == page() && (next == Settings || id == currentId())))
         return;

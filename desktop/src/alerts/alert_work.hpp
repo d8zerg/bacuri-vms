@@ -71,6 +71,7 @@ class AlertWork : public QObject
     Q_INVOKABLE void revoke(const QString& id);
     Q_INVOKABLE void conceal();
     Q_INVOKABLE void archive();
+    Q_INVOKABLE void archiveForPoint(const QString& id, const QString& expectedPoint);
     Q_INVOKABLE void find(const QString& query, const QString& alertId);
     Q_INVOKABLE void next();
   signals:

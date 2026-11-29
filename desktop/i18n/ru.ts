@@ -202,6 +202,8 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Map</source><translation>Карта</translation></message>
+        <message><source>Alert</source><translation>Тревога</translation></message>
         <message><source>Alerts</source><translation>Тревоги</translation></message>
         <message><source>Select an interval of up to one hour.</source><translation>Выберите интервал длительностью до часа.</translation></message>
         <message><source>Help</source><translation>Помощь</translation></message>
@@ -1445,5 +1447,43 @@
         <message><source>Loading alerts</source><translation>Загрузка ленты</translation></message>
         <message><source>No alerts</source><translation>Тревог нет</translation></message>
         <message><source>Alert</source><translation>Тревога</translation></message>
+    </context>
+    <context>
+        <name>MapSurface</name>
+        <message><source>Floor plan unavailable</source><translation>План этажа недоступен</translation></message>
+        <message><source>No region installed</source><translation>Регион не установлен</translation></message>
+        <message><source>Loading map…</source><translation>Загрузка карты…</translation></message>
+        <message><source>Map unavailable</source><translation>Карта недоступна</translation></message>
+        <message><source>Reload</source><translation>Обновить</translation></message>
+        <message><source>Zoom out</source><translation>Отдалить</translation></message>
+        <message><source>Zoom in</source><translation>Приблизить</translation></message>
+    </context>
+    <context>
+        <name>MapPage</name>
+        <message><source>Site</source><translation>Площадка</translation></message>
+        <message><source>Region or floor</source><translation>Регион или этаж</translation></message>
+        <message><source>Camera</source><translation>Камера</translation></message>
+    </context>
+    <context>
+        <name>MapEventPanel</name>
+        <message><source>Close</source><translation>Закрыть</translation></message>
+        <message><source>Fixed direction</source><translation>Фиксированное направление</translation></message>
+        <message><source>Current measurement</source><translation>Актуальное измерение</translation></message>
+        <message><source>Stale measurement</source><translation>Устаревшее измерение</translation></message>
+        <message><source>Direction unknown</source><translation>Направление неизвестно</translation></message>
+        <message><source>Bearing %1°</source><translation>Азимут %1°</translation></message>
+        <message><source>Field of view %1°</source><translation>Обзор %1°</translation></message>
+        <message><source>Estimated</source><translation>Оценка</translation></message>
+        <message><source>Live</source><translation>Эфир</translation></message>
+        <message><source>Event recording</source><translation>Запись события</translation></message>
+        <message><source>Open in monitoring</source><translation>Открыть в мониторинге</translation></message>
+        <message><source>Connecting to live video…</source><translation>Подключение к эфиру…</translation></message>
+        <message><source>Live video unavailable</source><translation>Эфир недоступен</translation></message>
+        <message><source>Recording unavailable</source><translation>Запись недоступна</translation></message>
+        <message><source>Loading recording…</source><translation>Загрузка записи…</translation></message>
+        <message><source>Pause</source><translation>Приостановить</translation></message>
+        <message><source>Play</source><translation>Воспроизвести</translation></message>
+        <message><source>Camera events</source><translation>События камеры</translation></message>
+        <message><source>No events</source><translation>Событий нет</translation></message>
     </context>
 </TS>
