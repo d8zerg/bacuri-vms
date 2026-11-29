@@ -112,6 +112,8 @@ class Workspace : public SiteAccess
     Q_INVOKABLE QVariantList alertFeed(const QString& site) const;
     Q_INVOKABLE void watchAlerts(const QString& site);
     Q_INVOKABLE QString alertFeedState(const QString& site) const;
+    QNetworkReply* uploadMapChunk(const QString& site, const QString& source, qint64 offset,
+                                  const QByteArray& bytes) override;
     QNetworkReply* mapRequest(const QString& site, const QString& path) override;
     SiteProxy* mapTiles(const QString& site, const QString& revision, QObject* owner) override;
     QNetworkReply* alertRequest(const QString& site, const QString& path, const QByteArray& method,

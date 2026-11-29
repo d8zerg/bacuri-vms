@@ -897,6 +897,7 @@ scenarios:
     test: desktop/maps/view
     material: Screenshots of the path and the return
   maps-packages:
+    status: ready
     function: maps
     area: maps
     role: administrator
@@ -911,6 +912,7 @@ scenarios:
     test: desktop/maps/packages
     material: Job states from both clients
   maps-plans:
+    status: ready
     function: maps
     area: maps
     role: administrator
@@ -925,6 +927,7 @@ scenarios:
     test: desktop/maps/plans
     material: Placement revision
   maps-georeference:
+    status: ready
     function: maps
     area: maps
     role: administrator
@@ -939,6 +942,7 @@ scenarios:
     test: desktop/maps/georeference
     material: Landmark residuals
   maps-calibration:
+    status: ready
     function: maps
     area: maps
     role: administrator

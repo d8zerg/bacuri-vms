@@ -1,5 +1,6 @@
 #include "alerts/alert_work.hpp"
 #include "maps/map_scene.hpp"
+#include "maps/map_management.hpp"
 #include "administration/camera_setup.hpp"
 #include "administration/site_administration.hpp"
 #include "app/navigation.hpp"
@@ -1901,6 +1902,223 @@ class ShellTest : public QObject
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(QTest::qWaitFor([&] { return !page->property("editing").toBool(); }));
         QVERIFY(save("node", "", {{"mode", "cpu_only"}}));
+    }
+
+    void manageMaps()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        auto read = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString{};
+        };
+        auto signal = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::WriteOnly);
+        };
+        const auto point = read("point");
+        const QString address = "https://localhost:8443";
+        std::unique_ptr<WindowGroup> group;
+        QQuickWindow* window{};
+        QQuickItem* root{};
+        MapScene* scene{};
+        MapManagement* manager{};
+        auto open = [&] {
+            group = std::make_unique<WindowGroup>(
+                SignInOptions{QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45},
+                false);
+            window = group->open();
+            if (!window || !QTest::qWaitForWindowExposed(window))
+                return false;
+            root = window->contentItem();
+            group->engine()
+                .singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences")
+                ->setLanguage("ru");
+            auto* site = window->property("workspace").value<Workspace*>();
+            site->signIn(address);
+            if (!QTest::qWaitFor([&] { return site->ready(); }, 45000))
+                return false;
+            window->findChild<WindowCommands*>("commandRegistry")->invoke("map");
+            scene = window->findChild<MapScene*>("mapScene");
+            return scene && QTest::qWaitFor([&] { return scene->status() == "ready"; });
+        };
+        auto click = [&](const QString& id) {
+            auto* control = item(root, id, true);
+            return control && control->isEnabled() && QMetaObject::invokeMethod(control, "click");
+        };
+        auto field = [&](const QString& id, const QString& text) {
+            auto* control = item(root, id, true);
+            return control && control->setProperty("text", text);
+        };
+        auto chooseFile = [&](const QString& opener, const QString& dialogName, const QString& path) {
+            auto* dialog = window->findChild<QObject*>(dialogName);
+            const auto file = QUrl::fromLocalFile(path);
+            if (!dialog || !dialog->setProperty("selectedFile", file) || !click(opener))
+                return false;
+            if (!QTest::qWaitFor([&] { return dialog->property("visible").toBool(); }))
+                return false;
+            return dialog->setProperty("selectedFile", file) && QMetaObject::invokeMethod(dialog, "accept");
+        };
+        auto manage = [&] {
+            if (!click("manageMaps") || !QTest::qWaitFor([&] { return item(root, "openMapCatalog", true); }))
+                return false;
+            manager = window->findChild<MapManagement*>("mapManagement");
+            return manager != nullptr;
+        };
+        auto job = [&](const QString& state) {
+            for (const auto& row : manager->jobs()) {
+                const auto value = row.toMap();
+                if (value.value("region_id") == "North" && value.value("mode") == "update" &&
+                    value.value("state") == state)
+                    return value;
+            }
+            return QVariantMap{};
+        };
+        auto revision = [&] {
+            for (const auto& row : scene->surfaces())
+                if (row.toMap().value("id") == "North")
+                    return row.toMap().value("revision").toString();
+            return QString{};
+        };
+        if (qEnvironmentVariable("BACURI_MAP_PHASE") == "upload") {
+            QVERIFY(open() && manage());
+            QVERIFY(chooseFile("chooseMapPackage", "packageFileDialog", shared.filePath("regions.zip")));
+            QVERIFY2(QTest::qWaitFor([&] { return !manager->busy() && item(root, "package-North", true); }, 20000),
+                     qPrintable(manager->notice()));
+            QCOMPARE(manager->progress(), 100);
+            QVERIFY(click("package-North"));
+            QVERIFY2(QTest::qWaitFor([&] {
+                         auto* submit = item(root, "queueRegions", true);
+                         return submit && submit->isEnabled();
+                     }),
+                     qPrintable(item(root, "mapPackages", true)->property("selected").toStringList().join(",")));
+            QVERIFY(click("queueRegions"));
+            QVERIFY(QTest::qWaitFor([&] { return !revision().isEmpty(); }, 20000));
+            manager->importFile(QUrl::fromLocalFile(shared.filePath("north.mbtiles")));
+            QVERIFY(QTest::qWaitFor([&] { return !manager->busy() && manager->regions().size() == 1; }, 20000));
+            QCOMPARE(manager->regions().first().toMap().value("id").toString(), "North");
+            QVERIFY(click("packageMode-1"));
+            QVERIFY(field("catalogAddress", read("catalog")) && click("openMapCatalog"));
+            QVERIFY2(QTest::qWaitFor([&] { return !manager->busy() && item(root, "package-North", true); }, 20000),
+                     qPrintable(manager->notice()));
+            QVERIFY(click("package-North"));
+            QVERIFY2(QTest::qWaitFor([&] {
+                         auto* submit = item(root, "queueRegions", true);
+                         return submit && submit->isEnabled();
+                     }),
+                     qPrintable(item(root, "mapPackages", true)->property("selected").toStringList().join(",")));
+            QVERIFY(click("queueRegions"));
+            QVERIFY(QTest::qWaitFor([&] { return !job("retrying").isEmpty(); }, 20000));
+            manager->controlJob(job("retrying").value("id").toString());
+            QVERIFY(QTest::qWaitFor([&] { return !job("paused").isEmpty(); }));
+            capture(window, "map-package-queue", "Приостановлено");
+            return;
+        }
+        QVERIFY(signal("closed-client"));
+        QVERIFY(QTest::qWaitFor([&] { return !read("queue-retained").isEmpty(); }));
+        const auto oldRevision = read("queue-retained");
+        QVERIFY(open() && manage());
+        QVERIFY(QTest::qWaitFor([&] { return !job("paused").isEmpty(); }));
+        manager->controlJob(job("paused").value("id").toString());
+        QVERIFY(QTest::qWaitFor([&] { return !job("failed").isEmpty(); }, 30000));
+        QCOMPARE(revision(), oldRevision);
+        QVERIFY(signal("repair"));
+        QVERIFY(QTest::qWaitFor([&] { return !read("repaired").isEmpty(); }));
+        manager->controlJob(job("failed").value("id").toString());
+        QVERIFY(QTest::qWaitFor([&] { return !job("installed").isEmpty() && revision() != oldRevision; }, 30000));
+        QVERIFY(click("mapTools-1"));
+        QVERIFY(field("mapPlanName", "Первый этаж"));
+        QVERIFY(chooseFile("chooseFloorFile", "floorFileDialog", "/workspace/web/client/stories/floor.png"));
+        QVERIFY(click("addMapFloor"));
+        QVERIFY2(QTest::qWaitFor(
+                     [&] { return scene->current().value("plan").toBool() && scene->status() == "ready"; }, 10000),
+                 qPrintable(manager->notice()));
+        const auto plan = scene->current().value("id").toString();
+        QVERIFY(field("mapPositionXInput", "0.30") && field("mapPositionYInput", "0.35") &&
+                click("saveMapCamera"));
+        QVERIFY(QTest::qWaitFor([&] { return scene->markers().size() == 1; }));
+        QVERIFY(click("placementMode-1"));
+        QVERIFY(field("mapBearingInput", "36") && field("mapFieldInput", "84") && click("saveMapCamera"));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return scene->markers().first().toMap().value("view").toMap().value("bearing") == 36; }));
+        manager->calibrate(
+            {{"plan_id", plan}, {"point_id", point}, {"device_id", point}, {"bearing", 75}, {"hfov", 45}});
+        QVERIFY(QTest::qWaitFor([&] { return manager->notice() == "camera_binding_conflict"; }));
+        QCOMPARE(scene->markers().first().toMap().value("view").toMap().value("bearing").toInt(), 36);
+        QVERIFY(click("saveMapCamera"));
+        QVERIFY(QTest::qWaitFor([&] { return manager->notice() == "saved"; }));
+        QCOMPARE(manager->landmarkBearing({0.3, 0.35}, {0.6, 0.35}, {640, 320}), 90.);
+        QVERIFY(click("viewCalibrationLive"));
+        auto* calibrationLive = window->findChild<LivePreview*>("calibrationLive");
+        QVERIFY(calibrationLive && QTest::qWaitFor([&] { return calibrationLive->ready(); }, 25000));
+        capture(window, "map-camera-sector", "Сохранить сектор");
+        QVERIFY(click("mapTools-3") && click("referenceCoordinates"));
+        capture(window, "map-landmarks", "Два ориентира");
+        auto pick = [&](const QString& id) {
+            auto* board = item(root, id, true);
+            if (!board || !QTest::qWaitFor([&] { return board->property("available").toBool(); }))
+                return false;
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              board->mapToScene(board->boundingRect().center()).toPoint());
+            return true;
+        };
+        QVERIFY(pick("referenceFloor") && pick("referenceOverlay"));
+        QVERIFY(QTest::qWaitFor([&] {
+            auto* button = item(root, "activeAnchor-1", true);
+            return button && button->property("checked").toBool();
+        }));
+        QVERIFY(click("activeAnchor-0"));
+        QVERIFY(field("anchorAxInput", "0.1") && field("anchorAyInput", "0.1") &&
+                field("anchorAlngInput", "7.402") && field("anchorAlatInput", "43.725"));
+        QVERIFY(click("activeAnchor-1"));
+        QVERIFY(field("anchorBxInput", "0.9") && field("anchorByInput", "0.1") &&
+                field("anchorBlngInput", "7.405") && field("anchorBlatInput", "43.725"));
+        QVERIFY(click("previewPlan"));
+        QVERIFY2(QTest::qWaitFor([&] { return manager->preview().contains("footprint"); }),
+                 qPrintable(manager->notice()));
+        auto choosePlan = [&] { selectOption(window, item(root, "source-" + point, true), 1); };
+        choosePlan();
+        QVERIFY(click("referenceCoordinates"));
+        capture(window, "map-reference-preview", "Источник координат");
+        QVERIFY(signal("browser"));
+        QVERIFY(QTest::qWaitFor([&] { return !read("browser-edit").isEmpty(); }, 45000));
+        QVERIFY(QTest::qWaitFor([&] { return scene->markers().first().toMap().value("x").toDouble() != .30; }));
+        QVERIFY(click("saveReference"));
+        QVERIFY2(QTest::qWaitFor([&] { return manager->notice() == "georeference_changed"; }),
+                 qPrintable(manager->notice()));
+        QVERIFY(!item(root, "saveReference", true)->isEnabled());
+        QVERIFY(click("previewPlan"));
+        QVERIFY(QTest::qWaitFor([&] { return manager->preview().contains("token"); }));
+        choosePlan();
+        QVERIFY(click("saveReference"));
+        QVERIFY(QTest::qWaitFor([&] { return scene->current().contains("definition"); }));
+        QVERIFY(signal("linked"));
+        QVERIFY(QTest::qWaitFor([&] { return !read("link-seen").isEmpty(); }));
+        QVERIFY(click("referenceMethod-1") && field("planWidthInput", "180") && click("previewPlan"));
+        QVERIFY(QTest::qWaitFor([&] { return manager->preview().contains("footprint"); }));
+        choosePlan();
+        QVERIFY(click("saveReference"));
+        QVERIFY(
+            QTest::qWaitFor([&] { return scene->current().value("definition").toMap().value("width_m") == 180; }));
+        QVERIFY(click("referenceMethod-2") && click("previewPlan"));
+        QVERIFY(QTest::qWaitFor([&] { return manager->preview().contains("token"); }));
+        QVERIFY(click("saveReference"));
+        QVERIFY(QTest::qWaitFor([&] { return !scene->current().contains("definition"); }));
+        group.reset();
+        QVERIFY(signal("viewer-mode"));
+        QVERIFY(QTest::qWaitFor([&] { return read("viewer-plan") == plan; }));
+        QVERIFY(open());
+        QVERIFY(!item(root, "manageMaps", true));
+        scene->select("plan/" + plan);
+        QVERIFY(QTest::qWaitFor([&] {
+            return scene->status() == "ready" && !scene->asset().isEmpty() && scene->markers().size() == 1;
+        }));
+        QVERIFY(signal("revoke"));
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return scene->status() == "plan_unavailable" && scene->asset().isEmpty() &&
+                       scene->markers().isEmpty();
+            },
+            15000));
     }
 
     void mapEvents()

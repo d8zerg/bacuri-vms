@@ -107,6 +107,20 @@ QNetworkReply* Workspace::mapRequest(const QString& site, const QString& path)
     return sendSiteRequest(site, path.isEmpty() ? "maps" : "maps/" + path, "GET", {}, {}, {});
 }
 
+QNetworkReply* Workspace::uploadMapChunk(const QString& site, const QString& source, qint64 offset,
+                                         const QByteArray& bytes)
+{
+    if (!adminSites().contains(site) || !validMediaId(source) || offset < 0 || bytes.isEmpty() ||
+        bytes.size() > 1048576)
+        return nullptr;
+    auto req = request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/maps/sources/" + source + "/chunks");
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/octet-stream");
+    req.setRawHeader("X-Upload-Offset", QByteArray::number(offset));
+    auto* reply = network_.put(req, bytes);
+    boundReply(reply, 65536);
+    return reply;
+}
+
 SiteProxy* Workspace::mapTiles(const QString& site, const QString& revision, QObject* owner)
 {
     if (!alertSites().contains(site) || !validMediaId(revision))

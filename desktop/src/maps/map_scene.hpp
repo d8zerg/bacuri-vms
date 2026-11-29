@@ -48,12 +48,12 @@ class MapScene : public QObject
     Q_INVOKABLE void attach(QObject* site, const QString& scope);
     Q_INVOKABLE void select(const QString& surface);
     Q_INVOKABLE void retry();
+    Q_INVOKABLE void read();
 
   signals:
     void changed();
 
   private:
-    void read();
     void invalidate();
     void updateSurface(bool selectionChanged);
     void clearAsset();

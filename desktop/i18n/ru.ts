@@ -1460,6 +1460,7 @@
     </context>
     <context>
         <name>MapPage</name>
+        <message><source>Manage maps</source><translation>Управление картами</translation></message>
         <message><source>Site</source><translation>Площадка</translation></message>
         <message><source>Region or floor</source><translation>Регион или этаж</translation></message>
         <message><source>Camera</source><translation>Камера</translation></message>
@@ -1485,5 +1486,97 @@
         <message><source>Play</source><translation>Воспроизвести</translation></message>
         <message><source>Camera events</source><translation>События камеры</translation></message>
         <message><source>No events</source><translation>Событий нет</translation></message>
+    </context>
+    <context>
+        <name>MapAdministration</name>
+        <message><source>Add floor</source><translation>Добавить этаж</translation></message>
+        <message><source>Camera</source><translation>Камера</translation></message>
+        <message><source>Choose PNG</source><translation>Выбрать PNG</translation></message>
+        <message><source>Floor name</source><translation>Название этажа</translation></message>
+        <message><source>Georeference</source><translation>Привязка</translation></message>
+        <message><source>Invalid map package</source><translation>Некорректный пакет карты</translation></message>
+        <message><source>Manage maps</source><translation>Управление картами</translation></message>
+        <message><source>New floor</source><translation>Новый этаж</translation></message>
+        <message><source>Queued</source><translation>В очереди</translation></message>
+        <message><source>Regions</source><translation>Регионы</translation></message>
+        <message><source>Saved</source><translation>Сохранено</translation></message>
+        <message><source>Surface</source><translation>Регион или этаж</translation></message>
+        <message><source>The map changed. Preview it again before saving.</source><translation>Карта изменилась. Повторите предпросмотр перед сохранением.</translation></message>
+    </context>
+    <context>
+        <name>MapPackages</name>
+        <message><source>Find region</source><translation>Найти регион</translation></message>
+        <message><source>Completed (%1)</source><translation>Завершённые (%1)</translation></message>
+        <message><source>All regions installed</source><translation>Все регионы установлены</translation></message>
+        <message><source>Contacting site…</source><translation>Запрос к площадке…</translation></message>
+        <message><source>Downloading</source><translation>Загрузка</translation></message>
+        <message><source>Failed</source><translation>Ошибка</translation></message>
+        <message><source>HTTPS catalog</source><translation>HTTPS-каталог</translation></message>
+        <message><source>Import file</source><translation>Из файла</translation></message>
+        <message><source>Install</source><translation>Установка</translation></message>
+        <message><source>Install selected</source><translation>Установить выбранные</translation></message>
+        <message><source>Installed</source><translation>Установлено</translation></message>
+        <message><source>Installing</source><translation>Устанавливается</translation></message>
+        <message><source>No newer regions</source><translation>Обновлений нет</translation></message>
+        <message><source>Package operation</source><translation>Операция с пакетом</translation></message>
+        <message><source>Pause</source><translation>Приостановить</translation></message>
+        <message><source>Paused</source><translation>Приостановлено</translation></message>
+        <message><source>Queued</source><translation>В очереди</translation></message>
+        <message><source>Read catalog</source><translation>Открыть каталог</translation></message>
+        <message><source>Resume</source><translation>Продолжить</translation></message>
+        <message><source>Retry</source><translation>Повторить</translation></message>
+        <message><source>Retrying</source><translation>Повторная попытка</translation></message>
+        <message><source>Site queue</source><translation>Очередь площадки</translation></message>
+        <message><source>Update</source><translation>Обновление</translation></message>
+        <message><source>Update selected</source><translation>Обновить выбранные</translation></message>
+        <message><source>Upload %1%</source><translation>Загрузка %1%</translation></message>
+    </context>
+    <context>
+        <name>MapPlacement</name>
+        <message><source>Live</source><translation>Эфир</translation></message>
+        <message><source>Bearing (°)</source><translation>Азимут (°)</translation></message>
+        <message><source>Camera</source><translation>Камера</translation></message>
+        <message><source>Click the camera position or enter its coordinates.</source><translation>Укажите место камеры на карте или введите координаты.</translation></message>
+        <message><source>Degrees per pan unit</source><translation>Градусов на единицу поворота</translation></message>
+        <message><source>Edit camera</source><translation>Настройка камеры</translation></message>
+        <message><source>Field of view (°)</source><translation>Поле зрения (°)</translation></message>
+        <message><source>Latitude</source><translation>Широта</translation></message>
+        <message><source>Longitude</source><translation>Долгота</translation></message>
+        <message><source>Place the camera on this surface first.</source><translation>Сначала разместите камеру на этой поверхности.</translation></message>
+        <message><source>Position</source><translation>Положение</translation></message>
+        <message><source>Save position</source><translation>Сохранить положение</translation></message>
+        <message><source>Save sector</source><translation>Сохранить сектор</translation></message>
+        <message><source>Select a landmark in the camera direction or enter the bearing.</source><translation>Отметьте ориентир по направлению камеры или введите азимут.</translation></message>
+        <message><source>Telephoto field (°)</source><translation>Поле при макс. зуме (°)</translation></message>
+        <message><source>View sector</source><translation>Сектор обзора</translation></message>
+        <message><source>Wait for a stationary camera and select the landmark again.</source><translation>Дождитесь остановки камеры и снова укажите ориентир.</translation></message>
+        <message><source>X (0-1)</source><translation>X (0-1)</translation></message>
+        <message><source>Y (0-1)</source><translation>Y (0-1)</translation></message>
+    </context>
+    <context>
+        <name>MapReference</name>
+        <message><source>Enter the geographic coordinates of the floor landmark.</source><translation>Введите географические координаты ориентира на плане.</translation></message>
+        <message><source>Coordinates and building</source><translation>Координаты и здание</translation></message>
+        <message><source>Bearing (°)</source><translation>Азимут (°)</translation></message>
+        <message><source>Building</source><translation>Здание</translation></message>
+        <message><source>Coordinate source</source><translation>Источник координат</translation></message>
+        <message><source>Image width (m)</source><translation>Ширина плана (м)</translation></message>
+        <message><source>Manual position</source><translation>Ручное положение</translation></message>
+        <message><source>Known width</source><translation>По ширине</translation></message>
+        <message><source>Landmark</source><translation>Ориентир</translation></message>
+        <message><source>Latitude</source><translation>Широта</translation></message>
+        <message><source>Longitude</source><translation>Долгота</translation></message>
+        <message><source>Mark the same landmark on the floor and on the region map.</source><translation>Укажите один и тот же ориентир на плане и карте региона.</translation></message>
+        <message><source>Plan opacity</source><translation>Непрозрачность плана</translation></message>
+        <message><source>Preview</source><translation>Предпросмотр</translation></message>
+        <message><source>Preview the removal of the geographic link before saving.</source><translation>Проверьте результат снятия привязки перед сохранением.</translation></message>
+        <message><source>Reference method</source><translation>Способ привязки</translation></message>
+        <message><source>Region</source><translation>Регион</translation></message>
+        <message><source>Save link</source><translation>Сохранить привязку</translation></message>
+        <message><source>Select a floor plan.</source><translation>Выберите план этажа.</translation></message>
+        <message><source>Two landmarks</source><translation>Два ориентира</translation></message>
+        <message><source>Unlink</source><translation>Снять привязку</translation></message>
+        <message><source>Use this floor</source><translation>По этому этажу</translation></message>
+        <message><source>Width %1 m · Bearing %2°</source><translation>Ширина %1 м · Азимут %2°</translation></message>
     </context>
 </TS>

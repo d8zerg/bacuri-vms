@@ -2,6 +2,7 @@
 
 #include "alerts/alert_work.hpp"
 #include "maps/map_scene.hpp"
+#include "maps/map_management.hpp"
 #include "administration/camera_setup.hpp"
 #include "administration/site_administration.hpp"
 #include "export/export_jobs.hpp"
@@ -12,6 +13,11 @@
 
 namespace bacuri::vms::client
 {
+struct MapManagementType {
+    Q_GADGET
+    QML_FOREIGN(MapManagement)
+    QML_NAMED_ELEMENT(MapManagement)
+};
 struct MapSceneType {
     Q_GADGET
     QML_FOREIGN(MapScene)

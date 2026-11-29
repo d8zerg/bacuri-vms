@@ -1460,6 +1460,7 @@
     </context>
     <context>
         <name>MapPage</name>
+        <message><source>Manage maps</source><translation>Manage maps</translation></message>
         <message><source>Site</source><translation>Site</translation></message>
         <message><source>Region or floor</source><translation>Region or floor</translation></message>
         <message><source>Camera</source><translation>Camera</translation></message>
@@ -1485,5 +1486,97 @@
         <message><source>Play</source><translation>Play</translation></message>
         <message><source>Camera events</source><translation>Camera events</translation></message>
         <message><source>No events</source><translation>No events</translation></message>
+    </context>
+    <context>
+        <name>MapAdministration</name>
+        <message><source>Add floor</source><translation>Add floor</translation></message>
+        <message><source>Camera</source><translation>Camera</translation></message>
+        <message><source>Choose PNG</source><translation>Choose PNG</translation></message>
+        <message><source>Floor name</source><translation>Floor name</translation></message>
+        <message><source>Georeference</source><translation>Georeference</translation></message>
+        <message><source>Invalid map package</source><translation>Invalid map package</translation></message>
+        <message><source>Manage maps</source><translation>Manage maps</translation></message>
+        <message><source>New floor</source><translation>New floor</translation></message>
+        <message><source>Queued</source><translation>Queued</translation></message>
+        <message><source>Regions</source><translation>Regions</translation></message>
+        <message><source>Saved</source><translation>Saved</translation></message>
+        <message><source>Surface</source><translation>Surface</translation></message>
+        <message><source>The map changed. Preview it again before saving.</source><translation>The map changed. Preview it again before saving.</translation></message>
+    </context>
+    <context>
+        <name>MapPackages</name>
+        <message><source>Find region</source><translation>Find region</translation></message>
+        <message><source>Completed (%1)</source><translation>Completed (%1)</translation></message>
+        <message><source>All regions installed</source><translation>All regions installed</translation></message>
+        <message><source>Contacting site…</source><translation>Contacting site…</translation></message>
+        <message><source>Downloading</source><translation>Downloading</translation></message>
+        <message><source>Failed</source><translation>Failed</translation></message>
+        <message><source>HTTPS catalog</source><translation>HTTPS catalog</translation></message>
+        <message><source>Import file</source><translation>Import file</translation></message>
+        <message><source>Install</source><translation>Install</translation></message>
+        <message><source>Install selected</source><translation>Install selected</translation></message>
+        <message><source>Installed</source><translation>Installed</translation></message>
+        <message><source>Installing</source><translation>Installing</translation></message>
+        <message><source>No newer regions</source><translation>No newer regions</translation></message>
+        <message><source>Package operation</source><translation>Package operation</translation></message>
+        <message><source>Pause</source><translation>Pause</translation></message>
+        <message><source>Paused</source><translation>Paused</translation></message>
+        <message><source>Queued</source><translation>Queued</translation></message>
+        <message><source>Read catalog</source><translation>Read catalog</translation></message>
+        <message><source>Resume</source><translation>Resume</translation></message>
+        <message><source>Retry</source><translation>Retry</translation></message>
+        <message><source>Retrying</source><translation>Retrying</translation></message>
+        <message><source>Site queue</source><translation>Site queue</translation></message>
+        <message><source>Update</source><translation>Update</translation></message>
+        <message><source>Update selected</source><translation>Update selected</translation></message>
+        <message><source>Upload %1%</source><translation>Upload %1%</translation></message>
+    </context>
+    <context>
+        <name>MapPlacement</name>
+        <message><source>Live</source><translation>Live</translation></message>
+        <message><source>Bearing (°)</source><translation>Bearing (°)</translation></message>
+        <message><source>Camera</source><translation>Camera</translation></message>
+        <message><source>Click the camera position or enter its coordinates.</source><translation>Click the camera position or enter its coordinates.</translation></message>
+        <message><source>Degrees per pan unit</source><translation>Degrees per pan unit</translation></message>
+        <message><source>Edit camera</source><translation>Edit camera</translation></message>
+        <message><source>Field of view (°)</source><translation>Field of view (°)</translation></message>
+        <message><source>Latitude</source><translation>Latitude</translation></message>
+        <message><source>Longitude</source><translation>Longitude</translation></message>
+        <message><source>Place the camera on this surface first.</source><translation>Place the camera on this surface first.</translation></message>
+        <message><source>Position</source><translation>Position</translation></message>
+        <message><source>Save position</source><translation>Save position</translation></message>
+        <message><source>Save sector</source><translation>Save sector</translation></message>
+        <message><source>Select a landmark in the camera direction or enter the bearing.</source><translation>Select a landmark in the camera direction or enter the bearing.</translation></message>
+        <message><source>Telephoto field (°)</source><translation>Telephoto field (°)</translation></message>
+        <message><source>View sector</source><translation>View sector</translation></message>
+        <message><source>Wait for a stationary camera and select the landmark again.</source><translation>Wait for a stationary camera and select the landmark again.</translation></message>
+        <message><source>X (0-1)</source><translation>X (0-1)</translation></message>
+        <message><source>Y (0-1)</source><translation>Y (0-1)</translation></message>
+    </context>
+    <context>
+        <name>MapReference</name>
+        <message><source>Enter the geographic coordinates of the floor landmark.</source><translation>Enter the geographic coordinates of the floor landmark.</translation></message>
+        <message><source>Coordinates and building</source><translation>Coordinates and building</translation></message>
+        <message><source>Bearing (°)</source><translation>Bearing (°)</translation></message>
+        <message><source>Building</source><translation>Building</translation></message>
+        <message><source>Coordinate source</source><translation>Coordinate source</translation></message>
+        <message><source>Image width (m)</source><translation>Image width (m)</translation></message>
+        <message><source>Manual position</source><translation>Manual position</translation></message>
+        <message><source>Known width</source><translation>Known width</translation></message>
+        <message><source>Landmark</source><translation>Landmark</translation></message>
+        <message><source>Latitude</source><translation>Latitude</translation></message>
+        <message><source>Longitude</source><translation>Longitude</translation></message>
+        <message><source>Mark the same landmark on the floor and on the region map.</source><translation>Mark the same landmark on the floor and on the region map.</translation></message>
+        <message><source>Plan opacity</source><translation>Plan opacity</translation></message>
+        <message><source>Preview</source><translation>Preview</translation></message>
+        <message><source>Preview the removal of the geographic link before saving.</source><translation>Preview the removal of the geographic link before saving.</translation></message>
+        <message><source>Reference method</source><translation>Reference method</translation></message>
+        <message><source>Region</source><translation>Region</translation></message>
+        <message><source>Save link</source><translation>Save link</translation></message>
+        <message><source>Select a floor plan.</source><translation>Select a floor plan.</translation></message>
+        <message><source>Two landmarks</source><translation>Two landmarks</translation></message>
+        <message><source>Unlink</source><translation>Unlink</translation></message>
+        <message><source>Use this floor</source><translation>Use this floor</translation></message>
+        <message><source>Width %1 m · Bearing %2°</source><translation>Width %1 m · Bearing %2°</translation></message>
     </context>
 </TS>

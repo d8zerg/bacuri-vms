@@ -137,6 +137,7 @@ RUN apt-get -o Acquire::Retries=3 update \
         qml6-module-qtqml-workerscript \
         qml6-module-qtquick \
         qml6-module-qtquick-controls \
+        qml6-module-qtquick-dialogs \
         qml6-module-qtquick-layouts \
         qml6-module-qtquick-templates \
         qml6-module-qtquick-window \

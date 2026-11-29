@@ -547,6 +547,11 @@ tasks:
     deps: [desktop:build, web:build, dev:image, {task: build, vars: {PRESET: gcc-debug}}]
     cmd: bash tests/desktop/commissioning.sh
 
+  desktop:map-management:
+    desc: Verify map packages, plan editing and geographic references in Qt and the browser
+    deps: [desktop:build, web:build, dev:image, {task: build, vars: {PRESET: gcc-debug}}]
+    cmd: bash tests/desktop/commissioning.sh map-management
+
   desktop:maps:
     desc: Verify offline regional maps, floor plans, camera events and monitoring navigation on the workstation
     deps: [desktop:build, dev:image, {task: build, vars: {PRESET: gcc-debug}}]

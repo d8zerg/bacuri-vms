@@ -94,16 +94,22 @@ void SiteProxy::forward(QTcpSocket* socket, const QByteArray& path)
     auto* reply = network_.get(request);
     boundReply(reply, 4 * 1024 * 1024);
     connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(socket, &QObject::destroyed, reply, &QNetworkReply::abort);
     ++forwarded_;
-    connect(reply, &QNetworkReply::finished, socket, [this, socket, reply] {
+    const auto delivery = connect(reply, &QNetworkReply::finished, socket, [this, socket, reply] {
+        if (socket->state() == QAbstractSocket::UnconnectedState)
+            return;
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status != 200)
             ++failed_;
         const auto type = reply->header(QNetworkRequest::ContentTypeHeader).toString().toLatin1();
         socket->write(response(status == 0 ? 502 : status, type.isEmpty() ? "application/octet-stream" : type,
-                               reply->readAll()));
+                               reply->isOpen() ? reply->readAll() : QByteArray{}));
         socket->disconnectFromHost();
+    });
+    connect(socket, &QTcpSocket::disconnected, reply, [reply, delivery] {
+        QObject::disconnect(delivery);
+        if (reply->isRunning())
+            reply->abort();
     });
 }
 } // namespace bacuri::vms::client

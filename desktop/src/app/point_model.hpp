@@ -44,6 +44,7 @@ class PointModel : public QAbstractListModel
     QVariant data(const QModelIndex&, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
     Q_INVOKABLE QVariantMap lookup(const QString& id) const;
+    Q_INVOKABLE QVariantList forSite(const QString& site) const;
     int rowFor(const QString& id) const
     {
         return rows_.value(id, -1);

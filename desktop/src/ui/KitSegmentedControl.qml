@@ -61,7 +61,7 @@ Rectangle {
                              : measure.advanceWidth + 2 * Tokens.space2
                 implicitHeight: Math.max(40, contentItem.implicitHeight + 2 * Tokens.space1)
                 padding: Tokens.space1
-                text: control.labels[index]
+                text: control.labels[index] || ""
                 checked: index === control.currentIndex
                 focusPolicy: checked ? Qt.StrongFocus : Qt.ClickFocus
                 font.pixelSize: Tokens.scaled(Tokens.textControl)
@@ -73,7 +73,7 @@ Rectangle {
                 icon.height: iconExtent
                 icon.color: foreground
                 readonly property color foreground: checked ? Tokens.textOnAction : Tokens.ink
-                Accessible.name: control.accessibleLabels[index]
+                Accessible.name: control.accessibleLabels[index] || text
                 hoverEnabled: true
                 ToolTip.visible: (display === AbstractButton.IconOnly || text !== Accessible.name) && (hovered || visualFocus)
                 ToolTip.delay: 600

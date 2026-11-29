@@ -11,6 +11,22 @@ Rectangle {
     required property string point
     required property var counts
     signal choose(string point)
+    signal picked(real x, real y)
+    property bool picking: false
+    property var draftSector: null
+    property var landmarks: []
+    property var footprint: []
+    property string overlayImage
+    property real overlayOpacity: 0.55
+    function fitFootprint() {
+        if (plan || footprint.length !== 4 || !available)
+            return;
+        const xs = footprint.map(p => p[0]), ys = footprint.map(p => p[1]);
+        lon = (Math.min(...xs) + Math.max(...xs)) / 2;
+        lat = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const span = Math.max((Math.max(...xs) - Math.min(...xs)) / Math.max(1, width), (Math.max(...ys) - Math.min(...ys)) / Math.cos(lat * Math.PI / 180) / Math.max(1, height));
+        level = Math.max(minLevel, Math.min(maxLevel, Math.log2(0.8 * 360 / (512 * Math.max(span, 1e-10)))));
+    }
     readonly property bool plan: !!scene.current.plan
     property real level: 1
     property real lat: 0
@@ -19,7 +35,7 @@ Rectangle {
     property bool badImage: false
     readonly property bool available: scene.status === "ready" && !badImage
     readonly property real minLevel: plan ? 1 : Math.max(0, (scene.current.min_zoom || 0) - 1)
-    readonly property real maxLevel: plan ? 6 : Math.min(22, (scene.current.max_zoom || 0) + 3)
+    readonly property real maxLevel: plan ? 6 : picking ? 22 : Math.min(22, (scene.current.max_zoom || 0) + 3)
     color: Tokens.raised
     radius: Tokens.radius
     clip: true
@@ -66,6 +82,23 @@ Rectangle {
     function chooseMarker(id) {
         board.choose(id);
     }
+    component Landmark: Rectangle {
+        required property string caption
+        z: 5
+        radius: Tokens.radius
+        color: Tokens.surface
+        border.color: Tokens.focus
+        border.width: Tokens.lineFocus
+        width: label.implicitWidth + 2 * Tokens.space1
+        height: label.implicitHeight + Tokens.space1
+        KitLabel {
+            id: label
+            anchors.centerIn: parent
+            text: parent.caption
+            textFormat: Text.PlainText
+            typeSize: Tokens.textCaption
+        }
+    }
     Loader {
         id: geo
         anchors.fill: parent
@@ -79,9 +112,19 @@ Rectangle {
             styleJson: board.scene.asset
             MouseArea {
                 anchors.fill: parent
-                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                cursorShape: board.picking ? Qt.CrossCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 property point last
-                onPressed: m => last = Qt.point(m.x, m.y)
+                property point start
+                onPressed: m => {
+                    start = Qt.point(m.x, m.y);
+                    last = start;
+                }
+                onReleased: m => {
+                    if (board.picking && Math.hypot(m.x - start.x, m.y - start.y) < Qt.styleHints.startDragDistance) {
+                        const geo = region.unproject(Qt.point(m.x, m.y));
+                        board.picked(geo.x, geo.y);
+                    }
+                }
                 onPositionChanged: m => {
                     if (pressed) {
                         region.pan(m.x - last.x, m.y - last.y);
@@ -90,11 +133,48 @@ Rectangle {
                 }
                 onWheel: event => board.zoomBy(event.angleDelta.y > 0 ? 1 : -1)
             }
+            Image {
+                source: board.footprint.length === 4 ? board.overlayImage : ""
+                cache: false
+                width: 1
+                height: 1
+                smooth: true
+                opacity: board.overlayOpacity
+                visible: source.toString() !== ""
+                transform: Matrix4x4 {
+                    matrix: {
+                        const revision = region.projectionRevision;
+                        const corners = board.footprint;
+                        if (corners.length !== 4)
+                            return Qt.matrix4x4();
+                        const a = region.project(corners[0][0], corners[0][1]);
+                        const b = region.project(corners[1][0], corners[1][1]);
+                        const d = region.project(corners[3][0], corners[3][1]);
+                        return Qt.matrix4x4(b.x - a.x, d.x - a.x, 0, a.x, b.y - a.y, d.y - a.y, 0, a.y, 0, 0, 1, 0, 0, 0, 0, 1);
+                    }
+                }
+            }
+            Repeater {
+                model: board.landmarks
+                delegate: Landmark {
+                    required property var modelData
+                    caption: modelData.label
+                    readonly property point location: {
+                        const revision = region.projectionRevision;
+                        return region.project(modelData.x, modelData.y);
+                    }
+                    x: location.x - width / 2
+                    y: location.y - height / 2
+                }
+            }
             Repeater {
                 model: board.scene.markers
                 delegate: MapMarker {
                     required property var modelData
-                    placement: modelData
+                    enabled: !board.picking
+                    placement: board.draftSector && selected ? Object.assign({}, modelData, {
+                        view: board.draftSector
+                    }) : modelData
                     selected: board.point === modelData.point_id
                     newEvents: board.counts[modelData.point_id] || 0
                     readonly property point position: {
@@ -132,11 +212,27 @@ Rectangle {
                 cache: false
                 onStatusChanged: board.badImage = status === Image.Error
             }
+            TapHandler {
+                enabled: board.picking
+                onTapped: event => board.picked(event.position.x / drawing.width, event.position.y / drawing.height)
+            }
+            Repeater {
+                model: board.landmarks
+                delegate: Landmark {
+                    required property var modelData
+                    caption: modelData.label
+                    x: modelData.x * drawing.width - width / 2
+                    y: modelData.y * drawing.height - height / 2
+                }
+            }
             Repeater {
                 model: board.plan && board.available ? board.scene.markers : []
                 delegate: MapMarker {
                     required property var modelData
-                    placement: modelData
+                    enabled: !board.picking
+                    placement: board.draftSector && selected ? Object.assign({}, modelData, {
+                        view: board.draftSector
+                    }) : modelData
                     selected: board.point === modelData.point_id
                     newEvents: board.counts[modelData.point_id] || 0
                     x: modelData.x * drawing.width - width / 2
@@ -169,8 +265,10 @@ Rectangle {
     Frame {
         visible: board.available
         anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.top: board.picking ? undefined : parent.top
+        anchors.bottom: board.picking ? parent.bottom : undefined
         anchors.margins: Tokens.space2
+        anchors.bottomMargin: board.picking && !board.plan ? credit.parent.height + Tokens.space2 : Tokens.space2
         padding: Tokens.lineThin
         background: Rectangle {
             radius: Tokens.radius / 2

@@ -33,6 +33,8 @@ class SiteAccess : public QObject
     virtual QNetworkReply* alertRequest(const QString& site, const QString& path, const QByteArray& method,
                                         const QJsonObject& body, const QByteArray& key) = 0;
     virtual QNetworkReply* mapRequest(const QString& site, const QString& path) = 0;
+    virtual QNetworkReply* uploadMapChunk(const QString& site, const QString& source, qint64 offset,
+                                          const QByteArray& bytes) = 0;
     virtual SiteProxy* mapTiles(const QString& site, const QString& revision, QObject* owner) = 0;
     virtual QNetworkReply* readMedia(const QString& session, const QString& part = {}) = 0;
     virtual void releaseMedia(const QString& session) = 0;

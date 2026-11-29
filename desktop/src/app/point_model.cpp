@@ -76,6 +76,15 @@ QVariant PointModel::data(const QModelIndex& idx, int role) const
         return rec.search;
     return {};
 }
+QVariantList PointModel::forSite(const QString& site) const
+{
+    QVariantList result;
+    for (const auto& record : records_)
+        if (record.point.value("site_id") == site)
+            result.append(QVariantMap{{"text", record.point.value("name")}, {"value", record.id}});
+    return result;
+}
+
 QVariantMap PointModel::lookup(const QString& id) const
 {
     const int row = rowFor(id);

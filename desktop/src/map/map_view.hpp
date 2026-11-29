@@ -53,6 +53,7 @@ class MapView : public QQuickFramebufferObject
     {
         return projectionRevision_;
     }
+    Q_INVOKABLE QPointF unproject(const QPointF& pixel) const;
     Q_INVOKABLE QPointF project(double longitude, double latitude) const;
     Q_INVOKABLE void pan(double dx, double dy);
     void geometryChange(const QRectF& now, const QRectF& previous) override;

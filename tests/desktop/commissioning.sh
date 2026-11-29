@@ -28,6 +28,10 @@ if [[ ${1:-} == administration ]]; then
     fi
     services+=(keycloak)
     server_args=(-e BACURI_TEST_IDP_PASSWORD -e BACURI_OIDC_CA_FILE=/run/commission/keycloak/tls.crt)
+elif [[ ${1:-} == map-management ]]; then
+    scenario=desktop-map-management
+    test_case=manageMaps
+    compose+=(-f compose.yaml -f tests/desktop/maps.compose.yaml)
 elif [[ ${1:-} == maps ]]; then
     scenario=desktop-maps
     test_case=mapEvents
@@ -85,6 +89,10 @@ if [[ ${BACURI_COMMISSION_DISPLAY:-virtual} == workstation ]]; then
 fi
 transport_point=
 if [[ $test_case == workstationPtz ]]; then transport_point=$(cat "$runtime/point"); fi
+window_command=(build/desktop/gcc/bacuri-vms-client-shell-tests "$test_case")
+if [[ $test_case == manageMaps ]]; then
+    window_command=(sh -ec 'BACURI_MAP_PHASE=upload "$@"; exec env BACURI_MAP_PHASE=edit "$@"' sh "${window_command[@]}")
+fi
 rc=0
 docker run --rm --name "$client" --network "container:$server" --user "$(id -u):$(id -g)" \
     -v "$PWD:/workspace" -v "$runtime:/run/commission" -w /workspace "${graphics[@]}" \
@@ -100,7 +108,7 @@ docker run --rm --name "$client" --network "container:$server" --user "$(id -u):
             export LD_PRELOAD=libnss_wrapper.so
         fi
         exec dbus-run-session -- "$@"
-    ' sh "${display[@]}" build/desktop/gcc/bacuri-vms-client-shell-tests "$test_case" \
+    ' sh "${display[@]}" "${window_command[@]}" \
     > "$report/window.log" 2>&1 || rc=$?
 touch "$runtime/window-finished"
 if [[ $rc == 0 || $scenario == desktop-ptz ]]; then

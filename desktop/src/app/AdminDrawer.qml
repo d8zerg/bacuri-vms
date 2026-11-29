@@ -14,6 +14,7 @@ Drawer {
     property Item initialFocus
     property Item opener
     property real preferredWidth: 440
+    function scrollToTop() { scroller.contentItem.contentY = 0 }
     function showFrom(button) {
         opener = button
         open()

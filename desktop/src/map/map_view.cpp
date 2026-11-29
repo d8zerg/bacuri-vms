@@ -153,6 +153,12 @@ void MapView::geometryChange(const QRectF& now, const QRectF& previous)
         emit projectionChanged();
     }
 }
+QPointF MapView::unproject(const QPointF& pixel) const
+{
+    const auto [latitude, longitude] = map_->coordinateForPixel(pixel);
+    return {longitude, latitude};
+}
+
 QPointF MapView::project(double longitude, double latitude) const
 {
     return map_->pixelForCoordinate({latitude, longitude});

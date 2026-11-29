@@ -72,6 +72,17 @@ ColumnLayout {
         onChanged: if (page.point && !markers.some(m => m.point_id === page.point))
             page.selectPoint("")
     }
+    Loader {
+        id: administration
+        active: page.workspace.adminSites.includes(page.site)
+        visible: false
+        sourceComponent: MapAdministration {
+            workspace: page.workspace
+            scope: page.site
+            scene: sceneModel
+            selectedPoint: page.point
+        }
+    }
     Flow {
         Layout.fillWidth: true
         spacing: Tokens.space2
@@ -116,6 +127,13 @@ ColumnLayout {
             currentIndex: model.findIndex(m => m.value === page.point)
             displayText: currentIndex >= 0 ? currentText : label
             onActivated: page.selectPoint(currentValue)
+        }
+        KitButton {
+            objectName: "manageMaps"
+            visible: administration.active
+            symbol: "settings-2"
+            text: qsTr("Manage maps")
+            onClicked: administration.item.showFrom(this)
         }
     }
     GridLayout {
