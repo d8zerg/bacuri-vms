@@ -21,8 +21,9 @@ LiveCommands::~LiveCommands()
 {
     stopMotion();
     cancelCommands();
-    if (controlsRead_)
-        controlsRead_->abort();
+    for (auto handle : {&controlsRead_, &manualRead_})
+        if (auto* reply = std::exchange(*handle, {}).data())
+            reply->abort();
 }
 
 void LiveCommands::cancelCommands()
@@ -34,10 +35,11 @@ void LiveCommands::cancelCommands()
 
 bool LiveCommands::canMove(const QString& direction) const
 {
-    const auto control = context_.camera().value("ptz").toMap();
+    const auto point = context_.camera();
+    const auto control = point.value("ptz").toMap();
     const auto actions = control.value("commands").toList();
-    return !control.value("device_id").toString().isEmpty() && actions.contains(direction) &&
-           actions.contains("stop");
+    return point.value("connection") == "online" && !control.value("device_id").toString().isEmpty() &&
+           actions.contains(direction) && actions.contains("stop");
 }
 
 bool LiveCommands::canCapture(const QVariantMap& point) const

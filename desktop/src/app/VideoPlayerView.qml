@@ -6,6 +6,14 @@ import Bacuri.Vms.Client.Ui
 
 Item {
     id: view
+    required property WindowCommands registry
+    required property Workspace workspace
+    required property var pointData
+    required property bool searchingArchive
+    property real searchStart: 0
+    property real searchEnd: 0
+    signal audioFailure(string message)
+    signal playAround(real ms)
     required property ArchivePlayer playback
     required property LivePreview liveStream
     required property bool liveRequested
@@ -45,6 +53,48 @@ Item {
         height: Math.max(0, view.height - (view.showPanel ? bar.height : 0))
         clip: true
     }
+    FramePtz {
+        id: ptzInput
+        objectName: "framePtz"
+        anchors.fill: media
+        registry: view.registry
+        pointData: view.pointData
+        visible: view.liveRequested && !!view.liveStream?.ready && !view.archive && !view.registry.modal
+    }
+    AudioChannel {
+        id: listening
+        onFailed: message => view.audioFailure(message)
+        onLevel: (from, until, amplitude) => timeline.addSound(from, until, amplitude)
+        onChanged: if (!active) timeline.clearSound()
+    }
+    AudioChannel { id: recording; onFailed: message => view.audioFailure(message) }
+    AudioChannel { id: talking; onFailed: message => view.audioFailure(message) }
+    function stopAudio() { talking.stop(); listening.stop(); recording.stop() }
+    readonly property string audioPoint: pointData?.id || ""
+    onAudioPointChanged: if (talking && listening && recording) stopAudio()
+    onLiveRequestedChanged: if (!liveRequested && !archive) stopAudio()
+    onVisibleChanged: if (!visible) stopAudio()
+    onArchiveChanged: stopAudio()
+    Connections {
+        target: view.Window.window
+        function onActiveChanged() { if (!view.Window.window.active) view.stopAudio() }
+    }
+    Connections {
+        target: view.workspace
+        function onLeavingReady() { view.stopAudio() }
+    }
+    Connections {
+        target: view.playback
+        function onChanged() {
+            if (view.archive && view.playback.playbackState !== ArchivePlayer.Playing) listening.stop()
+        }
+    }
+    Timer {
+        interval: 5000
+        running: view.visible && view.liveRequested && !view.archive && !!view.pointData?.can_record
+        repeat: true
+        onTriggered: view.registry.readManual()
+    }
     KitLabel {
         id: mediaStatus
         anchors.centerIn: media
@@ -81,7 +131,7 @@ Item {
         icon.source: "qrc:/design/icons/" + symbol + ".svg"
         icon.width: Tokens.scaled(20)
         icon.height: Tokens.scaled(20)
-        icon.color: Tokens.textOnVideo
+        icon.color: checked ? Tokens.rind : Tokens.textOnVideo
         palette.buttonText: Tokens.textOnVideo
         palette.brightText: Tokens.textOnVideo
         font.pixelSize: Tokens.scaled(Tokens.textControl)
@@ -104,7 +154,7 @@ Item {
         Accessible.role: Accessible.ToolBar
         Accessible.name: qsTr("Video controls")
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: row.implicitHeight + 2 * Tokens.space1 + (timeline.visible ? timeline.implicitHeight + ticks.implicitHeight : 0)
+        height: row.implicitHeight + 2 * Tokens.space1 + (timeline.visible ? timeline.implicitHeight : 0)
         visible: view.showPanel
         color: Tokens.overlay
         RowLayout {
@@ -128,12 +178,52 @@ Item {
                 enabled: view.archiveAvailable
                 symbol: "clock"
                 showText: !!view.timestamp
-                readonly property string timeText: view.timestamp.slice(11, 19) + " UTC"
-                readonly property string fullTime: view.timestamp.slice(0, 10) + "  " + timeText
+                readonly property string timeText: view.registry.localTime(view.timestamp, false)
+                readonly property string fullTime: view.registry.localTime(view.timestamp)
                 text: showText ? (row.width < Tokens.scaled(520) ? timeText : fullTime) : view.archiveLabel
                 Accessible.name: showText ? view.archiveLabel + " · " + fullTime : view.archiveLabel
                 Layout.minimumWidth: Tokens.scaled(40)
                 onClicked: view.openArchive()
+            }
+            MediaButton {
+                objectName: "cameraListen"
+                visible: view.archive ? view.pointData.audio?.archive === true && view.playback.playbackState === ArchivePlayer.Playing
+                                      : view.liveRequested && view.pointData.audio?.listen === true
+                symbol: "headphones"
+                checked: listening.active
+                text: checked ? qsTr("Mute audio") : qsTr("Listen")
+                onClicked: if (listening.active) listening.stop(); else listening.start(view.workspace, view.pointData.id,
+                    view.archive ? "archive" : "listen", view.stamp ? view.stamp.getTime() : 0)
+            }
+            MediaButton {
+                objectName: "cameraRecordSound"
+                visible: !view.archive && view.liveRequested && view.pointData.audio?.record === true
+                symbol: "record-sound"
+                checked: recording.active
+                text: checked ? qsTr("Stop recording audio") : qsTr("Record audio")
+                onClicked: if (recording.active) recording.stop(); else recording.start(view.workspace, view.pointData.id, "record")
+            }
+            MediaButton {
+                objectName: "cameraTalk"
+                visible: !view.archive && view.liveRequested && view.pointData.audio?.talk === true
+                symbol: "mic"
+                checked: talking.active
+                text: qsTr("Hold to talk")
+                onPressed: talking.start(view.workspace, view.pointData.id, "talk")
+                onReleased: talking.stop()
+                onCanceled: talking.stop()
+                onActiveFocusChanged: if (!activeFocus) talking.stop()
+            }
+            MediaButton {
+                objectName: "cameraManualRecording"
+                readonly property var stateData: view.registry.manualRecording
+                visible: !view.archive && view.liveRequested && !!view.pointData.can_record && (!!stateData.enabled || !!stateData.error)
+                enabled: !stateData.busy
+                checked: !!stateData.active
+                symbol: stateData.error ? "rotate-cw" : checked ? "ptz-stop" : "record-video"
+                text: stateData.error || (checked ? qsTr("Stop manual recording") : qsTr("Start manual recording"))
+                Accessible.description: stateData.until_us ? view.registry.localTime(new Date(stateData.until_us/1000).toISOString()) : ""
+                onClicked: view.registry.readManual(!stateData.error)
             }
             Item { Layout.fillWidth: true }
             MediaButton {
@@ -168,73 +258,24 @@ Item {
                 onClicked: view.toggleFullScreen()
             }
         }
-        Slider {
+        ArchiveScale {
             id: timeline
             objectName: "archiveSeek"
-            visible: view.archive && view.playback.rangeEnd > view.playback.rangeStart
-                     && view.playback.playbackState !== ArchivePlayer.Unavailable
-            anchors { bottom: ticks.top; left: parent.left; right: parent.right; leftMargin: Tokens.space1; rightMargin: Tokens.space1 }
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
             height: implicitHeight
-            leftPadding: Tokens.space1
-            rightPadding: Tokens.space1
-            from: view.playback.rangeStart
-            to: Math.max(from + 1, view.playback.rangeEnd - 1)
-            stepSize: 1
-            live: false
-            value: view.stamp ? view.stamp.getTime() : from
-            Accessible.name: qsTr("Recording timeline")
-            Accessible.description: view.timestamp
-            onMoved: if (!pressed) view.playback.seek(value)
-            onPressedChanged: if (!pressed && visible) view.playback.seek(valueAt(position))
-            Keys.onLeftPressed: view.playback.seek(Math.max(from, value - 1000))
-            Keys.onRightPressed: view.playback.seek(Math.min(to, value + 1000))
-            background: Rectangle {
-                x: timeline.leftPadding
-                y: (timeline.height - height) / 2
-                width: timeline.availableWidth
-                height: Tokens.space1
-                color: Tokens.control
-                Repeater {
-                    model: view.playback.spans
-                    Rectangle {
-                        required property var modelData
-                        readonly property real scaleX: parent.width / Math.max(1, view.playback.rangeEnd - timeline.from)
-                        x: (modelData.start - timeline.from) * scaleX
-                        width: (modelData.end - modelData.start) * scaleX
-                        height: parent.height
-                        color: Tokens.rind
-                    }
-                }
-            }
-            handle: Rectangle {
-                implicitWidth: Tokens.scaled(5)
-                implicitHeight: Tokens.scaled(16)
-                color: Tokens.textOnVideo
-                border.color: timeline.visualFocus ? Tokens.focus : Tokens.overlay
-                x: timeline.leftPadding + timeline.visualPosition * (timeline.availableWidth - width)
-                y: (timeline.height - height) / 2
-            }
-            ToolTip.visible: pressed || visualFocus
-            ToolTip.text: new Date(valueAt(position)).toISOString().slice(11,19) + " UTC"
-        }
-        RowLayout {
-            id: ticks
-            visible: timeline.visible
-            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: Tokens.space1 }
-            Repeater {
-                model: 3
-                KitLabel {
-                    required property int index
-                    readonly property real utc: view.playback.rangeStart + index / 2 * (view.playback.rangeEnd - view.playback.rangeStart)
-                    visible: index !== 1 || ticks.width >= Tokens.scaled(430)
-                    Layout.fillWidth: true
-                    horizontalAlignment: index === 0 ? Text.AlignLeft : index === 1 ? Text.AlignHCenter : Text.AlignRight
-                    typeSize: Tokens.textCaption
-                    color: Tokens.textOnVideo
-                    text: new Date(utc).toISOString().slice(11, view.playback.rangeEnd - view.playback.rangeStart < 2000 ? 23 : 19)
-                    wrapMode: Text.NoWrap
-                    Accessible.ignored: true
-                }
+            visible: view.archiveAvailable && initialEnd > initialStart && initialStart > 0
+                     && (view.archive || view.searchingArchive || (!view.liveRequested && !!view.archiveTime))
+            workspace: view.workspace
+            registry: view.registry
+            pointId: view.pointData.id || ""
+            positionMs: view.stamp ? view.stamp.getTime() : initialStart
+            blocks: view.playback.spans
+            initialStart: view.archive ? view.playback.rangeStart : view.searchStart
+            initialEnd: view.archive ? view.playback.rangeEnd : view.searchEnd
+            onSelected: ms => {
+                listening.stop()
+                if (view.archive && ms >= view.playback.rangeStart && ms < view.playback.rangeEnd) view.playback.seek(ms)
+                else view.playAround(ms)
             }
         }
     }

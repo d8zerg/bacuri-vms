@@ -1,8 +1,8 @@
 #include "administration/camera_setup.hpp"
-#include <QSaveFile>
 #include "app/navigation.hpp"
 #include "app/server_directory.hpp"
 #include "archive/archive_player.hpp"
+#include "archive/archive_timeline.hpp"
 #include "app/window_commands.hpp"
 #include "commands/command_time.hpp"
 #include <QCryptographicHash>
@@ -30,6 +30,7 @@
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QScreen>
+#include <QSaveFile>
 #include <QSet>
 #include <QStyleHints>
 #include <QTest>
@@ -496,6 +497,9 @@ class ShellTest : public QObject
         QCOMPARE(panel->property("mode").toString(), "intervals");
         QCOMPARE(archive.last()[1].toString().mid(11), "12:15:00.000Z");
         QVERIFY(archive.last()[2].toList().size() == 1);
+        const auto recorded = archive.last()[2].toList().first().toMap();
+        QVERIFY(recorded.value("mixed_quality").toBool());
+        QCOMPARE(recorded.value("interval").toMap().value("end").toString().mid(11), "12:16:00.000Z");
         const auto archiveMs = timer.elapsed();
         const auto id = nav->pointId();
         QCOMPARE(nav->page(), Navigation::Point);
@@ -880,6 +884,225 @@ class ShellTest : public QObject
         QDesktopServices::unsetUrlHandler("https");
     }
 
+    void workstationPtz()
+    {
+        const QString id = qEnvironmentVariable("BACURI_TRANSPORT_POINT");
+        if (id.isEmpty())
+            QSKIP("Requires a selected development camera");
+        WindowGroup group({QUrl(qEnvironmentVariable("BACURI_TEST_SITE")), qEnvironmentVariable("BACURI_TEST_CA"),
+                           "tests/desktop/hand-over-url", 90},
+                          false);
+        auto* window = group.open();
+        auto* site = window->property("workspace").value<Workspace*>();
+        auto* commands = window->findChild<WindowCommands*>("commandRegistry");
+        site->signIn(site->address());
+        QVERIFY2(QTest::qWaitFor([&] { return site->ready(); }, 90000), qPrintable(site->failureText()));
+        commands->choose("point/" + id);
+        window->requestActivate();
+        auto* frame = item(window->contentItem(), "framePtz");
+        QVERIFY2(frame && QTest::qWaitFor([&] { return frame->isVisible() && frame->isEnabled(); }, 30000),
+                 "Live PTZ frame unavailable");
+        const auto origin = frame->mapToScene(frame->boundingRect().center()).toPoint();
+        QDir evidence(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        const auto mark = [&](const QString& name) {
+            QFile file(evidence.filePath(name));
+            return file.open(QIODevice::WriteOnly);
+        };
+        auto* live = window->property("displayedStream").value<LivePreview*>();
+        QPointer<NativeFrame> source = NativeFrame::source(live);
+        QVERIFY(source);
+        QTimer samples;
+        quint64 lastPts{};
+        connect(&samples, &QTimer::timeout, window, [&] {
+            const auto sample = source ? source->sample() : NativeFrame::Sample{};
+            if (!sample)
+                return;
+            const auto pts = GST_BUFFER_PTS(gst_sample_get_buffer(sample.get()));
+            if (pts == lastPts)
+                return;
+            const auto picture = NativeFrame::decode(sample)
+                                     .image.scaled(320, 180, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                                     .convertToFormat(QImage::Format_Grayscale8);
+            if (picture.isNull())
+                return;
+            QSaveFile file(evidence.filePath("luminance"));
+            if (file.open(QIODevice::WriteOnly)) {
+                file.write(QByteArray::number(pts) + '\n');
+                file.write(reinterpret_cast<const char*>(picture.constBits()), picture.sizeInBytes());
+                if (file.commit())
+                    lastPts = pts;
+            }
+        });
+        samples.start(65);
+        for (const QString& mode : {QString("release"), QString("focus"), QString("disconnect")}) {
+            QVERIFY(mark(mode + "-begin"));
+            QVERIFY(QTest::qWaitFor([&] { return evidence.exists(mode + "-observe"); }, 12000));
+            QTest::mousePress(window, Qt::LeftButton, {}, origin);
+            QFile direction(evidence.filePath(mode + "-observe"));
+            QVERIFY(direction.open(QIODevice::ReadOnly));
+            QTest::mouseMove(window, origin + QPoint(direction.readAll() == "right" ? 70 : -70, 0));
+            QVERIFY2(
+                QTest::qWaitFor([&] { return evidence.exists(mode + "-observed"); }, 12000),
+                qPrintable(
+                    QString("Movement unconfirmed: pressed=%1 direction=%2 offered=%3")
+                        .arg(frame->property("pressed").toBool())
+                        .arg(frame->property("direction").toString(),
+                             site->point(id).value("ptz").toMap().value("commands").toStringList().join(","))));
+            if (mode == "focus") {
+                auto* other = group.open();
+                other->requestActivate();
+                QVERIFY(QTest::qWaitFor([&] { return !window->isActive(); }));
+                QTest::mouseRelease(window, Qt::LeftButton, {}, origin);
+                other->close();
+                window->requestActivate();
+                QVERIFY(QTest::qWaitForWindowActive(window));
+            } else
+                QTest::mouseRelease(window, Qt::LeftButton, {}, origin);
+            QVERIFY(mark(mode + "-released"));
+            QVERIFY2(QTest::qWaitFor([&] { return evidence.exists(mode + "-stopped"); }, 12000),
+                     "Independent camera stop feedback missing");
+        }
+        samples.stop();
+        commands->invoke("ptz");
+        auto* panel = window->findChild<QObject*>("commandPanel");
+        QVERIFY(QTest::qWaitFor([&] { return panel->property("visible").toBool(); }));
+        QTest::qWait(200);
+        QVERIFY(window->grabWindow().save(evidence.filePath("controls.png")));
+        window->close();
+        group.finish();
+    }
+    void operatorControls()
+    {
+        QDir files(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        QFile marker(files.filePath("operator-controls"));
+        QVERIFY(marker.open(QIODevice::WriteOnly));
+        marker.close();
+        WindowGroup group(
+            {QUrl(qEnvironmentVariable("BACURI_TEST_SITE")), qEnvironmentVariable("BACURI_TEST_CA"), {}, 10},
+            false);
+        QDesktopServices::setUrlHandler("https", this, "confirm");
+        auto* window = group.open();
+        auto* site = window->property("workspace").value<Workspace*>();
+        auto* commands = window->findChild<WindowCommands*>("commandRegistry");
+        site->signIn(site->address());
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }));
+        const QString id = "00000000-0000-4000-8000-000000000003";
+        commands->choose("point/" + id);
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* frame = item(window->contentItem(), "framePtz");
+        QVERIFY(frame && QTest::qWaitFor([&] { return frame->isVisible() && frame->isEnabled(); }, 15000));
+        const auto center = [](QQuickItem* item) {
+            return item->mapToScene(item->boundingRect().center()).toPoint();
+        };
+        const auto log = [&](const char* path) {
+            QFile f(files.filePath(path));
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray{};
+        };
+        const auto previous = log("ptz.log").size();
+        const auto origin = center(frame);
+        QTest::mousePress(window, Qt::LeftButton, {}, origin);
+        QTest::mouseMove(window, origin - QPoint(80, 0));
+        QVERIFY(QTest::qWaitFor([&] { return log("ptz.log").mid(previous).contains("left"); }));
+        QTest::mouseRelease(window, Qt::LeftButton, {}, origin - QPoint(80, 0));
+        QVERIFY(QTest::qWaitFor([&] { return log("ptz.log").mid(previous).contains("stop"); }));
+        QFile loseReply(files.filePath("lose-ptz-reply"));
+        QVERIFY(loseReply.open(QIODevice::WriteOnly));
+        loseReply.close();
+        QSignalSpy errors(commands, &WindowCommands::actionError);
+        QTest::mousePress(window, Qt::LeftButton, {}, origin);
+        QTest::mouseMove(window, origin - QPoint(80, 0));
+        QVERIFY(QTest::qWaitFor([&] { return files.exists("lost-ptz"); }));
+        QTest::mouseRelease(window, Qt::LeftButton, {}, origin - QPoint(80, 0));
+        QVERIFY(QTest::qWaitFor([&] {
+            return std::ranges::any_of(
+                errors, [](const auto& event) { return event.last().toString() == "camera_ptz_unknown"; });
+        }));
+        QVERIFY(loseReply.remove());
+        auto* notice = window->findChild<QObject*>("helpNotice");
+        QVERIFY(notice && notice->property("cause").toString() == "camera_ptz_unknown");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(QTest::qWaitFor([&] { return !notice->property("visible").toBool(); }));
+        // The same local hour occurs twice when the site switches back to standard time.
+        const auto summer = commands->localTime("2024-10-27T00:59:59.123456Z", true, true);
+        const auto winter = commands->localTime("2024-10-27T01:59:59.123456Z", true, true);
+        QVERIFY(summer.startsWith("2024-10-27 02:59:59.123456 "));
+        QVERIFY(winter.startsWith("2024-10-27 02:59:59.123456 "));
+        QVERIFY(summer != winter);
+        ArchiveTimeline timeline;
+        const auto from = QDateTime::fromString("2024-10-27T00:59:59Z", Qt::ISODate).toMSecsSinceEpoch();
+        timeline.load(site, id, from, from + 2000);
+        QVERIFY2(QTest::qWaitFor([&] { return timeline.bands().size() == 8; }),
+                 qPrintable(timeline.error() +
+                            QString::fromUtf8(
+                                QJsonDocument::fromVariant(timeline.bands()).toJson(QJsonDocument::Compact))));
+        QHash<QString, QVariantMap> bands;
+        for (const auto& value : timeline.bands()) {
+            const auto band = value.toMap();
+            bands.insert(band.value("kind").toString(), band);
+        }
+        QCOMPARE(bands.size(), 8);
+        QCOMPARE(bands.value("recorded").value("end").toLongLong(), from + 500);
+        QCOMPARE(bands.value("gap").value("start").toLongLong(), from + 500);
+        QCOMPARE(bands.value("pending_catalog").value("start").toLongLong(), from + 1000);
+        QCOMPARE(bands.value("unavailable").value("end").toLongLong(), from + 2000);
+        QCOMPARE(bands.value("uncertain").value("end").toLongLong(), from + 500);
+        QCOMPARE(bands.value("index_gap").value("end").toLongLong(), from + 2000);
+        QCOMPARE(bands.value("events").value("start").toLongLong(), from);
+        QCOMPARE(bands.value("frames").value("start").toLongLong(), from);
+        timeline.clear();
+        const auto button = [&](const char* name) { return item(window->contentItem(), name, true); };
+        auto* record = button("cameraRecordSound");
+        auto* manual = button("cameraManualRecording");
+        auto* listen = button("cameraListen");
+        auto* talk = button("cameraTalk");
+        QVERIFY(record && manual && listen && talk);
+        const auto click = [&](QQuickItem* control) {
+            QTest::mouseClick(window, Qt::LeftButton, {}, center(control));
+        };
+        if (qEnvironmentVariableIsSet("BACURI_WORKSPACE_CAPTURES"))
+            window->grabWindow().save(
+                QDir(qEnvironmentVariable("BACURI_WORKSPACE_CAPTURES")).filePath("live-controls.png"));
+        click(manual);
+        QVERIFY2(QTest::qWaitFor([&] { return commands->manualRecording().value("active").toBool(); }),
+                 QJsonDocument::fromVariant(commands->manualRecording()).toJson().constData());
+        click(manual);
+        QVERIFY(QTest::qWaitFor([&] { return !commands->manualRecording().value("active").toBool(); }));
+        click(listen);
+        QVERIFY(QTest::qWaitFor([&] { return log("audio.log").count("listen") >= 2; }));
+        click(listen);
+        click(record);
+        QVERIFY(QTest::qWaitFor([&] { return log("audio.log").count("record") >= 2; }));
+        click(record);
+        QVERIFY(QTest::qWaitFor([&] { return log("audio.log").contains("record_stop"); }));
+        QTest::mousePress(window, Qt::LeftButton, {}, center(talk));
+        QVERIFY(QTest::qWaitFor([&] { return log("audio.log").contains("talk 1"); }));
+        QTest::mouseRelease(window, Qt::LeftButton, {}, center(talk));
+        QVERIFY(QTest::qWaitFor([&] { return log("audio.log").contains("mute"); }));
+        QTest::mousePress(window, Qt::LeftButton, {}, center(talk));
+        QVERIFY(QTest::qWaitFor([&] { return log("audio.log").count("talk 0") == 2; }));
+        const auto stops = log("audio.log").count("mute");
+        auto* second = group.open();
+        second->requestActivate();
+        QVERIFY(QTest::qWaitFor([&] { return !window->isActive() && log("audio.log").count("mute") > stops; }));
+        second->close();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QTest::mouseRelease(window, Qt::LeftButton, {}, center(talk));
+        QTest::mousePress(window, Qt::LeftButton, {}, center(talk));
+        QVERIFY(QTest::qWaitFor([&] { return log("audio.log").count("talk 0") == 3; }));
+        QFile deny(files.filePath("deny-talk"));
+        QVERIFY(deny.open(QIODevice::WriteOnly));
+        deny.close();
+        QVERIFY(QTest::qWaitFor([&] { return !talk->isVisible() && !talk->property("checked").toBool(); }));
+        QTest::mouseRelease(window, Qt::LeftButton, {}, center(talk));
+        QVERIFY(deny.remove());
+        QVERIFY(marker.remove());
+        window->close();
+        group.finish();
+        QDesktopServices::unsetUrlHandler("https");
+    }
+
     void archiveTransport()
     {
         const bool stand = qEnvironmentVariableIsSet("BACURI_TRANSPORT_POINT");
@@ -932,17 +1155,23 @@ class ShellTest : public QObject
             commands->choose("point/" + id, at);
             auto button = [&] { return item(window->contentItem(), "recordingInterval", true); };
             QVERIFY(QTest::qWaitFor([&] { return button() && button()->isVisible(); }, 5000));
-            if (byMouse)
+            if (byMouse) {
+                QSignalSpy presented(window, &QQuickWindow::frameSwapped);
+                window->update();
+                QVERIFY(presented.wait(1500));
+                if (qEnvironmentVariableIsSet("BACURI_WORKSPACE_CAPTURES"))
+                    window->grabWindow().save(QDir(qEnvironmentVariable("BACURI_WORKSPACE_CAPTURES"))
+                                                  .filePath("recording-selection.png"));
                 QTest::mouseClick(window, Qt::LeftButton, {},
                                   button()->mapToScene(button()->boundingRect().center()).toPoint());
-            else {
+            } else {
                 button()->forceActiveFocus(Qt::TabFocusReason);
                 QTest::keyClick(window, Qt::Key_Space);
             }
         };
         play(true);
         QVERIFY2(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Playing; }, 12000),
-                 qPrintable(player->failure()));
+                 qPrintable(QString("state=%1 %2").arg(player->playbackState()).arg(player->failure())));
         auto* frame = NativeFrame::source(player);
         QVERIFY(frame && !NativeFrame::decode(frame->sample()).image.isNull());
         if (!stand) {
@@ -1105,6 +1334,24 @@ class ShellTest : public QObject
             QTest::keyClick(window, Qt::Key_Left);
             QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Paused; }, 10000));
             QVERIFY(qAbs(player->position().toMSecsSinceEpoch() - player->rangeStart() - 2100) < 500);
+            auto* pointer = item(slider, "scalePointer", true);
+            QVERIFY(pointer && pointer->width() > 0);
+            const auto cursor = pointer->mapToScene({pointer->width() / 4, pointer->height() / 2});
+            const auto timeAtCursor = [&] {
+                return slider->property("startMs").toDouble() + slider->property("spanMs").toDouble() / 4;
+            };
+            const auto anchor = timeAtCursor(), span = slider->property("spanMs").toDouble();
+            QWheelEvent zoom(cursor, window->mapToGlobal(cursor.toPoint()), {}, {0, 120}, Qt::NoButton,
+                             Qt::NoModifier, Qt::ScrollUpdate, false);
+            QCoreApplication::sendEvent(window, &zoom);
+            QVERIFY(slider->property("spanMs").toDouble() < span);
+            QVERIFY(std::abs(timeAtCursor() - anchor) < 1);
+            const auto zoomed = slider->property("spanMs").toDouble();
+            QTest::mousePress(window, Qt::LeftButton, {}, cursor.toPoint());
+            QTest::mouseMove(window, cursor.toPoint() + QPoint(0, -20));
+            QTest::mouseRelease(window, Qt::LeftButton, {}, cursor.toPoint() + QPoint(0, -20));
+            QVERIFY(slider->property("spanMs").toDouble() < zoomed);
+            QCOMPARE(player->playbackState(), ArchivePlayer::Paused);
             preferences->setLanguage(previousLanguage);
             preferences->setTextScale(originalScale);
             window->resize(originalSize);
@@ -1200,6 +1447,7 @@ class ShellTest : public QObject
         QVERIFY(QTest::qWaitFor([&] { return site.state() == Workspace::Ready; }));
         QVERIFY(site.signedIn());
         QCOMPARE(site.points()->count(), 2);
+        QCOMPARE(site.username(), "operator");
         QCOMPARE(site.points()->index(0).data(PointModel::Point).toMap().value("name").toString(), "Gate A");
         const QPersistentModelIndex stable = site.points()->index(0);
         const auto revision = site.points()->version();
@@ -1217,6 +1465,7 @@ class ShellTest : public QObject
         site.signOut();
         QVERIFY(QTest::qWaitFor([&] { return site.state() == Workspace::Disconnected; }));
         QVERIFY(!site.signedIn());
+        QVERIFY(site.username().isEmpty());
         QCOMPARE(site.points()->count(), 0);
         site.signIn(origin.toString());
         site.cancel();
@@ -1236,6 +1485,18 @@ class ShellTest : public QObject
         QCOMPARE(shared, second->property("workspace").value<Workspace*>());
         shared->signIn(origin.toString());
         QVERIFY(QTest::qWaitFor([&] { return shared->state() == Workspace::Ready; }));
+        for (auto* window : {first, second}) {
+            auto* account = item(window->contentItem(), "accountName", true);
+            auto* search = item(window->contentItem(), "palette", true);
+            auto* menu = item(window->contentItem(), "windowMenu", true);
+            QVERIFY(account && search && menu);
+            QCOMPARE(account->property("text").toString(), shared->username());
+            QVERIFY(QTest::qWaitFor([&] {
+                const auto box = account->mapRectToScene(account->boundingRect());
+                return !box.isEmpty() && search->mapRectToScene(search->boundingRect()).right() <= box.left() &&
+                       box.right() <= menu->mapRectToScene(menu->boundingRect()).left();
+            }));
+        }
         auto* list = item(second->contentItem(), "pointList");
         QVERIFY(list);
         QVERIFY2(QTest::qWaitFor([&] { return list->isVisible(); }),
@@ -1465,6 +1726,38 @@ class ShellTest : public QObject
             QTest::qWaitFor([&] { return setup->inspection().value("profiles").toList().size() == 2; }, 10000),
             qPrintable(setup->cause()));
         QVERIFY(field("cameraName", "Camera B"));
+        const auto originalSize = window->size();
+        const auto inOneRow = [&] {
+            qreal right = -1, centerY = -1;
+            for (const char* name : {"cameraChange-0", "cameraChange-1", "cameraSource-0", "cameraSource-1",
+                                     "discoverCameras", "inspectCamera"}) {
+                auto* button = item(root, name, true);
+                if (!button)
+                    return false;
+                const auto box = button->mapRectToScene(button->boundingRect());
+                for (auto* label : button->findChildren<QQuickItem*>()) {
+                    if (label->isVisible() && label->property("truncated").toBool())
+                        return false;
+                }
+                if (box.isEmpty() || box.right() > root->width() || box.left() < right ||
+                    (centerY >= 0 && std::abs(box.center().y() - centerY) > 1))
+                    return false;
+                right = box.right();
+                centerY = box.center().y();
+            }
+            return true;
+        };
+        QVERIFY(QTest::qWaitFor(inOneRow));
+        window->resize(window->minimumWidth(), originalSize.height());
+        QVERIFY(QTest::qWaitFor([&] {
+            return item(root, "inspectCamera")->property("text") == QStringLiteral("Профили") && inOneRow();
+        }));
+        QVERIFY(window->grabWindow().save(report.filePath("onvif-compact.png")));
+        window->resize(originalSize);
+        QVERIFY(QTest::qWaitFor([&] {
+            return item(root, "inspectCamera")->property("text") == QStringLiteral("Получить профили") &&
+                   inOneRow();
+        }));
         QVERIFY(window->grabWindow().save(report.filePath("onvif-profiles.png")));
         QVERIFY(click("saveCamera"));
         QVERIFY2(applied(), qPrintable(setup->cause()));

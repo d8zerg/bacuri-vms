@@ -89,6 +89,11 @@ case "${2:-control}" in
     hold-capacity) PYTHONDONTWRITEBYTECODE=1 python3 tests/archive/hold_capacity.py "$test_dir" ;;
     retention) PYTHONDONTWRITEBYTECODE=1 python3 tests/archive/retention.py "$test_dir" ;;
     archive) PYTHONDONTWRITEBYTECODE=1 python3 tests/archive/recording.py "$test_dir" ;;
+    desktop-ptz)
+        export BACURI_CAMERA_NETWORKS="${BACURI_PTZ_HOST:?}/32" BACURI_CAMERA_CA_FILE=/run/camera-ca
+        export BACURI_LEGACY_RTSP_ADDRESSES=
+        if [ "${BACURI_PTZ_ALLOW_RTSP:-}" = 1 ]; then export BACURI_LEGACY_RTSP_ADDRESSES="$BACURI_PTZ_HOST"; fi
+        python3 -B tests/desktop/ptz_stand.py "$test_dir" ;;
     desktop-commissioning)
         export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
         export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128${BACURI_DEVELOPMENT_CAMERA_NETWORK:+,$BACURI_DEVELOPMENT_CAMERA_NETWORK}"

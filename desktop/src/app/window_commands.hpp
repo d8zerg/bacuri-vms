@@ -24,6 +24,8 @@ class WindowCommands : public QObject, private WindowContext
     Q_PROPERTY(bool modal MEMBER modal_ NOTIFY modalChanged FINAL)
     Q_PROPERTY(QQuickItem* frame READ frame WRITE setFrame NOTIFY frameChanged FINAL)
     Q_PROPERTY(QVariantList ptzOptions READ ptzOptions NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantMap cameraControls READ cameraControls NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantMap manualRecording READ manualRecording NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList presets READ presets NOTIFY changed FINAL)
     Q_PROPERTY(bool hints READ hints NOTIFY hintsChanged FINAL)
     Q_PROPERTY(bool playerFullScreen READ playerFullScreen NOTIFY playerFullScreenChanged FINAL)
@@ -59,6 +61,23 @@ class WindowCommands : public QObject, private WindowContext
         return live_.ptzOptions();
     }
 
+    QVariantMap cameraControls() const
+    {
+        return live_.controls();
+    }
+    QVariantMap manualRecording() const
+    {
+        return live_.manual();
+    }
+    Q_INVOKABLE void refreshCameraControls()
+    {
+        live_.readCameraControls(true);
+    }
+    Q_INVOKABLE void readManual(bool toggle = false)
+    {
+        live_.readManual(toggle);
+    }
+    Q_INVOKABLE QString localTime(const QString& stamp, bool date = true, bool precise = false) const;
     Q_INVOKABLE void confirmPreset(int number)
     {
         live_.confirmPreset(number);
@@ -69,6 +88,14 @@ class WindowCommands : public QObject, private WindowContext
     Q_INVOKABLE void startMotion(const QString& id, const QString& command)
     {
         live_.startMotion(id, command);
+    }
+    Q_INVOKABLE void steerMotion(const QString& id, const QString& direction)
+    {
+        live_.steerMotion(id, direction);
+    }
+    Q_INVOKABLE void stopCamera(const QString& id)
+    {
+        live_.stopCamera(id);
     }
     Q_INVOKABLE void stopMotion();
     void setFrame(QQuickItem* item);

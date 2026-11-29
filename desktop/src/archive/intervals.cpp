@@ -1,6 +1,4 @@
 #include "archive/archive_commands.hpp"
-#include <QJsonDocument>
-#include <QJsonArray>
 #include <QCoreApplication>
 
 namespace bacuri::vms::client
@@ -11,32 +9,16 @@ QString message(const char* source)
 {
     return QCoreApplication::translate("Shell", source);
 }
-// Coverage can change its clock estimate inside a recording block. The playback endpoint
-// authorizes whole blocks, so present each contiguous recorded range as one playable interval.
-QVariantList displayIntervals(const QJsonArray& items)
-{
-    QVariantList result;
-    for (const auto& value : items) {
-        const auto row = value.toObject();
-        const auto interval = row.value("interval").toObject();
-        if (row.value("state") == "recorded" && !result.isEmpty()) {
-            auto previous = result.last().toMap();
-            auto range = previous.value("interval").toMap();
-            if (previous.value("state") == "recorded" &&
-                range.value("end").toString() == interval.value("start").toString()) {
-                range["end"] = interval.value("end").toString();
-                previous["interval"] = range;
-                result.last() = previous;
-                continue;
-            }
-        }
-        result.append(QVariantMap{{"state", row.value("state").toString()},
-                                  {"interval", interval.toVariantMap()},
-                                  {"reason", row.value("reason").toString()}});
-    }
-    return result;
-}
 } // namespace
+ArchiveCommands::ArchiveCommands(WindowContext& context) : context_(context)
+{
+    connect(&query_, &ArchiveQuery::complete, this, [this](const QVariantList& rows) {
+        setTime(at_);
+        emit loaded(point_, at_, ArchiveQuery::playable(rows));
+    });
+    connect(&query_, &ArchiveQuery::failed, this,
+            [this](const QString& error) { context_.actionError(error, "archive-playback", {}); });
+}
 void ArchiveCommands::open(const CommandInput& input, bool showIntervals)
 {
     const auto id = input.point;
@@ -46,37 +28,21 @@ void ArchiveCommands::open(const CommandInput& input, bool showIntervals)
     const auto point = context_.site().point(id);
     cancel();
     const auto at = from.toUTC().toString(Qt::ISODateWithMs);
-    auto data = point;
-    data["at"] = at;
-    if (showIntervals)
-        context_.tool("intervals", data);
-    auto* reply =
-        context_.site().pointRequest(id, "archive",
-                                     QUrlQuery{{"presentation", "masked"},
-                                               {"start", at},
-                                               {"end", from.addSecs(60).toUTC().toString(Qt::ISODateWithMs)}});
-    if (!reply) {
-        context_.feedback(message("This action is unavailable."));
+    const auto until = input.end.isEmpty() ? from.addSecs(60) : context_.parseTime(input.end, id);
+    if (!until.isValid() || until <= from || from.msecsTo(until) > 3600000) {
+        context_.feedback(message("Select an interval of up to one hour."));
         return;
     }
-    read_ = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id, at] {
-        reply->deleteLater();
-        if (read_ != reply)
-            return;
-        read_.clear();
-        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute) != 200) {
-            context_.reportFailure(reply, "archive-playback");
-            return;
-        }
-        const auto rows = QJsonDocument::fromJson(reply->readAll()).object().value("items");
-        if (!rows.isArray()) {
-            context_.feedback(message("The site could not complete the action."));
-            return;
-        }
-        setTime(at);
-        emit loaded(id, at, displayIntervals(rows.toArray()));
-    });
+    revision_ = point.value("access_revision");
+    point_ = id;
+    at_ = at;
+    auto data = point;
+    data["at"] = at;
+    data["seek"] = input.argument;
+    data["end"] = until.toUTC().toString(Qt::ISODateWithMs);
+    if (showIntervals)
+        context_.tool("intervals", data);
+    query_.start(context_.site(), id, from, until);
 }
 ArchiveCommands::~ArchiveCommands()
 {
@@ -89,16 +55,22 @@ void ArchiveCommands::setTime(const QString& time)
         emit timeChanged();
     }
 }
+void ArchiveCommands::verifyAccess()
+{
+    if (!point_.isEmpty() && (context_.site().point(point_).isEmpty() ||
+                              context_.site().point(point_).value("access_revision") != revision_)) {
+        clear();
+        context_.tool("dismiss", {});
+    }
+}
 void ArchiveCommands::clear()
 {
+    point_.clear();
     cancel();
     setTime({});
 }
 void ArchiveCommands::cancel()
 {
-    if (auto* reply = read_.data()) {
-        read_.clear();
-        reply->abort();
-    }
+    query_.cancel();
 }
 } // namespace bacuri::vms::client

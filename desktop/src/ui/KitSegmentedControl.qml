@@ -24,9 +24,10 @@ Rectangle {
         }
         return Math.ceil(widest)
     }
-    readonly property bool vertical: width < implicitWidth
+    property bool compact: false
+    property bool vertical: !compact && width < implicitWidth
 
-    implicitWidth: 2 * inset + labels.length * segmentWidth
+    implicitWidth: 2 * inset + (compact ? layout.implicitWidth : labels.length * segmentWidth)
     implicitHeight: layout.implicitHeight + 2 * inset
     color: Tokens.raised
     radius: Tokens.radius
@@ -54,8 +55,10 @@ Rectangle {
 
                 objectName: control.objectName + "-" + index
                 Layout.fillWidth: true
-                Layout.preferredWidth: control.segmentWidth
-                implicitWidth: display === AbstractButton.IconOnly ? implicitHeight : measure.advanceWidth + 2 * Tokens.space2
+                Layout.preferredWidth: control.compact ? implicitWidth : control.segmentWidth
+                implicitWidth: display === AbstractButton.IconOnly ? implicitHeight
+                             : control.compact ? Math.ceil(Math.max(implicitContentWidth, measure.advanceWidth)) + 2 * padding + 2
+                             : measure.advanceWidth + 2 * Tokens.space2
                 implicitHeight: Math.max(40, contentItem.implicitHeight + 2 * Tokens.space1)
                 padding: Tokens.space1
                 text: control.labels[index]
@@ -63,8 +66,8 @@ Rectangle {
                 focusPolicy: checked ? Qt.StrongFocus : Qt.ClickFocus
                 font.pixelSize: Tokens.scaled(Tokens.textControl)
                 font.weight: checked ? Font.DemiBold : Font.Normal
-                display: control.icons.length ? AbstractButton.IconOnly : AbstractButton.TextOnly
-                icon.source: control.icons.length ? control.icons[index] : ""
+                display: index < control.icons.length ? AbstractButton.IconOnly : AbstractButton.TextOnly
+                icon.source: index < control.icons.length ? control.icons[index] : ""
                 readonly property int iconExtent: Tokens.scaled(24)
                 icon.width: iconExtent
                 icon.height: iconExtent

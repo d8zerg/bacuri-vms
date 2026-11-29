@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 import Bacuri.Vms.Client.Ui
 import Bacuri.Vms.Client.Settings
@@ -155,7 +156,20 @@ ApplicationWindow {
             else { toast.text = message; toast.open(); scroll.announceStatus(message); }
         }
         onArchiveLoaded: (id, at, intervals) => {
+            if (nav.pointId === id && intervals.length) {
+                playerView.searchStart = Date.parse(intervals[0].interval.start)
+                playerView.searchEnd = Date.parse(intervals[intervals.length-1].interval.end)
+            }
             if (panel.visible && panel.mode === "intervals" && panel.data.id === id && panel.data.at === at) {
+                if (panel.data.seek) {
+                    const ms = Number(panel.data.seek)
+                    const row = intervals.find(r => r.state === "recorded" && Date.parse(r.interval.start) <= ms && ms < Date.parse(r.interval.end))
+                    if (row) {
+                        panel.playRecording(id, row.interval)
+                        archivePlayer.seek(ms)
+                        return
+                    }
+                }
                 panel.intervals = intervals;
                 if (intervals.length)
                     scroll.announceStatus(qsTr("Archive intervals: %1").arg(intervals.length))
@@ -272,6 +286,9 @@ ApplicationWindow {
     Navigation {
         id: nav
         onChanged: {
+            playerView.stopAudio()
+            playerView.searchStart = 0
+            playerView.searchEnd = 0
             helpPortal.cancel()
             helpNotice.close()
             win.cameraOverlay = false
@@ -422,7 +439,7 @@ ApplicationWindow {
             }
             Rectangle {
                 visible: win.connected && !!win.workspace.serverLabel
-                Layout.preferredWidth: Math.min(serverName.implicitWidth + 2 * Tokens.space2, win.width * 0.35)
+                Layout.preferredWidth: Math.min(serverName.implicitWidth + 2 * Tokens.space2, win.width * (win.wide ? 0.30 : 0.22))
                 implicitHeight: serverName.implicitHeight + Tokens.space1
                 color: Tokens.raised
                 radius: Tokens.radius / 2
@@ -449,6 +466,36 @@ ApplicationWindow {
                 symbol: (commands.entries.palette?.icon || "")
                 shortcutHint: (commands.entries.palette?.bindings || []).join(" · ")
                 onClicked: commands.invoke("palette")
+            }
+            RowLayout {
+                id: account
+                visible: win.workspace.signedIn && !!win.workspace.username
+                spacing: Tokens.space1
+                Layout.fillWidth: false
+                Layout.preferredWidth: Math.min(implicitWidth, Tokens.scaled(190), win.width * 0.25)
+                Layout.minimumWidth: Layout.preferredWidth
+                Layout.maximumWidth: Layout.preferredWidth
+                IconLabel {
+                    icon.source: "qrc:/design/icons/user-round.svg"
+                    icon.width: Tokens.scaled(18)
+                    icon.height: Tokens.scaled(18)
+                    icon.color: Tokens.ink
+                    Accessible.ignored: true
+                }
+                KitLabel {
+                    id: accountName
+                    objectName: "accountName"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: win.workspace.username
+                    textFormat: Text.PlainText
+                    typeSize: Tokens.textControl
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                    ToolTip.visible: truncated && accountHover.hovered
+                    ToolTip.text: text
+                    HoverHandler { id: accountHover }
+                }
             }
             KitButton {
                 id: windowActions
@@ -647,6 +694,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 z: 1
                 acceptedButtons: Qt.RightButton
+                onWheel: wheel => wheel.accepted = false
                 preventStealing: true
                 property point start
                 onPressed: mouse => {
@@ -662,6 +710,15 @@ ApplicationWindow {
                 objectName: "videoPlayerView"
                 anchors.fill: parent
                 visible: !!win.selected.id && (showPicture || showPanel)
+                workspace: win.workspace
+                registry: commands
+                searchingArchive: panel.visible && panel.mode === "intervals"
+                pointData: win.selected
+                onAudioFailure: message => commands.feedback(message)
+                onPlayAround: ms => {
+                    const start = new Date(ms - 30000).toISOString()
+                    commands.pointAction("archive", nav.pointId, start, new Date(ms + 30000).toISOString(), String(ms))
+                }
                 playback: archivePlayer
                 liveStream: win.displayedStream
                 liveRequested: win.liveRequested
@@ -685,7 +742,7 @@ ApplicationWindow {
                 spacing: Tokens.space1
                 visible: nav.page === Navigation.Point && !!win.selected.id && !commands.playerFullScreen
                 PointStatus { recording: false; value: win.selected.connection ?? "unknown"; compact: win.width < Tokens.scaled(1100) }
-                PointStatus { recording: true; value: win.selected.recording ?? "unknown"; compact: win.width < Tokens.scaled(1100) }
+                PointStatus { recording: true; reason: win.selected.recording_reason || ""; value: win.selected.recording ?? "unknown"; compact: win.width < Tokens.scaled(1100) }
                 StatusChip { visible: !!win.selected.alarm; text: qsTr("Alarm"); severity: StatusChip.Critical; symbol: "bell-ring" }
                 Item { Layout.fillWidth: true }
                 KitButton {

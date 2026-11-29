@@ -119,7 +119,7 @@ if(BUILD_TESTING)
     set_target_properties(bacuri-vms-client-shell-tests PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
     target_link_libraries(bacuri-vms-client-shell-tests PRIVATE bacuri-vms-client-app
         bacuri-vms-client-catalog-uiplugin bacuri-vms-client-media Qt6::Test)
-    foreach(scale 1 1.25 1.5 2 mixed)
+    foreach(scale 1 1.25 1.5 2 mixed operator)
         add_test(NAME workstation.shell.${scale} COMMAND sh ${PROJECT_SOURCE_DIR}/../tests/desktop/shell.sh
             $<TARGET_FILE:bacuri-vms-client-shell-tests> ${scale} ${PROJECT_BINARY_DIR}/../reports/shell)
         set_tests_properties(workstation.shell.${scale} PROPERTIES TIMEOUT 60)

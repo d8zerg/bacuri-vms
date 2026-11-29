@@ -11,6 +11,18 @@ desktop_image=$(docker compose config --images desktop)
 export BACURI_POSTGRES_IMAGE=$(docker compose config --images postgres)
 export BACURI_DEV_IMAGE=$(docker compose config --images dev)
 compose=(docker compose --profile playback-test --profile tools -p "$project")
+scenario=desktop-commissioning
+test_case=cameraCommissioning
+server_args=()
+services=(postgres playback-chrome)
+if [[ ${1:-} == ptz ]]; then
+    scenario=desktop-ptz
+    test_case=workstationPtz
+    services=(postgres)
+    server_args=(-e BACURI_PTZ_HOST -e BACURI_PTZ_ALLOW_RTSP
+        -v "${BACURI_PTZ_CA:?Supply the development camera CA}:/run/camera-ca:ro"
+        -v "${BACURI_PTZ_ACCOUNT:?Supply the development camera account JSON}:/run/camera-account:ro")
+fi
 cleanup() {
     docker rm -f "$client" "$server" >/dev/null 2>&1 || :
     "${compose[@]}" down --volumes --timeout 3 > "$report/cleanup.log" 2>&1
@@ -18,12 +30,12 @@ cleanup() {
 }
 trap cleanup EXIT
 echo "Commissioning report $report"
-"${compose[@]}" up -d --wait postgres playback-chrome > "$report/start.log" 2>&1
+"${compose[@]}" up -d --wait "${services[@]}" > "$report/start.log" 2>&1
 inside=/workspace/${report#"$PWD/"}
 "${compose[@]}" run -d --no-deps -T --name "$server" -v "$runtime:/run/commission" --user "$(id -u):$(id -g)" \
     -e BACURI_TEST_CAMERA_HOST=localhost -e BACURI_COMMISSION_RUNTIME=/run/commission \
-    -e BACURI_WORKSPACE_RESULTS="$inside" -e BACURI_DEVELOPMENT_CAMERA_NETWORK dev \
-    sh tests/check-control.sh gcc-debug desktop-commissioning >/dev/null
+    -e BACURI_WORKSPACE_RESULTS="$inside" -e BACURI_DEVELOPMENT_CAMERA_NETWORK "${server_args[@]}" dev \
+    sh tests/check-control.sh gcc-debug "$scenario" >/dev/null
 for ((i=0;i<400;i++)); do
     [[ -f $runtime/ready ]] && break
     [[ $(docker inspect -f '{{.State.Running}}' "$server") == true ]] || break
@@ -44,10 +56,12 @@ if [[ ${BACURI_COMMISSION_DISPLAY:-virtual} == workstation ]]; then
     fi
     display=()
 fi
+transport_point=
+if [[ $test_case == workstationPtz ]]; then transport_point=$(cat "$runtime/point"); fi
 rc=0
 docker run --rm --name "$client" --network "container:$server" --user "$(id -u):$(id -g)" \
     -v "$PWD:/workspace" -v "$runtime:/run/commission" -w /workspace "${graphics[@]}" \
-    -e BACURI_DEVELOPMENT_CAMERA_NETWORK -e BACURI_COMMISSION_RUNTIME=/run/commission -e BACURI_SHELL_REPORT="$inside" -e BACURI_SIGNIN_URL_FILE=/run/commission/url \
+    -e BACURI_TEST_SITE=https://localhost:8443 -e BACURI_TEST_CA=/run/commission/site.crt -e BACURI_COMMAND_FILES=/run/commission -e BACURI_TRANSPORT_POINT="$transport_point" -e BACURI_DEVELOPMENT_CAMERA_NETWORK -e BACURI_COMMISSION_RUNTIME=/run/commission -e BACURI_SHELL_REPORT="$inside" -e BACURI_SIGNIN_URL_FILE=/run/commission/url \
     -e XDG_RUNTIME_DIR=/run/commission -e XDG_CONFIG_HOME=/run/commission/config "$desktop_image" \
     sh -ec '
         if ! getent passwd "$(id -u)" >/dev/null; then
@@ -59,9 +73,13 @@ docker run --rm --name "$client" --network "container:$server" --user "$(id -u):
             export LD_PRELOAD=libnss_wrapper.so
         fi
         exec dbus-run-session -- "$@"
-    ' sh "${display[@]}" build/desktop/gcc/bacuri-vms-client-shell-tests cameraCommissioning \
+    ' sh "${display[@]}" build/desktop/gcc/bacuri-vms-client-shell-tests "$test_case" \
     > "$report/window.log" 2>&1 || rc=$?
-if [[ $rc == 0 ]]; then rc=$(docker wait "$server"); fi
+touch "$runtime/window-finished"
+if [[ $rc == 0 || $scenario == desktop-ptz ]]; then
+    server_rc=$(docker wait "$server")
+    if [[ $rc == 0 ]]; then rc=$server_rc; fi
+fi
 docker logs "$server" > "$report/site.log" 2>&1
 cat "$report/window.log"
 exit "$rc"

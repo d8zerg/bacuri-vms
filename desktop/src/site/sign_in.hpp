@@ -15,6 +15,7 @@ namespace bacuri::vms::client
 struct DesktopSession {
     QString token;
     QString user_id;
+    QString username;
     QJsonArray site_roles;
     QString expires_at;
 };

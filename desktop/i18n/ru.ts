@@ -3,6 +3,9 @@
 <TS version="2.1" language="ru">
     <context>
         <name>CameraSetupPage</name>
+        <message><source>Replace</source><translation>Замена</translation></message>
+        <message><source>Manual</source><translation>Вручную</translation></message>
+        <message><source>Profiles</source><translation>Профили</translation></message>
         <message><source>No compatible secondary profile</source><translation>Нет совместимого дополнительного профиля</translation></message>
         <message><source>Previous recording · %1</source><translation>Прежняя запись · %1</translation></message>
         <message><source>New recording · %1</source><translation>Новая запись · %1</translation></message>
@@ -158,6 +161,16 @@
     </context>
     <context>
         <name>PointStatus</name>
+        <message><source>Source offline</source><translation>Источник недоступен</translation></message>
+        <message><source>Storage full</source><translation>Носитель заполнен</translation></message>
+        <message><source>No recording policy</source><translation>Нет политики записи</translation></message>
+        <message><source>Waiting for event</source><translation>Ожидание события</translation></message>
+        <message><source>Outside schedule</source><translation>Вне расписания</translation></message>
+        <message><source>Waiting for manual recording</source><translation>Ожидание ручной записи</translation></message>
+        <message><source>Recording disabled</source><translation>Запись отключена</translation></message>
+        <message><source>No recorder assigned</source><translation>Регистратор не назначен</translation></message>
+        <message><source>Pending catalog</source><translation>Ожидание каталога</translation></message>
+        <message><source>Recorder unavailable</source><translation>Регистратор недоступен</translation></message>
         <message>
             <source>Online</source>
             <translation>На связи</translation>
@@ -189,6 +202,7 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Select an interval of up to one hour.</source><translation>Выберите интервал длительностью до часа.</translation></message>
         <message><source>Help</source><translation>Помощь</translation></message>
         <message><source>Window menu</source><translation>Меню окна</translation></message>
         <message><source>Cameras</source><translation>Камеры</translation></message>
@@ -707,6 +721,14 @@
     </context>
     <context>
         <name>CommandPanel</name>
+        <message><source>Uncertain time</source><translation>Неопределённое время</translation></message>
+        <message><source>Control: %1</source><translation>Управляет %1</translation></message>
+        <message><source>Unknown</source><translation>Состояние неизвестно</translation></message>
+        <message><source>Active</source><translation>Активен</translation></message>
+        <message><source>Inactive</source><translation>Неактивен</translation></message>
+        <message><source>Acknowledged</source><translation>Подтверждено</translation></message>
+        <message><source>Rejected</source><translation>Отклонено</translation></message>
+        <message><source>Unknown outcome</source><translation>Исход неизвестен</translation></message>
         <message><source>Select time</source><translation>Выбрать время</translation></message>
         <message><source>Recordings</source><translation>Записи</translation></message>
         <message>
@@ -894,6 +916,13 @@
     </context>
     <context>
         <name>VideoPlayerView</name>
+        <message><source>Mute audio</source><translation>Выключить звук</translation></message>
+        <message><source>Listen</source><translation>Прослушивать звук</translation></message>
+        <message><source>Stop recording audio</source><translation>Остановить запись звука</translation></message>
+        <message><source>Record audio</source><translation>Записывать звук</translation></message>
+        <message><source>Hold to talk</source><translation>Удерживайте для передачи речи</translation></message>
+        <message><source>Stop manual recording</source><translation>Остановить ручную запись</translation></message>
+        <message><source>Start manual recording</source><translation>Начать ручную запись</translation></message>
         <message><source>Recording timeline</source><translation>Шкала записи</translation></message>
         <message><source>Recordings</source><translation>Записи</translation></message>
         <message>
@@ -947,5 +976,24 @@
         <message><source>The site certificate is not trusted.</source><translation>Сертификат площадки не является доверенным.</translation></message>
         <message><source>Site help is unavailable. Restore the connection and try again.</source><translation>Помощь площадки недоступна. Проверьте соединение и повторите попытку.</translation></message>
         <message><source>The system browser could not be opened.</source><translation>Не удалось открыть системный браузер.</translation></message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::AudioChannel</name>
+        <message><source>Audio device unavailable</source><translation>Аудиоустройство недоступно</translation></message>
+    </context>
+    <context>
+        <name>ArchiveScale</name>
+        <message><source>Recording timeline</source><translation>Шкала записи</translation></message>
+        <message><source>Recorded</source><translation>Запись</translation></message>
+        <message><source>Recording gap</source><translation>Пропуск записи</translation></message>
+        <message><source>Media unavailable</source><translation>Носитель недоступен</translation></message>
+        <message><source>Pending catalog</source><translation>Ожидание каталога</translation></message>
+        <message><source>Uncertain time</source><translation>Неопределённое время</translation></message>
+        <message><source>Protected interval</source><translation>Защищённый интервал</translation></message>
+        <message><source>Analysis gap</source><translation>Пропуск анализа</translation></message>
+        <message><source>Indexed</source><translation>Проиндексировано</translation></message>
+        <message><source>Event</source><translation>Событие</translation></message>
+        <message><source>Motion</source><translation>Движение</translation></message>
+        <message><source>Frame</source><translation>Кадр</translation></message>
     </context>
 </TS>

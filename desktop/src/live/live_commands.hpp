@@ -15,7 +15,17 @@ class LiveCommands final : public QObject
     explicit LiveCommands(WindowContext& context);
     ~LiveCommands() override;
     static void install(CommandRegistry&, ContextAccess, FeatureAccess<LiveCommands>);
-    void readCameraControls();
+    void readCameraControls(bool refresh = false);
+    void readManual(bool toggle = false);
+    QVariantMap controls() const
+    {
+        return controls_;
+    }
+    QVariantMap manual() const
+    {
+        return manual_;
+    }
+
     void confirmPreset(int number);
     QVariantList ptzOptions() const;
     QVariantList presets() const
@@ -23,6 +33,8 @@ class LiveCommands final : public QObject
         return presets_;
     }
     void startMotion(const QString& id, const QString& direction);
+    void steerMotion(const QString& id, const QString& direction);
+    void stopCamera(const QString& id);
     void stopMotion();
     bool moving() const
     {
@@ -41,8 +53,11 @@ class LiveCommands final : public QObject
     void snapshot(const QString& point);
     void sendPtz(const CommandInput& input);
     void sendMotion();
+    void reportPtzFailure(QNetworkReply* reply);
     WindowContext& context_;
-    QString controlsKey_;
+    QString controlsKey_, manualKey_;
+    QVariantMap controls_, manual_;
+    QPointer<QNetworkReply> manualRead_;
     QPointer<QNetworkReply> controlsRead_;
     QVariantList cameraActions_, presets_;
     QTimer motionTimer_;

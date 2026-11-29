@@ -82,27 +82,6 @@ ColumnLayout {
         font.weight: Font.DemiBold
         textFormat: Text.PlainText
     }
-    component ModeSwitch: GridLayout {
-        id: control
-        required property string label
-        required property list<string> labels
-        required property int currentIndex
-        signal selected(int index)
-        columns: page.width >= Tokens.scaled(340) ? 2 : 1
-        Accessible.role: Accessible.Grouping
-        Accessible.name: label
-        Repeater {
-            model: control.labels.length
-            KitButton {
-                required property int index
-                Layout.fillWidth: true
-                objectName: control.objectName + "-" + index
-                text: control.labels[index]
-                checked: control.currentIndex === index
-                onClicked: control.selected(index)
-            }
-        }
-    }
     KitChoice {
         label: qsTr("Site")
         symbol: "link-2"
@@ -126,21 +105,43 @@ ColumnLayout {
         currentIndex: Math.max(0, model.findIndex(row => row.value === page.activeId))
         onActivated: setup.select(currentValue)
     }
-    GridLayout {
+    Flickable {
+        id: toolbar
+        readonly property bool compact: width < Tokens.scaled(660)
         Layout.fillWidth: true
-        columns: page.width >= Tokens.scaled(740) ? 2 : 1
-        columnSpacing: Tokens.space3
-        rowSpacing: Tokens.space3
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.preferredWidth: 420
-            Layout.alignment: Qt.AlignTop
-            spacing: Tokens.space2
-            ModeSwitch {
-                Layout.fillWidth: true
+        implicitHeight: actions.implicitHeight + (contentWidth > width ? horizontalBar.height : 0)
+        contentWidth: actions.implicitWidth
+        contentHeight: actions.implicitHeight
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        ScrollBar.horizontal: ScrollBar { id: horizontalBar; policy: ScrollBar.AsNeeded }
+        Connections {
+            target: page.Window.window
+            function onActiveFocusItemChanged() {
+                const focus = page.Window.window?.activeFocusItem
+                if (!focus || toolbar.contentWidth <= toolbar.width) return
+                for (let p = focus; p; p = p.parent) {
+                    if (p !== actions) continue
+                    const x = focus.mapToItem(actions, 0, 0).x
+                    if (x < toolbar.contentX) toolbar.contentX = x
+                    else if (x + focus.width > toolbar.contentX + toolbar.width)
+                        toolbar.contentX = x + focus.width - toolbar.width
+                    break
+                }
+            }
+        }
+        RowLayout {
+            id: actions
+            spacing: toolbar.compact ? Tokens.space1 / 2 : Tokens.space2
+            KitSegmentedControl {
+                vertical: false
+                compact: toolbar.compact
                 objectName: "cameraChange"
+                icons: toolbar.compact ? ["qrc:/design/icons/pencil.svg"] : []
                 label: qsTr("Change camera")
-                labels: [qsTr("Edit"), qsTr("Replace camera")]
+                labels: toolbar.compact ? [qsTr("Edit"), qsTr("Replace")] : accessibleLabels
+                accessibleLabels: [qsTr("Edit"), qsTr("Replace camera")]
                 visible: !!page.activeId
                 enabled: page.editable
                 currentIndex: page.replacing ? 1 : 0
@@ -154,24 +155,49 @@ ColumnLayout {
                     }
                 }
             }
-            ModeSwitch {
-                Layout.fillWidth: true
+            KitSegmentedControl {
+                vertical: false
+                compact: toolbar.compact
                 objectName: "cameraSource"
                 label: qsTr("Connection method")
-                labels: [qsTr("Manual entry"), qsTr("ONVIF discovery")]
+                labels: toolbar.compact ? [qsTr("Manual"), "ONVIF"] : accessibleLabels
+                accessibleLabels: [qsTr("Manual entry"), qsTr("ONVIF discovery")]
                 currentIndex: page.onvif ? 1 : 0
                 enabled: page.editable
                 onSelected: i => { page.onvif = i === 1; page.edited() }
             }
+            KitButton {
+                objectName: "discoverCameras"
+                visible: page.onvif
+                symbol: "search"
+                text: qsTr("Find ONVIF cameras")
+                enabled: page.editable
+                onClicked: { page.searched = true; setup.discover() }
+            }
+            KitButton {
+                objectName: "inspectCamera"
+                visible: page.onvif && device.count > 0
+                enabled: page.editable && account.text.length > 0
+                horizontalPadding: toolbar.compact ? Tokens.space1 : Tokens.space3
+                text: toolbar.compact ? qsTr("Profiles") : qsTr("Read profiles")
+                Accessible.name: qsTr("Read profiles")
+                onClicked: setup.inspect(device.currentIndex, account.text, password.text)
+            }
+        }
+    }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width >= Tokens.scaled(740) ? 2 : 1
+        columnSpacing: Tokens.space3
+        rowSpacing: Tokens.space3
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 420
+            Layout.alignment: Qt.AlignTop
+            spacing: Tokens.space2
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: page.onvif
-                KitButton {
-                    objectName: "discoverCameras"
-                    text: qsTr("Find ONVIF cameras")
-                    enabled: page.editable
-                    onClicked: { page.searched = true; setup.discover() }
-                }
                 KitLabel {
                     visible: page.searched && !setup.busy && !setup.devices.length && !setup.cause
                     text: qsTr("No cameras found")
@@ -200,13 +226,6 @@ ColumnLayout {
                 enabled: page.editable
                 text: qsTr("Remove stored credentials")
                 onToggled: page.edited()
-            }
-            KitButton {
-                objectName: "inspectCamera"
-                visible: page.onvif && device.count > 0
-                enabled: page.editable && account.text.length > 0
-                text: qsTr("Read profiles")
-                onClicked: setup.inspect(device.currentIndex, account.text, password.text)
             }
             KitLabel {
                 visible: page.onvif && !!setup.inspection.model

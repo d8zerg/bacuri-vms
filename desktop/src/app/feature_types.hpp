@@ -3,7 +3,9 @@
 #include "administration/camera_setup.hpp"
 #include "export/export_jobs.hpp"
 #include "archive/archive_player.hpp"
+#include "archive/archive_timeline.hpp"
 #include "live/live_preview.hpp"
+#include "live/audio_channel.hpp"
 
 namespace bacuri::vms::client
 {
@@ -12,10 +14,20 @@ struct CameraSetupType {
     QML_FOREIGN(CameraSetup)
     QML_NAMED_ELEMENT(CameraSetup)
 };
+struct ArchiveTimelineType {
+    Q_GADGET
+    QML_FOREIGN(ArchiveTimeline)
+    QML_NAMED_ELEMENT(ArchiveTimeline)
+};
 struct ArchivePlayerType {
     Q_GADGET
     QML_FOREIGN(ArchivePlayer)
     QML_NAMED_ELEMENT(ArchivePlayer)
+};
+struct AudioChannelType {
+    Q_GADGET
+    QML_FOREIGN(AudioChannel)
+    QML_NAMED_ELEMENT(AudioChannel)
 };
 struct LivePreviewType {
     Q_GADGET

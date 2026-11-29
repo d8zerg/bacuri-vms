@@ -20,6 +20,10 @@ Popup {
     signal helpRequested(string article)
     signal inspectPoint(string point)
     signal playRecording(string point, var interval)
+    readonly property var peripheralIcons: ({focus_near:"focus-near", focus_far:"focus-far", focus_stop:"ptz-stop",
+        light_on:"sun",light_off:"sun",wiper_on:"wiper",wiper_off:"wiper",relay_on:"relay",relay_off:"relay",
+        preset_goto:"bookmark",tour_start:"tour",tour_stop:"ptz-stop"})
+    readonly property var targets: registry.ptzOptions.filter(action => !!action.target)
     Timer { id: hoverDelay; interval: 240; onTriggered: if (panel.visible && panel.searching) panel.inspectPoint(panel.hoveredPoint) }
     function hover(key) {
         hoveredPoint = !query.text.includes("@") && key?.startsWith("point/") ? key.slice(6) : "";
@@ -76,6 +80,22 @@ Popup {
         registry.stopMotion();
         if (mode === "intervals") registry.cancelRead();
     }
+    Timer {
+        interval: 2000
+        running: panel.visible && panel.mode === "ptz"
+        repeat: true
+        onTriggered: panel.registry.refreshCameraControls()
+    }
+    Connections {
+        target: panel.workspace.points
+        function onRevised() {
+            if (panel.mode === "ptz" && panel.visible) {
+                const current = panel.workspace.points.lookup(panel.data.id)
+                if (!current.ptz) panel.close()
+                else panel.data = current
+            }
+        }
+    }
     function show(kind, row) {
         if (kind === "dismiss") {
             close();
@@ -95,6 +115,7 @@ Popup {
         selectedPoints = [];
         mode = kind;
         data = row;
+        if (kind === "ptz") registry.refreshCameraControls();
         notice = "";
         query.clear();
         start.text = row.at || registry.archiveTime || row.last_recorded_at || registry.now();
@@ -384,7 +405,7 @@ Popup {
                     KitLabel {
                         Layout.fillWidth: true
                         typeSize: Tokens.textControl
-                        text: panel.data.at ? panel.data.at.slice(0, 10) + "  " + panel.data.at.slice(11, 16) + " UTC" : ""
+                        text: panel.registry.localTime(panel.data.at || "")
                     }
                     KitButton {
                         text: qsTr("Select time")
@@ -402,14 +423,16 @@ Popup {
                         Layout.fillWidth: true
                         enabled: recorded
                         focusPolicy: recorded ? Qt.StrongFocus : Qt.NoFocus
+                        readonly property bool crossesMidnight:
+                            panel.registry.localTime(modelData.interval.start).slice(0,10) !==
+                            panel.registry.localTime(modelData.interval.end).slice(0,10)
                         function displayTime(utc: string): string {
-                            const time = utc.slice(11, 19)
-                            const sameSecond = modelData.interval.start.slice(0, 19) === modelData.interval.end.slice(0, 19)
-                            const precise = sameSecond ? utc.slice(11, -1) : time
-                            return utc.slice(0, 10) === panel.data.at?.slice(0, 10) ? precise : utc.slice(0, 10) + " " + precise
+                            return panel.registry.localTime(utc, crossesMidnight, true)
                         }
                         text: displayTime(modelData.interval.start) + " - " + displayTime(modelData.interval.end)
                               + " · " + panel.archiveState(modelData.state)
+                              + (modelData.mixed_quality || modelData.time_basis === "reception" ? " · " + qsTr("Uncertain time")
+                                 : Number(modelData.uncertainty_us) > 0 ? " ±" + modelData.uncertainty_us + " µs" : "")
                         Accessible.role: recorded ? Accessible.Button : Accessible.StaticText
                         Accessible.name: recorded ? qsTr("Open recording") + " · " + text : text
                         onClicked: panel.playRecording(panel.data.id, modelData.interval)
@@ -435,19 +458,62 @@ Popup {
                 }
                 GridLayout {
                     visible: panel.mode === "ptz"
-                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignHCenter
                     columns: 3
                     Repeater {
-                        model: panel.mode === "ptz" ? (panel.data.ptz?.commands || []).filter(id => ["up","down","left","right","zoom_in","zoom_out"].includes(id)) : []
+                        model: panel.mode === "ptz" ? ["zoom_out","up","zoom_in","left","stop","right","","down",""] : []
                         KitButton {
                             required property string modelData
                             objectName: "ptz-" + modelData
-                            enabled: (panel.data.ptz?.commands || []).includes("stop")
+                            readonly property var commands: panel.data.ptz?.commands || []
+                            enabled: !!modelData && commands.includes(modelData) && commands.includes("stop")
+                            opacity: enabled ? 1 : 0
+                            symbol: ({left:"chevron-left",right:"chevron-right",up:"chevron-up",down:"chevron-down",
+                                      stop:"ptz-stop",zoom_in:"plus",zoom_out:"minus"})[modelData] || ""
                             text: panel.registry.ptzName(modelData)
-                            onPressed: panel.registry.startMotion(panel.data.id,modelData)
+                            onPressed: if (modelData === "stop") panel.registry.stopCamera(panel.data.id); else panel.registry.startMotion(panel.data.id,modelData)
                             onReleased: panel.registry.stopMotion()
                             onCanceled: panel.registry.stopMotion()
                             onActiveFocusChanged: if (!activeFocus && pressed) panel.registry.stopMotion()
+                        }
+                    }
+                }
+                KitLabel {
+                    Layout.fillWidth: true
+                    visible: panel.mode === "ptz" && !!text
+                    text: panel.registry.cameraControls.error || (panel.registry.cameraControls.capability_error
+                          ? panel.workspace.describeError(panel.registry.cameraControls.capability_error)
+                          : panel.registry.cameraControls.owner?.name ? qsTr("Control: %1").arg(panel.registry.cameraControls.owner.name) : "")
+                }
+                Repeater {
+                    model: panel.mode === "ptz" ? panel.registry.cameraControls.inputs || [] : []
+                    KitLabel {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        text: modelData.token + " · " + (modelData.active === undefined ? qsTr("Unknown")
+                              : modelData.active ? qsTr("Active") : qsTr("Inactive"))
+                    }
+                }
+                Repeater {
+                    model: panel.mode === "ptz" ? (panel.registry.cameraControls.history || []).slice(0,3) : []
+                    KitLabel {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        text: modelData.actor + " · " + panel.registry.ptzName(modelData.command) + " · "
+                              + (modelData.outcome === "acknowledged" ? qsTr("Acknowledged") : modelData.outcome === "rejected" ? qsTr("Rejected") : qsTr("Unknown outcome"))
+                    }
+                }
+                GridLayout {
+                    visible: panel.mode === "ptz"
+                    columns: 4
+                    Layout.alignment: Qt.AlignHCenter
+                    Repeater {
+                        model: panel.mode === "ptz" ? panel.registry.ptzOptions.filter(action => !action.target) : []
+                        KitButton {
+                            required property var modelData
+                            text: modelData.text
+                            symbol: panel.peripheralIcons[modelData.command] || "settings-2"
+                            onClicked: panel.registry.pointAction("ptz", panel.data.id, modelData.command, "stay")
                         }
                     }
                 }
@@ -457,8 +523,8 @@ Popup {
                     Layout.fillWidth: true
                     visible: panel.mode === "layout" || (panel.mode === "ptz" && count > 0)
                     label: panel.mode === "layout" ? qsTr("Screen") : qsTr("Action")
-                    symbol: panel.mode === "layout" ? "monitor" : "settings-2"
-                    model: panel.mode === "layout" ? panel.registry.screens() : panel.mode === "ptz" ? panel.registry.ptzOptions : []
+                    symbol: panel.mode === "layout" ? "monitor" : panel.peripheralIcons[panel.targets[currentIndex]?.command] || "settings-2"
+                    model: panel.mode === "layout" ? panel.registry.screens() : panel.mode === "ptz" ? panel.targets : []
                 }
                 KitLabel {
                     text: qsTr("Start time")
@@ -470,7 +536,8 @@ Popup {
                     visible: ["archive", "bookmark", "export"].includes(panel.mode)
                     Layout.fillWidth: true
                     label: qsTr("Start time")
-                    onAccepted: panel.mode === "export" ? end.forceActiveFocus() : panel.submit()
+                    onTextEdited: if (panel.mode === "archive") end.text = panel.registry.intervalEnd(text, panel.data.id)
+                    onAccepted: end.visible ? end.forceActiveFocus() : panel.submit()
                 }
                 KitLabel {
                     text: end.label
@@ -478,7 +545,7 @@ Popup {
                 }
                 KitField {
                     id: end
-                    visible: panel.mode === "export"
+                    visible: panel.mode === "export" || panel.mode === "archive"
                     Layout.fillWidth: true
                     label: qsTr("End time")
                     onAccepted: panel.submit()

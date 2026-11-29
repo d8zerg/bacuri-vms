@@ -28,6 +28,7 @@ class Workspace : public SiteAccess
     Q_PROPERTY(State state READ state NOTIFY changed FINAL)
     Q_PROPERTY(QString address READ address NOTIFY changed FINAL)
     Q_PROPERTY(QString serverLabel READ serverLabel NOTIFY changed FINAL)
+    Q_PROPERTY(QString username READ username NOTIFY changed FINAL)
     Q_PROPERTY(QString cause READ cause NOTIFY changed FINAL)
     Q_PROPERTY(QString failureMessage READ failureText NOTIFY messageChanged FINAL)
     Q_PROPERTY(bacuri::vms::client::PointModel* points READ points CONSTANT FINAL)
@@ -49,6 +50,7 @@ class Workspace : public SiteAccess
     }
     const SignInOptions& siteOptions() const { return options_; }
     QString serverLabel() const { return options_.site.authority(); }
+    QString username() const { return session_.username; }
     QString cause() const
     {
         return cause_;

@@ -691,6 +691,7 @@ scenarios:
 
   # Archive and investigations
   search-point-archive:
+    status: ready
     function: search
     area: archive
     role: operator
@@ -700,7 +701,7 @@ scenarios:
     failure: An unavailable recorder is shown as such and not as a gap
     steps: ["3.2"]
     platform: ["10.4"]
-    operations: [searchArchive]
+    operations: [searchArchive, searchArchiveFrames, listArchiveHolds]
     web: /investigations
     test: desktop/archive/timeline
     material: Timeline bounds against the catalog

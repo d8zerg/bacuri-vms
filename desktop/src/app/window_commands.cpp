@@ -332,6 +332,7 @@ void WindowCommands::update()
         syncBindings();
         return;
     }
+    archive_.verifyAccess();
     live_.readCameraControls();
     updateShortcuts();
     emit changed();

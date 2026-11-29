@@ -50,8 +50,8 @@ Workspace::Workspace(SignInOptions options, QObject* parent) : SiteAccess{parent
         index_.setPoints(rows);
     });
     connect(this, &Workspace::changed, this, &Workspace::messageChanged);
-    const auto savedAddress = options_.site.isEmpty() ? QSettings().value("site/origin").toString()
-                                                      : options_.site.toString();
+    const auto savedAddress =
+        options_.site.isEmpty() ? QSettings().value("site/origin").toString() : options_.site.toString();
     options_.site = ServerDirectory::origin(savedAddress);
 }
 
@@ -257,15 +257,20 @@ void Workspace::readSession(bool background)
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto data = QJsonDocument::fromJson(reply->readAll()).object();
         const auto expiry = QDateTime::fromString(data.value("expires_at").toString(), Qt::ISODateWithMs);
-        if (reply->error() != QNetworkReply::NoError || status != 200 || data.value("user_id").toString() != session_.user_id ||
-            !data.value("site_roles").isArray() || !expiry.isValid() ||
-            expiry <= QDateTime::currentDateTimeUtc()) {
+        if (reply->error() != QNetworkReply::NoError || status != 200 ||
+            data.value("user_id").toString() != session_.user_id || !data.value("site_roles").isArray() ||
+            !expiry.isValid() || expiry <= QDateTime::currentDateTimeUtc()) {
             if (status == 401 || status == 200) {
                 session_ = {};
                 points_.apply({});
             }
             update(Failed, status == 200 ? QStringLiteral("unauthenticated") : replyCause(*reply, data));
             return;
+        }
+        const auto username = data.value("username").toString(session_.username);
+        if (session_.username != username) {
+            session_.username = username;
+            emit changed();
         }
         const auto roles = data.value("site_roles").toArray();
         if (ready() && roles != session_.site_roles) {
@@ -566,7 +571,8 @@ QNetworkReply* Workspace::pointRequest(const QString& id, const QString& action,
     if (!signedIn() || state() != Ready || site.isEmpty())
         return nullptr;
     if (action != "archive" && action != "ptz" && action != "exports" && action != "media-sessions" &&
-        action != "snapshot-receipts")
+        action != "snapshot-receipts" && action != "audio" && action != "recording" && action != "holds" &&
+        action != "archive-search")
         return nullptr;
     if (action == "snapshot-receipts" && !point.value("can_snapshot").toBool())
         return nullptr;
@@ -574,8 +580,22 @@ QNetworkReply* Workspace::pointRequest(const QString& id, const QString& action,
         return nullptr;
     if (action == "ptz" && point.value("ptz").toMap().isEmpty())
         return nullptr;
-    auto req = request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/points/" +
-                       QUrl::toPercentEncoding(id) + "/" + action);
+    if (action == "audio") {
+        const auto mode = body.value("mode").toString();
+        const auto audio = point.value("audio").toMap();
+        if (mode != "mute" && mode != "record_stop" &&
+            (!audio.value(mode).toBool() ||
+             audio.value("device_id").toString() != body.value("device_id").toString()))
+            return nullptr;
+    }
+    if (action == "archive-search" && body.value("points").toArray() != QJsonArray{id})
+        return nullptr;
+    if (action == "recording" && !point.value("can_record").toBool())
+        return nullptr;
+    const auto base = "/api/v1/sites/" + QUrl::toPercentEncoding(site);
+    auto req =
+        request(action == "archive-search" ? base + "/archive-search"
+                                           : base + "/points/" + QUrl::toPercentEncoding(id) + "/" + action);
     auto url = req.url();
     url.setQuery(query);
     req.setUrl(url);
@@ -586,9 +606,11 @@ QNetworkReply* Workspace::pointRequest(const QString& id, const QString& action,
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
         if (action == "ptz" || action == "media-sessions" || action == "snapshot-receipts")
             req.setRawHeader("Idempotency-Key", QUuid::createUuid().toString(QUuid::WithoutBraces).toLatin1());
-        reply = network_.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+        const auto payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
+        reply = action == "recording" ? network_.put(req, payload) : network_.post(req, payload);
     }
-    if (action == "media-sessions" || action == "archive")
+    if (action == "media-sessions" || action == "archive" || action == "archive-search" || action == "holds" ||
+        action == "audio")
         boundReply(reply, 1024 * 1024);
     connect(reply, &QNetworkReply::finished, this, [this, reply, token = session_.token] {
         if (session_.token != token || state_ != Ready)

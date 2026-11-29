@@ -48,6 +48,11 @@
       },
       {
         "children": [],
+        "name": "operator",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
         "name": "Window menu",
         "role": "Button"
       },
@@ -246,6 +251,11 @@
       },
       {
         "children": [],
+        "name": "operator",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
         "name": "Window menu",
         "role": "Button"
       },
@@ -419,6 +429,11 @@
       },
       {
         "children": [],
+        "name": "operator",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
         "name": "Window menu",
         "role": "Button"
       },
@@ -565,6 +580,11 @@
         "children": [],
         "name": "Command palette",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "operator",
+        "role": "StaticText"
       },
       {
         "children": [],
@@ -3315,6 +3335,11 @@
       },
       {
         "children": [],
+        "name": "operator",
+        "role": "StaticText"
+      },
+      {
+        "children": [],
         "name": "Меню окна",
         "role": "Button"
       },
@@ -5254,6 +5279,11 @@
         "children": [],
         "name": "Command palette",
         "role": "Button"
+      },
+      {
+        "children": [],
+        "name": "operator",
+        "role": "StaticText"
       },
       {
         "children": [],

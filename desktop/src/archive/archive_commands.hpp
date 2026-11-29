@@ -2,7 +2,7 @@
 
 #include "commands/window_context.hpp"
 
-#include <QPointer>
+#include "archive/archive_query.hpp"
 
 namespace bacuri::vms::client
 {
@@ -10,7 +10,7 @@ class ArchiveCommands final : public QObject
 {
     Q_OBJECT
   public:
-    explicit ArchiveCommands(WindowContext& context) : context_(context) {}
+    explicit ArchiveCommands(WindowContext& context);
     ~ArchiveCommands() override;
     static void install(CommandRegistry&, ContextAccess, FeatureAccess<ArchiveCommands>);
     QString time() const
@@ -28,6 +28,7 @@ class ArchiveCommands final : public QObject
     }
     void clear();
     void cancel();
+    void verifyAccess();
 
   signals:
     void timeChanged();
@@ -40,6 +41,8 @@ class ArchiveCommands final : public QObject
     WindowContext& context_;
     QString time_;
     QVariantList marks_;
-    QPointer<QNetworkReply> read_;
+    ArchiveQuery query_;
+    QString point_, at_;
+    QVariant revision_;
 };
 } // namespace bacuri::vms::client

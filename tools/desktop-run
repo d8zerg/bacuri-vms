@@ -19,6 +19,9 @@ mkdir -p "$captures" "$exports"
 set -- -v "$captures:$captures" -e "BACURI_CAPTURE_DIRECTORY=$captures" "$@"
 if [ "$captures" != "$exports" ]; then set -- -v "$exports:$exports" "$@"; fi
 set -- -e "BACURI_EXPORT_DIRECTORY=$exports" "$@"
+if [ -S "$runtime/pulse/native" ]; then
+    set -- -v "$runtime/pulse/native:/tmp/bacuri-pulse" -e PULSE_SERVER=unix:/tmp/bacuri-pulse "$@"
+fi
 if [ -d "$runtime/at-spi" ]; then
     set -- -v "$runtime/at-spi:$runtime/at-spi:ro" "$@"
 fi

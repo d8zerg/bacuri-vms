@@ -107,7 +107,7 @@ class Site(BaseHTTPRequestHandler):
             if self.server.registration != (key, body):
                 return self.respond(409, {"code": "idempotency_conflict"})
             return self.send_body(201, "application/json", json.dumps(self.server.camera).encode(), '"opaque-tag"')
-        if self.path.startswith(point_path):
+        if self.path.startswith(point_path) or self.path == f"/api/v1/sites/{site_id}/archive-search":
             if not self.authorized():
                 return self.respond(401, {})
             if self.path == point_path + "/media-sessions":
@@ -127,10 +127,29 @@ class Site(BaseHTTPRequestHandler):
             if self.path == point_path + "/snapshot-receipts" and body.get("access_revision") == "1":
                 if body.get("width") == 320 and body.get("height") == 180 and len(body.get("sha256_rgba8","")) == 64:
                     return self.respond(200, {"receipt": "e8af2570-ef06-42f4-a70a-5831317a9e7b"})
+            if self.path == point_path + "/audio":
+                mode = body["mode"]
+                if body.get("device_id") != "device" or (mode == "talk" and (files / "deny-talk").exists()):
+                    return self.respond(403, {"code": "forbidden"})
+                if mode == "talk" and (not body.get("pcm") or "sequence" not in body or not body.get("session")):
+                    return self.respond(400, {})
+                with (files / "audio.log").open("a") as log:
+                    print(mode, body.get("sequence", ""), file=log)
+                if mode in ("listen", "archive"):
+                    return self.respond(200, {"start_us": body.get("at_us", 1000000), "pcm": b64encode(bytes(1600)).decode()})
+                return self.respond(200, {})
+            if self.path == f"/api/v1/sites/{site_id}/archive-search":
+                span = body["interval"]
+                return self.respond(200, [{"point_id": point, "coverage": [{"interval": span, "indexed": False}],
+                    "hits": [], "events": [{"at": span["start"]}, {"at": span["end"]}], "frames": [span["start"]], "next": None}])
             if self.path == point_path + "/ptz":
+                if (files / "lose-ptz-reply").exists() and body.get("command") != "stop":
+                    (files / "lost-ptz").touch()
+                    self.close_connection = True
+                    return
                 if (files / "ptz-busy").exists() and body.get("command") != "stop":
                     return self.respond(409, {"code": "camera_ptz_busy"})
-                if body.get("device_id") == "device" and body.get("command") in ("left", "stop", "preset_goto") and self.headers.get("Idempotency-Key"):
+                if body.get("device_id") == "device" and body.get("command") in ("left", "stop", "zoom_in", "preset_goto") and self.headers.get("Idempotency-Key"):
                     with (files / "ptz.log").open("a") as log:
                         print(body["command"], body.get("target", ""), file=log)
                     return self.respond(204, None)
@@ -145,8 +164,8 @@ class Site(BaseHTTPRequestHandler):
         if self.path != "/api/v1/session/desktop" or body.get("code") != "test-code":
             return self.respond(400, {})
         self.server.active = True
-        self.server.session = {"site_roles": [{"site_id": site_id, "role": "administrator" if (files / "commission-admin").exists() else "operator", "time_zone": "Europe/Moscow"}, {"site_id": second_site, "role": "viewer"}],
-                           "user_id": "00000000-0000-4000-8000-000000000002",
+        self.server.session = {"site_roles": [{"site_id": site_id, "role": "administrator" if (files / "commission-admin").exists() else "operator", "time_zone": "Europe/Berlin" if (files / "operator-controls").exists() else "Europe/Moscow"}, {"site_id": second_site, "role": "viewer"}],
+                           "user_id": "00000000-0000-4000-8000-000000000002", "username": "operator",
                            "expires_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat()}
         self.respond(201, {"token": self.server.token, "api_major": 2 if (files / "incompatible").exists() else 1, **self.server.session})
 
@@ -194,6 +213,10 @@ class Site(BaseHTTPRequestHandler):
                 return self.send_body(200, "video/mp4", self.server.init)
             if len(path) == 7 and path[5] == "parts" and path[6] in archive_ids:
                 return self.send_body(200, "video/mp4", self.server.fragments[archive_ids.index(path[6])])
+        if self.path == point_path + "/holds":
+            return self.respond(200, [])
+        if self.path == point_path + "/recording":
+            return self.respond(200, {"enabled": True, "active": getattr(self.server, "manual", False), "until_us": None})
         if self.path == point_path + "/ptz":
             actions = [{"command": "preset_goto", "target": f"position-{i}", "label": f"Position {i}"} for i in range(1, 10)]
             return self.respond(200, {"device_id": "device", "actions": actions, "inputs": [], "history": []})
@@ -212,19 +235,47 @@ class Site(BaseHTTPRequestHandler):
             query = parse_qs(urlsplit(self.path).query)
             if "end" not in query or "start" not in query:
                 return self.respond(400, {})
-            return self.respond(200, {"items": [{"state": "recorded", "interval": {"start":query["start"][0], "end":query["end"][0]}}]})
+            start, end = query["start"][0], query["end"][0]
+            if (files / "operator-controls").exists() and start.startswith("2024-10-27T00:59:59"):
+                first = datetime.fromisoformat(start)
+                states = ["recorded", "gap", "pending_catalog", "unavailable"]
+                def boundary(i):
+                    return (first + timedelta(milliseconds=i*500)).isoformat(timespec="microseconds").replace("+00:00", "Z")
+                items = [{"state": state, "interval": {"start": boundary(i), "end": boundary(i+1)}}
+                         for i, state in enumerate(states)]
+                items[0].update(time_basis="reception", uncertainty_us=150)
+                return self.respond(200, {"items": items})
+            first, last = datetime.fromisoformat(start), datetime.fromisoformat(end)
+            middle = (first + (last-first)/2).isoformat(timespec="microseconds").replace("+00:00", "Z")
+            if "cursor" not in query:
+                return self.respond(200, {"items": [{"state": "recorded", "interval": {"start": start, "end": middle},
+                    "time_basis": "reception"}], "next_cursor": "next"})
+            if query["cursor"] != ["next"]:
+                return self.respond(400, {})
+            return self.respond(200, {"items": [{"state": "recorded", "interval": {"start": middle, "end": end},
+                "time_basis": "source_clock", "uncertainty_us": "20"}]})
         if self.path == f"/api/v1/sites/{second_site}/points":
             return self.respond(200, [{"id": "second", "name": "South", "connection": "offline", "recording": "stopped"}])
         if self.path != f"/api/v1/sites/{site_id}/points":
             return self.respond(404, {})
         self.server.reads += 1
-        if self.server.reads == 2:
+        if self.server.reads == 2 and not (files / "operator-controls").exists():
             return self.respond(503, {"code": "dependency_unavailable"})
+        controls = {}
+        if (files / "operator-controls").exists():
+            controls = {"can_record": True, "audio": {"device_id": "device", "listen": True, "archive": True,
+                        "record": True, "talk": not (files / "deny-talk").exists()}}
         self.respond(200, [{
-            "id": point, "name": "Gate A", "can_preview": True, "can_snapshot": True, "can_export": True, "access_revision": "1",
-            "ptz": {"device_id": "device", "commands": ["left", "stop"]},
+            **controls, "id": point, "name": "Gate A", "can_preview": True, "can_snapshot": True, "can_export": True, "access_revision": "1",
+            "ptz": {"device_id": "device", "commands": ["left", "stop"] + (["zoom_in"] if controls else [])},
             "connection": "online", "recording": "current",
         }])
+
+    def do_PUT(self):
+        if self.authorized() and self.path == point_path + "/recording":
+            self.server.manual = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["active"]
+            return self.respond(200, {"enabled": True, "active": self.server.manual, "until_us": None})
+        return self.respond(404, {})
 
     def do_DELETE(self):
         sid = self.path.split("/")[-1]

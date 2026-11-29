@@ -3,6 +3,9 @@
 <TS version="2.1" language="en">
     <context>
         <name>CameraSetupPage</name>
+        <message><source>Replace</source><translation>Replace</translation></message>
+        <message><source>Manual</source><translation>Manual</translation></message>
+        <message><source>Profiles</source><translation>Profiles</translation></message>
         <message><source>No compatible secondary profile</source><translation>No compatible secondary profile</translation></message>
         <message><source>Previous recording · %1</source><translation>Previous recording · %1</translation></message>
         <message><source>New recording · %1</source><translation>New recording · %1</translation></message>
@@ -158,6 +161,16 @@
     </context>
     <context>
         <name>PointStatus</name>
+        <message><source>Source offline</source><translation>Source offline</translation></message>
+        <message><source>Storage full</source><translation>Storage full</translation></message>
+        <message><source>No recording policy</source><translation>No recording policy</translation></message>
+        <message><source>Waiting for event</source><translation>Waiting for event</translation></message>
+        <message><source>Outside schedule</source><translation>Outside schedule</translation></message>
+        <message><source>Waiting for manual recording</source><translation>Waiting for manual recording</translation></message>
+        <message><source>Recording disabled</source><translation>Recording disabled</translation></message>
+        <message><source>No recorder assigned</source><translation>No recorder assigned</translation></message>
+        <message><source>Pending catalog</source><translation>Pending catalog</translation></message>
+        <message><source>Recorder unavailable</source><translation>Recorder unavailable</translation></message>
         <message>
             <source>Online</source>
             <translation>Online</translation>
@@ -189,6 +202,7 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Select an interval of up to one hour.</source><translation>Select an interval of up to one hour.</translation></message>
         <message><source>Help</source><translation>Help</translation></message>
         <message><source>Window menu</source><translation>Window menu</translation></message>
         <message><source>Cameras</source><translation>Cameras</translation></message>
@@ -707,6 +721,14 @@
     </context>
     <context>
         <name>CommandPanel</name>
+        <message><source>Uncertain time</source><translation>Uncertain time</translation></message>
+        <message><source>Control: %1</source><translation>Control: %1</translation></message>
+        <message><source>Unknown</source><translation>Unknown</translation></message>
+        <message><source>Active</source><translation>Active</translation></message>
+        <message><source>Inactive</source><translation>Inactive</translation></message>
+        <message><source>Acknowledged</source><translation>Acknowledged</translation></message>
+        <message><source>Rejected</source><translation>Rejected</translation></message>
+        <message><source>Unknown outcome</source><translation>Unknown outcome</translation></message>
         <message><source>Select time</source><translation>Select time</translation></message>
         <message><source>Recordings</source><translation>Recordings</translation></message>
         <message>
@@ -894,6 +916,13 @@
     </context>
     <context>
         <name>VideoPlayerView</name>
+        <message><source>Mute audio</source><translation>Mute audio</translation></message>
+        <message><source>Listen</source><translation>Listen</translation></message>
+        <message><source>Stop recording audio</source><translation>Stop recording audio</translation></message>
+        <message><source>Record audio</source><translation>Record audio</translation></message>
+        <message><source>Hold to talk</source><translation>Hold to talk</translation></message>
+        <message><source>Stop manual recording</source><translation>Stop manual recording</translation></message>
+        <message><source>Start manual recording</source><translation>Start manual recording</translation></message>
         <message><source>Recording timeline</source><translation>Recording timeline</translation></message>
         <message><source>Recordings</source><translation>Recordings</translation></message>
         <message>
@@ -947,5 +976,24 @@
         <message><source>The site certificate is not trusted.</source><translation>The site certificate is not trusted.</translation></message>
         <message><source>Site help is unavailable. Restore the connection and try again.</source><translation>Site help is unavailable. Restore the connection and try again.</translation></message>
         <message><source>The system browser could not be opened.</source><translation>The system browser could not be opened.</translation></message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::AudioChannel</name>
+        <message><source>Audio device unavailable</source><translation>Audio device unavailable</translation></message>
+    </context>
+    <context>
+        <name>ArchiveScale</name>
+        <message><source>Recording timeline</source><translation>Recording timeline</translation></message>
+        <message><source>Recorded</source><translation>Recorded</translation></message>
+        <message><source>Recording gap</source><translation>Recording gap</translation></message>
+        <message><source>Media unavailable</source><translation>Media unavailable</translation></message>
+        <message><source>Pending catalog</source><translation>Pending catalog</translation></message>
+        <message><source>Uncertain time</source><translation>Uncertain time</translation></message>
+        <message><source>Protected interval</source><translation>Protected interval</translation></message>
+        <message><source>Analysis gap</source><translation>Analysis gap</translation></message>
+        <message><source>Indexed</source><translation>Indexed</translation></message>
+        <message><source>Event</source><translation>Event</translation></message>
+        <message><source>Motion</source><translation>Motion</translation></message>
+        <message><source>Frame</source><translation>Frame</translation></message>
     </context>
 </TS>

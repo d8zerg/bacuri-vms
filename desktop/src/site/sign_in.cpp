@@ -159,7 +159,8 @@ void SignIn::exchange(const QString& code)
             done_ = true;
             timeout_.stop();
             emit signed_in({json.value("token").toString(), json.value("user_id").toString(),
-                            json.value("site_roles").toArray(), json.value("expires_at").toString()});
+                            json.value("username").toString(), json.value("site_roles").toArray(),
+                            json.value("expires_at").toString()});
             return;
         }
         if (reply->error() == QNetworkReply::SslHandshakeFailedError)

@@ -34,6 +34,19 @@ QString WindowCommands::intervalEnd(const QString& start, const QString& id) con
         .toUTC()
         .toString(Qt::ISODateWithMs);
 }
+QString WindowCommands::localTime(const QString& stamp, bool date, bool precise) const
+{
+    if (!workspace_ || stamp.isEmpty())
+        return {};
+    const auto local =
+        QDateTime::fromString(stamp.left(19) + "Z", Qt::ISODate).toTimeZone(workspace_->timeZone(focusedCamera()));
+    if (!local.isValid())
+        return {};
+    auto result = local.toString(date ? "yyyy-MM-dd HH:mm:ss" : "HH:mm:ss");
+    if (precise && stamp.size() > 20)
+        result += stamp.mid(19, stamp.size() - 20);
+    return result + " " + local.timeZoneAbbreviation();
+}
 QString WindowCommands::now() const
 {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);

@@ -49,18 +49,21 @@ if [ "$scale" = workstation ]; then
 else
     gst-launch-1.0 -qe videotestsrc num-buffers=750 ! video/x-raw,width=320,height=180,framerate=25/1 \
         ! x264enc key-int-max=25 bframes=0 speed-preset=ultrafast ! h264parse ! mp4mux ! filesink location="$BACURI_SHELL_VIDEO"
-    export QT_SCALE_FACTOR="$scale" LIBGL_ALWAYS_SOFTWARE=1
+    if [ "$scale" = operator ]; then export QT_SCALE_FACTOR=1; else export QT_SCALE_FACTOR="$scale"; fi
+    export LIBGL_ALWAYS_SOFTWARE=1
 fi
 run() {
     if [ "$scale" = workstation ]; then "$binary" "$@"; return; fi
     xvfb-run -a -s '-screen 0 2400x1800x24' "$binary" "$@"
 }
-run productWindow
-if [ "$scale" = 1 ] || [ "$scale" = workstation ]; then run modelsAndIntents componentPreview inputLatency; fi
-run catalogAndPlayback
-if [ "$scale" = workstation ]; then run displayMetrics; fi
-python3 "$(dirname "$0")/contrast.py" "$BACURI_SHELL_REPORT"
-if [ "$scale" = 1 ]; then
+if [ "$scale" != operator ]; then
+    run productWindow
+    if [ "$scale" = 1 ] || [ "$scale" = workstation ]; then run modelsAndIntents componentPreview inputLatency; fi
+    run catalogAndPlayback
+    if [ "$scale" = workstation ]; then run displayMetrics; fi
+    python3 "$(dirname "$0")/contrast.py" "$BACURI_SHELL_REPORT"
+fi
+if [ "$scale" = 1 ] || [ "$scale" = operator ]; then
     export BACURI_TEST_CA="$temp/site.crt"
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -subj /CN=localhost \
         -addext subjectAltName=IP:127.0.0.1 -keyout "$temp/site.key" -out "$BACURI_TEST_CA" 2>/dev/null
@@ -76,6 +79,17 @@ if [ "$scale" = 1 ]; then
     for iteration in $(seq 100); do [ -s "$temp/origin" ] && break; sleep 0.05; done
     BACURI_TEST_SITE=$(cat "$temp/origin")
     export BACURI_TEST_SITE
+    if [ "$scale" = operator ]; then
+        # Exercise the native output and microphone against an isolated monitor source.
+        export PULSE_RUNTIME_PATH="$temp/pulse" PULSE_STATE_PATH="$temp/pulse-state"
+        export PULSE_SERVER="unix:$temp/pulse/native" PULSE_SOURCE=operator.monitor
+        mkdir -p "$PULSE_RUNTIME_PATH" "$PULSE_STATE_PATH"
+        pulseaudio -n --daemonize --exit-idle-time=-1 --log-target="file:$temp/pulse.log" \
+            -L "module-native-protocol-unix socket=$temp/pulse/native auth-anonymous=1" -L "module-null-sink sink_name=operator"
+        run operatorControls
+        pulseaudio --kill
+        exit
+    fi
     run commandTimes commandProfiles siteSession commandWorkflow largePalette archiveTransport
     run siteHelp cameraRegistrationRetry
     python3 "$(dirname "$0")/workspace_site.py" "$BACURI_TEST_CA" "$temp/site.key" 28444 > "$temp/other-origin" &
