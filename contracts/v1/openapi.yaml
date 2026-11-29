@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Bacuri VMS API
-  version: 1.14.0
+  version: 1.15.0
 servers:
   - url: /api/v1
 security:
@@ -3859,6 +3859,10 @@ components:
       - points
       - volume
       properties:
+        observed_at_us:
+          type: integer
+          format: int64
+          description: Site retention clock when the available intervals were read.
         revision: { type: string, pattern: '^[0-9]+$' }
         days:
           type:
@@ -4192,6 +4196,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        start: {type: string, format: date-time, description: Inclusive UTC start.}
+        end: {type: string, format: date-time, description: Exclusive UTC end.}
         actor:
           type: string
           minLength: 1
@@ -4208,6 +4214,9 @@ components:
         actor:
           type: string
           minLength: 1
+        client:
+          enum: [browser, desktop, console, null]
+          description: Authenticated client kind when recorded.
         method:
           type: string
           minLength: 1
@@ -5103,6 +5112,7 @@ components:
             record: { type: boolean }
             talk: { type: boolean }
         can_snapshot: {type: boolean, description: Native frame export is permitted with an audit receipt.}
+        can_live: {type: boolean, description: Live playback is permitted with the required privacy processing.}
         can_preview: {type: boolean, description: The point permits a live palette thumbnail.}
         can_record: { type: boolean }
         can_export: { type: boolean }

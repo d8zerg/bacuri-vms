@@ -53,7 +53,7 @@ export BACURI_PROBE_DIRECTORY="$test_dir"
 export BACURI_PREVIEW_SOCKET="$test_dir/preview.sock"
 # Each service writes its Prometheus exposition to core.prom, recorder.prom or media.prom here.
 export BACURI_METRICS_DIRECTORY="$test_dir"
-if [ "${2:-}" = recovery ] || [ "${2:-}" = retention ] || [ "${2:-}" = hold-capacity ]; then
+if [ "${2:-}" = recovery ] || [ "${2:-}" = retention ] || [ "${2:-}" = hold-capacity ] || [ "${2:-}" = desktop-administration ]; then
     fault_dir=/var/lib/bacuri-vms/fault-test
     test "$(stat -f -c %T "$fault_dir")" = tmpfs
     export BACURI_ARCHIVE_DIR="$fault_dir/archive"
@@ -94,6 +94,11 @@ case "${2:-control}" in
         export BACURI_LEGACY_RTSP_ADDRESSES=
         if [ "${BACURI_PTZ_ALLOW_RTSP:-}" = 1 ]; then export BACURI_LEGACY_RTSP_ADDRESSES="$BACURI_PTZ_HOST"; fi
         python3 -B tests/desktop/ptz_stand.py "$test_dir" ;;
+    desktop-administration)
+        export BACURI_CAMERA_CA_FILE="$BACURI_TLS_CERT"
+        export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128"
+        export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
+        python3 -B tests/desktop/administration_site.py "$test_dir" ;;
     desktop-commissioning)
         export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
         export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128${BACURI_DEVELOPMENT_CAMERA_NETWORK:+,$BACURI_DEVELOPMENT_CAMERA_NETWORK}"

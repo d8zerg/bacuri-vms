@@ -67,6 +67,16 @@ QStringList Workspace::adminSites() const
     return result;
 }
 
+QString Workspace::adminNode(const QString& site) const
+{
+    for (const auto& entry : session_.site_roles) {
+        const auto role = entry.toObject();
+        if (role.value("site_id") == site && role.value("role") == "administrator")
+            return role.value("node_id").toString();
+    }
+    return {};
+}
+
 QNetworkReply* Workspace::inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
                                            const QJsonObject& body, const QByteArray& condition)
 {
@@ -79,9 +89,10 @@ QNetworkReply* Workspace::inventoryRequest(const QString& site, const QString& p
     else {
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
         if (!condition.isEmpty())
-            req.setRawHeader(method == "PUT" ? "If-Match" : "Idempotency-Key", condition);
+            req.setRawHeader(method == "POST" && path == "cameras" ? "Idempotency-Key" : "If-Match", condition);
         const auto payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
-        reply = method == "PUT" ? network_.put(req, payload) : network_.post(req, payload);
+        reply =
+            method == "DELETE" ? network_.deleteResource(req) : network_.sendCustomRequest(req, method, payload);
     }
     boundReply(reply, 4 * 1024 * 1024);
     return reply;

@@ -1,0 +1,8 @@
+services:
+  keycloak:
+    extends:
+      file: tests/access/compose.yaml
+      service: keycloak
+    volumes:
+      - ${BACURI_ACCESS_STAND:?}/keycloak:/stand:ro
+      - ${BACURI_ACCESS_STAND:?}/keycloak/realm.json:/opt/keycloak/data/import/bacuri.json:ro

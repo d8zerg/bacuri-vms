@@ -40,7 +40,8 @@ void installShellCommands(CommandRegistry& registry)
           trigger("help")},
          {"find", "Find", "search", keys(K::Find), S::Global, P::None,
           [](const W& w) {
-              return w.navigation_->page() != Navigation::Fleet && w.navigation_->page() != Navigation::Settings &&
+              return w.navigation_->page() != Navigation::Administration &&
+                     w.navigation_->page() != Navigation::Fleet && w.navigation_->page() != Navigation::Settings &&
                      w.workspace_->signedIn() && w.workspace_->points()->count();
           },
           trigger("find")},
@@ -77,6 +78,17 @@ void installShellCommands(CommandRegistry& registry)
                       return !w.workspace_->adminSites().isEmpty() && w.navigation_->page() != Navigation::Fleet;
                   },
                   trigger("camera-setup")});
+    registry.add({"administration",
+                  "Site administration",
+                  "settings-2",
+                  {},
+                  S::Global,
+                  P::None,
+                  [](const W& w) {
+                      return !w.workspace_->adminSites().isEmpty() &&
+                             w.navigation_->page() != Navigation::Administration;
+                  },
+                  trigger("administration")});
     registry.add({"undo",
                   "Undo view change",
                   "rotate-cw",

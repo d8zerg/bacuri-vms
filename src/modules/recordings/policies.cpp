@@ -273,7 +273,7 @@ void volumes(const Request& req, Response& res, const Sessions& sessions, const 
 {
     allow(req, res, {http::verb::get, http::verb::put});
     postgresql::Database db;
-    db.exec("BEGIN");
+    db.exec(req.method() == http::verb::get ? "BEGIN ISOLATION LEVEL REPEATABLE READ" : "BEGIN");
     const auto user = authorize(db, req, sessions, site, true);
     if (req.method() == http::verb::put) {
         lock(db, site);
@@ -292,6 +292,7 @@ void volumes(const Request& req, Response& res, const Sessions& sessions, const 
     }
     auto config = db.exec(
         "SELECT days,reserve_percent,revision FROM bacuri_archive.archive_retention WHERE site_id=$1", {site});
+    const auto observed_at = std::stoll(db.exec("SELECT bacuri_archive.retention_now_us()").get(0));
     auto depths = db.exec("SELECT point_id,min(begin_utc_us),max(end_utc_us) FROM bacuri_archive.retained_blocks "
                           "WHERE site_id=$1 AND unavailable_reason IS NULL GROUP BY point_id ORDER BY point_id",
                           {site});
@@ -312,6 +313,7 @@ void volumes(const Request& req, Response& res, const Sessions& sessions, const 
     respond(res, {{"revision", config.size() ? config.get(0, 2) : "0"},
                   {"days", config.size() ? Json(std::stoi(config.get(0))) : Json(nullptr)},
                   {"reserve_percent", config.size() ? std::stoi(config.get(0, 1)) : 20},
+                  {"observed_at_us", observed_at},
                   {"volume", status.ok() ? Json::parse(out.status_json()) : Json(nullptr)},
                   {"points", points}});
 }

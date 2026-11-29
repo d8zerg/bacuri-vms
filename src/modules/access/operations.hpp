@@ -33,7 +33,7 @@ std::vector<std::string> granted_point_ids(postgresql::Database&, const std::str
                                            const std::string& action = "view", bool include_intervals = false);
 std::vector<std::string> export_point_ids(postgresql::Database&, const std::string& site, const std::string& user);
 struct ImagePermissions {
-    bool snapshot{}, preview{};
+    bool snapshot{}, preview{}, live{};
 };
 std::map<std::string, ImagePermissions> image_permissions(postgresql::QuerySession&, const std::string& site,
                                                           const std::string& user,

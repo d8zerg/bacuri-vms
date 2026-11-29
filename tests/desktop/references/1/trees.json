@@ -5568,6 +5568,22 @@
                 "children": [
                   {
                     "children": [],
+                    "name": "Site administration",
+                    "role": "Cell"
+                  },
+                  {
+                    "children": [],
+                    "name": "Change shortcut for Site administration",
+                    "role": "Button"
+                  }
+                ],
+                "name": "Site administration",
+                "role": "Row"
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
                     "name": "Undo view change",
                     "role": "Cell"
                   },
@@ -5941,6 +5957,10 @@
       {
         "name": "Change shortcut for Camera setup",
         "object": "shortcut-camera-setup"
+      },
+      {
+        "name": "Change shortcut for Site administration",
+        "object": "shortcut-administration"
       },
       {
         "name": "Change shortcut for Undo view change",

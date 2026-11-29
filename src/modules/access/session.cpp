@@ -244,8 +244,8 @@ void Sessions::issue(postgresql::Database& db, const Request& request, Response&
             "bacuri_access.browser_sessions(token_hash,user_id,expires_at,login_method,oidc_site,oidc_grant_hash) "
             "VALUES($1,$2,now()+interval '8 hours',$3,nullif($4,'')::uuid,nullif($5,''))",
             {hash, user_id, site.empty() ? "local" : "oidc", site, site.empty() ? "" : hash});
-    db.exec("INSERT INTO bacuri_access.access_audit(site_id,actor,method,action,resource) SELECT "
-            "site_id,$1::uuid::text,$2,'session.login',$1::uuid::text "
+    db.exec("INSERT INTO bacuri_access.access_audit(site_id,client,actor,method,action,resource) SELECT "
+            "site_id,'browser',$1::uuid::text,$2,'session.login',$1::uuid::text "
             "FROM bacuri_access.site_roles WHERE user_id=$1::uuid AND enabled AND ($3='' OR "
             "site_id=nullif($3,'')::uuid)",
             {user_id, site.empty() ? "local" : "oidc", site});
@@ -285,11 +285,12 @@ void Sessions::logout(const Request& request, Response& response) const
     if (desktop_client || !cookie(request).empty()) {
         try {
             auto identity = authenticate(db, request, true);
-            db.exec("INSERT INTO bacuri_access.access_audit(site_id,actor,method,action,resource) "
-                    "SELECT r.site_id,r.user_id::text,b.login_method,'session.logout',r.user_id::text FROM "
-                    "bacuri_access.browser_sessions b JOIN bacuri_access.site_roles r USING(user_id) WHERE "
-                    "b.token_hash=$1 AND r.enabled AND (b.oidc_site IS NULL OR b.oidc_site=r.site_id)",
-                    {fingerprint(key_, "session", identity.cookie)});
+            db.exec(
+                "INSERT INTO bacuri_access.access_audit(site_id,client,actor,method,action,resource) "
+                "SELECT r.site_id,b.client,r.user_id::text,b.login_method,'session.logout',r.user_id::text FROM "
+                "bacuri_access.browser_sessions b JOIN bacuri_access.site_roles r USING(user_id) WHERE "
+                "b.token_hash=$1 AND r.enabled AND (b.oidc_site IS NULL OR b.oidc_site=r.site_id)",
+                {fingerprint(key_, "session", identity.cookie)});
             db.exec("DELETE FROM bacuri_access.browser_sessions WHERE token_hash=$1",
                     {fingerprint(key_, "session", identity.cookie)});
         } catch (const Failure& error) {

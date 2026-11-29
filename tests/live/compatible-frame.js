@@ -1,4 +1,6 @@
-const [id, csrf, codec, done] = arguments;
+const [id, csrf, codec] = arguments;
+const done = arguments[arguments.length - 1];
+const captureFrame = arguments[3]?.captureFrame === true;
 (async () => {
     const peer = new RTCPeerConnection({ iceServers: [] });
     const video = document.createElement("video");
@@ -37,6 +39,7 @@ const [id, csrf, codec, done] = arguments;
                     height: f.height,
                     maximum,
                     firstFrameMs: Math.round(performance.now() - start),
+                    ...(captureFrame ? { png: canvas.toDataURL("image/png") } : {}),
                 });
             });
         });

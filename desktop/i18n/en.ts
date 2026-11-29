@@ -338,6 +338,7 @@
             <source>Case</source>
             <translation>Case</translation>
         </message>
+        <message><source>Site administration</source><translation>Site administration</translation></message>
         <message><source>Camera setup</source><translation>Camera setup</translation></message>
         <message>
             <source>Command palette</source>
@@ -995,5 +996,223 @@
         <message><source>Event</source><translation>Event</translation></message>
         <message><source>Motion</source><translation>Motion</translation></message>
         <message><source>Frame</source><translation>Frame</translation></message>
+    </context>
+    <context>
+        <name>SiteAdministrationPage</name>
+        <message><source>Site</source><translation>Site</translation></message>
+        <message><source>Administration section</source><translation>Administration section</translation></message>
+        <message><source>Users</source><translation>Users</translation></message>
+        <message><source>Resource groups</source><translation>Resource groups</translation></message>
+        <message><source>Permissions</source><translation>Permissions</translation></message>
+        <message><source>Corporate sign-in</source><translation>Corporate sign-in</translation></message>
+        <message><source>Privacy masks</source><translation>Privacy masks</translation></message>
+        <message><source>Archive storage</source><translation>Archive storage</translation></message>
+        <message><source>Node acceleration</source><translation>Node acceleration</translation></message>
+        <message><source>Access audit</source><translation>Access audit</translation></message>
+        <message><source>Refresh</source><translation>Refresh</translation></message>
+    </context>
+    <context>
+        <name>AccessForms</name>
+        <message><source>Live and archive video</source><translation>Live and archive video</translation></message>
+        <message><source>Listen to audio</source><translation>Listen to audio</translation></message>
+        <message><source>Record audio</source><translation>Record audio</translation></message>
+        <message><source>Talk to camera</source><translation>Talk to camera</translation></message>
+        <message><source>PTZ control</source><translation>PTZ control</translation></message>
+        <message><source>Protect an interval</source><translation>Protect an interval</translation></message>
+        <message><source>Export original</source><translation>Export original</translation></message>
+        <message><source>Export with masks</source><translation>Export with masks</translation></message>
+        <message><source>Control recording</source><translation>Control recording</translation></message>
+        <message><source>Configure camera</source><translation>Configure camera</translation></message>
+        <message><source>Video and PTZ</source><translation>Video and PTZ</translation></message>
+        <message><source>Site role assigned</source><translation>Site role assigned</translation></message>
+        <message><source>Site account changed</source><translation>Site account changed</translation></message>
+        <message><source>Site role removed</source><translation>Site role removed</translation></message>
+        <message><source>Point access granted</source><translation>Point access granted</translation></message>
+        <message><source>Point access changed</source><translation>Point access changed</translation></message>
+        <message><source>Point access revoked</source><translation>Point access revoked</translation></message>
+        <message><source>Recording export allowed</source><translation>Recording export allowed</translation></message>
+        <message><source>Export permission changed</source><translation>Export permission changed</translation></message>
+        <message><source>Export permission revoked</source><translation>Export permission revoked</translation></message>
+        <message><source>Permission granted</source><translation>Permission granted</translation></message>
+        <message><source>Permission changed</source><translation>Permission changed</translation></message>
+        <message><source>Permission revoked</source><translation>Permission revoked</translation></message>
+        <message><source>Group created</source><translation>Group created</translation></message>
+        <message><source>Group changed</source><translation>Group changed</translation></message>
+        <message><source>Group deleted</source><translation>Group deleted</translation></message>
+        <message><source>Point added to a group</source><translation>Point added to a group</translation></message>
+        <message><source>Point group binding changed</source><translation>Point group binding changed</translation></message>
+        <message><source>Point removed from a group</source><translation>Point removed from a group</translation></message>
+        <message><source>Privacy policy added</source><translation>Privacy policy added</translation></message>
+        <message><source>Privacy policy changed</source><translation>Privacy policy changed</translation></message>
+        <message><source>Privacy policy removed</source><translation>Privacy policy removed</translation></message>
+        <message><source>Sign-in provider added</source><translation>Sign-in provider added</translation></message>
+        <message><source>Sign-in provider changed</source><translation>Sign-in provider changed</translation></message>
+        <message><source>Sign-in provider removed</source><translation>Sign-in provider removed</translation></message>
+        <message><source>External account linked</source><translation>External account linked</translation></message>
+        <message><source>External account changed</source><translation>External account changed</translation></message>
+        <message><source>External account unlinked</source><translation>External account unlinked</translation></message>
+        <message><source>Signed in</source><translation>Signed in</translation></message>
+        <message><source>Signed out</source><translation>Signed out</translation></message>
+        <message><source>Desktop</source><translation>Desktop</translation></message>
+        <message><source>Browser</source><translation>Browser</translation></message>
+        <message><source>Local console</source><translation>Local console</translation></message>
+        <message><source>Administrator</source><translation>Administrator</translation></message>
+        <message><source>Operator</source><translation>Operator</translation></message>
+        <message><source>User</source><translation>User</translation></message>
+        <message><source>Create user</source><translation>Create user</translation></message>
+        <message><source>New group</source><translation>New group</translation></message>
+        <message><source>Disabled</source><translation>Disabled</translation></message>
+        <message><source>Points: %1</source><translation>Points: %1</translation></message>
+        <message><source>Edit %1</source><translation>Edit %1</translation></message>
+        <message><source>Grant permission</source><translation>Grant permission</translation></message>
+        <message><source>Permissions (%1)</source><translation>Permissions (%1)</translation></message>
+        <message><source>Revoke permission</source><translation>Revoke permission</translation></message>
+        <message><source>OIDC enabled</source><translation>OIDC enabled</translation></message>
+        <message><source>OIDC disabled</source><translation>OIDC disabled</translation></message>
+        <message><source>Configure provider</source><translation>Configure provider</translation></message>
+        <message><source>Link account</source><translation>Link account</translation></message>
+        <message><source>Unlink account</source><translation>Unlink account</translation></message>
+        <message><source>Filter audit</source><translation>Filter audit</translation></message>
+        <message><source>Clear filters</source><translation>Clear filters</translation></message>
+        <message><source>No matching audit records</source><translation>No matching audit records</translation></message>
+        <message><source>Earlier events (%1)</source><translation>Earlier events (%1)</translation></message>
+        <message><source>Username</source><translation>Username</translation></message>
+        <message><source>Password</source><translation>Password</translation></message>
+        <message><source>Role</source><translation>Role</translation></message>
+        <message><source>Account enabled</source><translation>Account enabled</translation></message>
+        <message><source>Save user</source><translation>Save user</translation></message>
+        <message><source>Group name</source><translation>Group name</translation></message>
+        <message><source>Save group</source><translation>Save group</translation></message>
+        <message><source>Point or group</source><translation>Point or group</translation></message>
+        <message><source>Group · %1</source><translation>Group · %1</translation></message>
+        <message><source>Permission</source><translation>Permission</translation></message>
+        <message><source>Limit to an interval</source><translation>Limit to an interval</translation></message>
+        <message><source>Start (ISO 8601 with time zone)</source><translation>Start (ISO 8601 with time zone)</translation></message>
+        <message><source>End (ISO 8601 with time zone)</source><translation>End (ISO 8601 with time zone)</translation></message>
+        <message><source>Enable OpenID Connect</source><translation>Enable OpenID Connect</translation></message>
+        <message><source>Issuer URL</source><translation>Issuer URL</translation></message>
+        <message><source>Client ID</source><translation>Client ID</translation></message>
+        <message><source>Client secret</source><translation>Client secret</translation></message>
+        <message><source>Administrator ACR</source><translation>Administrator ACR</translation></message>
+        <message><source>Save provider</source><translation>Save provider</translation></message>
+        <message><source>Corporate subject</source><translation>Corporate subject</translation></message>
+        <message><source>All users</source><translation>All users</translation></message>
+        <message><source>From (ISO 8601 with time zone)</source><translation>From (ISO 8601 with time zone)</translation></message>
+        <message><source>Until (ISO 8601 with time zone)</source><translation>Until (ISO 8601 with time zone)</translation></message>
+        <message><source>Search audit</source><translation>Search audit</translation></message>
+    </context>
+    <context>
+        <name>MaskForm</name>
+        <message><source>Observation point</source><translation>Observation point</translation></message>
+        <message><source>Live video</source><translation>Live video</translation></message>
+        <message><source>Archive</source><translation>Archive</translation></message>
+        <message><source>Thumbnail</source><translation>Thumbnail</translation></message>
+        <message><source>Export</source><translation>Export</translation></message>
+        <message><source>Drag to mask part of the frame. Without regions the selected output is blocked.</source><translation>Drag to mask part of the frame. Without regions the selected output is blocked.</translation></message>
+        <message><source>Live reference unavailable</source><translation>Live reference unavailable</translation></message>
+        <message><source>Save privacy policy</source><translation>Save privacy policy</translation></message>
+        <message><source>Enter mask coordinates</source><translation>Enter mask coordinates</translation></message>
+        <message><source>Regions (%1)</source><translation>Regions (%1)</translation></message>
+        <message><source>Remove region</source><translation>Remove region</translation></message>
+        <message><source>Left (%)</source><translation>Left (%)</translation></message>
+        <message><source>Top (%)</source><translation>Top (%)</translation></message>
+        <message><source>Right (%)</source><translation>Right (%)</translation></message>
+        <message><source>Bottom (%)</source><translation>Bottom (%)</translation></message>
+        <message><source>Add region</source><translation>Add region</translation></message>
+    </context>
+    <context>
+        <name>StorageForm</name>
+        <message><source>Affected points (%1)</source><translation>Affected points (%1)</translation></message>
+        <message><source>Unlimited</source><translation>Unlimited</translation></message>
+        <message><source>%1 days</source><translation>%1 days</translation></message>
+        <message><source>Reserve %1%</source><translation>Reserve %1%</translation></message>
+        <message><source>Storage volume</source><translation>Storage volume</translation></message>
+        <message><source>Recorder unavailable</source><translation>Recorder unavailable</translation></message>
+        <message><source>Recording stopped</source><translation>Recording stopped</translation></message>
+        <message><source>Low disk space</source><translation>Low disk space</translation></message>
+        <message><source>Volume online</source><translation>Volume online</translation></message>
+        <message><source>%1 free of %2</source><translation>%1 free of %2</translation></message>
+        <message><source>Insufficient data for a depth forecast</source><translation>Insufficient data for a depth forecast</translation></message>
+        <message><source>Estimated archive depth: %1 days</source><translation>Estimated archive depth: %1 days</translation></message>
+        <message><source>Retention policy</source><translation>Retention policy</translation></message>
+        <message><source>Applied: %1</source><translation>Applied: %1</translation></message>
+        <message><source>Edit policy</source><translation>Edit policy</translation></message>
+        <message><source>Retention period (days)</source><translation>Retention period (days)</translation></message>
+        <message><source>Disk reserve (%)</source><translation>Disk reserve (%)</translation></message>
+        <message><source>Forecast with these settings: %1 days</source><translation>Forecast with these settings: %1 days</translation></message>
+        <message><source>Unprotected recordings in these intervals may be removed:</source><translation>Unprotected recordings in these intervals may be removed:</translation></message>
+        <message><source>No catalogued recordings precede the new cutoff.</source><translation>No catalogued recordings precede the new cutoff.</translation></message>
+        <message><source>Future recordings can be kept longer. Previously removed recordings stay unavailable.</source><translation>Future recordings can be kept longer. Previously removed recordings stay unavailable.</translation></message>
+        <message><source>Apply shorter retention</source><translation>Apply shorter retention</translation></message>
+        <message><source>Save storage settings</source><translation>Save storage settings</translation></message>
+    </context>
+    <context>
+        <name>NodeForm</name>
+        <message><source>Live mask</source><translation>Live mask</translation></message>
+        <message><source>Live profile</source><translation>Live profile</translation></message>
+        <message><source>Live analysis</source><translation>Live analysis</translation></message>
+        <message><source>Export</source><translation>Export</translation></message>
+        <message><source>Archive analysis</source><translation>Archive analysis</translation></message>
+        <message><source>Keyframe</source><translation>Keyframe</translation></message>
+        <message><source>Thumbnail</source><translation>Thumbnail</translation></message>
+        <message><source>Queued</source><translation>Queued</translation></message>
+        <message><source>Running</source><translation>Running</translation></message>
+        <message><source>Waiting</source><translation>Waiting</translation></message>
+        <message><source>Completed</source><translation>Completed</translation></message>
+        <message><source>Cancelled</source><translation>Cancelled</translation></message>
+        <message><source>Failed</source><translation>Failed</translation></message>
+        <message><source>Pending</source><translation>Pending</translation></message>
+        <message><source>Detect devices</source><translation>Detect devices</translation></message>
+        <message><source>Video decoding</source><translation>Video decoding</translation></message>
+        <message><source>Video encoding</source><translation>Video encoding</translation></message>
+        <message><source>Model inference</source><translation>Model inference</translation></message>
+        <message><source>Task measurements</source><translation>Task measurements</translation></message>
+        <message><source>CPU only</source><translation>CPU only</translation></message>
+        <message><source>Excluded by policy</source><translation>Excluded by policy</translation></message>
+        <message><source>Fits the budget</source><translation>Fits the budget</translation></message>
+        <message><source>No verified GPU path</source><translation>No verified GPU path</translation></message>
+        <message><source>Budget exceeded</source><translation>Budget exceeded</translation></message>
+        <message><source>Waiting before returning to GPU</source><translation>Waiting before returning to GPU</translation></message>
+        <message><source>Device or driver changed</source><translation>Device or driver changed</translation></message>
+        <message><source>Driver reset</source><translation>Driver reset</translation></message>
+        <message><source>Device lost</source><translation>Device lost</translation></message>
+        <message><source>Encoder failure</source><translation>Encoder failure</translation></message>
+        <message><source>Encoder session limit</source><translation>Encoder session limit</translation></message>
+        <message><source>Waiting for a GPU grant to be released</source><translation>Waiting for a GPU grant to be released</translation></message>
+        <message><source>Using CPU until the next checkpoint</source><translation>Using CPU until the next checkpoint</translation></message>
+        <message><source>Capacity available</source><translation>Capacity available</translation></message>
+        <message><source>GPU reassigned to a higher-priority task</source><translation>GPU reassigned to a higher-priority task</translation></message>
+        <message><source>GPU released</source><translation>GPU released</translation></message>
+        <message><source>Automatic assignment</source><translation>Automatic assignment</translation></message>
+        <message><source>Manual assignment</source><translation>Manual assignment</translation></message>
+        <message><source>GPU: %1 · CPU: %2</source><translation>GPU: %1 · CPU: %2</translation></message>
+        <message><source>%1 · %2% time available · %3 encoder sessions free</source><translation>%1 · %2% time available · %3 encoder sessions free</translation></message>
+        <message><source>%1 memory free</source><translation>%1 memory free</translation></message>
+        <message><source>Hardware check</source><translation>Hardware check</translation></message>
+        <message><source>Not checked</source><translation>Not checked</translation></message>
+        <message><source>Measurement is stale</source><translation>Measurement is stale</translation></message>
+        <message><source>Last measurement</source><translation>Last measurement</translation></message>
+        <message><source>Cancel hardware check</source><translation>Cancel hardware check</translation></message>
+        <message><source>Check hardware</source><translation>Check hardware</translation></message>
+        <message><source>Steps</source><translation>Steps</translation></message>
+        <message><source>Applied assignments</source><translation>Applied assignments</translation></message>
+        <message><source>Configure</source><translation>Configure</translation></message>
+        <message><source>Details</source><translation>Details</translation></message>
+        <message><source>Running: %1 · %2 · %3</source><translation>Running: %1 · %2 · %3</translation></message>
+        <message><source>Acceleration mode</source><translation>Acceleration mode</translation></message>
+        <message><source>Hardware check required</source><translation>Hardware check required</translation></message>
+        <message><source>Proposed assignments</source><translation>Proposed assignments</translation></message>
+        <message><source>Preview assignments</source><translation>Preview assignments</translation></message>
+        <message><source>Apply</source><translation>Apply</translation></message>
+    </context>
+    <context>
+        <name>AdminDrawer</name>
+        <message><source>Close</source><translation>Close</translation></message>
+        <message><source>Refresh</source><translation>Refresh</translation></message>
+    </context>
+    <context>
+        <name>AdminDisclosure</name>
+        <message><source>Expanded</source><translation>Expanded</translation></message>
+        <message><source>Collapsed</source><translation>Collapsed</translation></message>
     </context>
 </TS>

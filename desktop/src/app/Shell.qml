@@ -121,14 +121,14 @@ ApplicationWindow {
             archivePlayer.open(win.workspace, id, interval)
             win.viewer?.surface.forceActiveFocus(Qt.OtherFocusReason)
         }
-        onInspectPoint: id => win.previewStream.open(win.workspace, id)
+        onInspectPoint: id => win.previewStream.open(win.workspace, id, true)
         onClosed: Qt.callLater(() => { if (!panel.visible) win.previewStream.close(); })
     }
     CameraMenu { id: radial; parent: win.contentItem; objectName: "cameraMenu"; registry: commands }
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing
+        modal: helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -185,6 +185,9 @@ ApplicationWindow {
         }
         onTriggered: id => {
             switch (id) {
+            case "administration":
+                win.openAdministration()
+                break;
             case "camera-setup":
                 win.openCameraSetup()
                 break;
@@ -273,7 +276,7 @@ ApplicationWindow {
         return workspace.points.lookup(nav.pointId);
     }
     readonly property bool overview: nav.page === Navigation.Overview
-    readonly property string section: nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
+    readonly property string section: nav.page === Navigation.Administration ? qsTr("Site administration") : nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
 
     width: 1000
     height: 720
@@ -327,6 +330,12 @@ ApplicationWindow {
         return {id: activeFocusItem?.objectName || (overview ? "windowMenu" : "back"), role: "control"}
     }
     function saveNavigation():var { return nav.save(currentFocusTarget()) }
+    function openAdministration() {
+        if (!workspace.adminSites.length) return
+        nav.push(Navigation.Administration, "", currentFocusTarget())
+        backButton.forceActiveFocus(Qt.TabFocusReason)
+        viewport.contentY = 0
+    }
     function openCameraSetup() {
         if (!workspace.adminSites.length) return
         nav.push(Navigation.Fleet, "", currentFocusTarget())
@@ -362,7 +371,7 @@ ApplicationWindow {
     Connections {
         target: win.workspace
         function onChanged() {
-            if (nav.page === Navigation.Fleet && !win.workspace.adminSites.length) nav.reset()
+            if ((nav.page === Navigation.Fleet || nav.page === Navigation.Administration) && !win.workspace.adminSites.length) nav.reset()
             if (!win.workspace.signedIn) {
                 win.overviewContent?.filterPanel.reset();
                 if (nav.containsPoint || nav.page === Navigation.Layout)
@@ -525,6 +534,7 @@ ApplicationWindow {
                             commands.invoke(commandId)
                         }
                     }
+                    WindowAction { commandId: "administration"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "camera-setup"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "settings" }
                     WindowAction { commandId: "new" }
@@ -565,6 +575,13 @@ ApplicationWindow {
                     workspace: win.workspace
                     onHelpRequested: cause => win.requestHelp("connect-camera", cause)
                 }
+            }
+            Loader {
+                id: administrationPage
+                Layout.fillWidth: true
+                active: nav.page === Navigation.Administration && win.workspace.adminSites.length > 0
+                visible: active
+                sourceComponent: SiteAdministrationPage { workspace: win.workspace }
             }
             Loader {
                 id: settingsPage
@@ -647,7 +664,7 @@ ApplicationWindow {
                                     height: Math.max(1, tile.height)
                                 }
                                 Rectangle { anchors.fill: parent; color: Tokens.canvas; visible: !tile.ready }
-                                readonly property string camera: win.workspace.state === Workspace.Ready && cell.point.can_preview && cell.point.connection === "online" ? cell.pointId : ""
+                                readonly property string camera: win.workspace.state === Workspace.Ready && (cell.point.can_live ?? cell.point.can_preview) && cell.point.connection === "online" ? cell.pointId : ""
                                 onCameraChanged: open(win.workspace, camera)
                                 Component.onCompleted: open(win.workspace, camera)
                             }
@@ -723,7 +740,7 @@ ApplicationWindow {
                 liveStream: win.displayedStream
                 liveRequested: win.liveRequested
                 siteActions: win.workspace.sessionActions
-                liveAvailable: !!win.selected?.can_preview && win.selected.connection === "online"
+                liveAvailable: !!(win.selected?.can_live ?? win.selected?.can_preview) && win.selected.connection === "online"
                 archiveAvailable: !!commands.entries.archive?.available
                 archiveLabel: commands.entries.archive?.name || ""
                 archiveTime: commands.archiveTime

@@ -138,6 +138,12 @@ export function AccessAudit({
                   <dd>{e.resource}</dd>
                   <dt>{t("audit.actor")}</dt>
                   <dd>{e.actor}</dd>
+                  {e.client && (
+                    <>
+                      <dt>{t("audit.client")}</dt>
+                      <dd>{t(`audit.client.${e.client}`)}</dd>
+                    </>
+                  )}
                   <dt>{t("audit.method")}</dt>
                   <dd>{e.method}</dd>
                 </dl>

@@ -338,6 +338,7 @@
             <source>Case</source>
             <translation>Дело</translation>
         </message>
+        <message><source>Site administration</source><translation>Администрирование площадки</translation></message>
         <message><source>Camera setup</source><translation>Настройка камер</translation></message>
         <message>
             <source>Command palette</source>
@@ -995,5 +996,223 @@
         <message><source>Event</source><translation>Событие</translation></message>
         <message><source>Motion</source><translation>Движение</translation></message>
         <message><source>Frame</source><translation>Кадр</translation></message>
+    </context>
+    <context>
+        <name>SiteAdministrationPage</name>
+        <message><source>Site</source><translation>Площадка</translation></message>
+        <message><source>Administration section</source><translation>Раздел администрирования</translation></message>
+        <message><source>Users</source><translation>Пользователи</translation></message>
+        <message><source>Resource groups</source><translation>Группы ресурсов</translation></message>
+        <message><source>Permissions</source><translation>Права доступа</translation></message>
+        <message><source>Corporate sign-in</source><translation>Корпоративный вход</translation></message>
+        <message><source>Privacy masks</source><translation>Маски приватности</translation></message>
+        <message><source>Archive storage</source><translation>Хранение архива</translation></message>
+        <message><source>Node acceleration</source><translation>Ускорение на узле</translation></message>
+        <message><source>Access audit</source><translation>Аудит доступа</translation></message>
+        <message><source>Refresh</source><translation>Обновить</translation></message>
+    </context>
+    <context>
+        <name>AccessForms</name>
+        <message><source>Live and archive video</source><translation>Эфир и архив</translation></message>
+        <message><source>Listen to audio</source><translation>Прослушивание звука</translation></message>
+        <message><source>Record audio</source><translation>Запись звука</translation></message>
+        <message><source>Talk to camera</source><translation>Говорить через камеру</translation></message>
+        <message><source>PTZ control</source><translation>Управление PTZ</translation></message>
+        <message><source>Protect an interval</source><translation>Защита интервала</translation></message>
+        <message><source>Export original</source><translation>Экспорт оригинала</translation></message>
+        <message><source>Export with masks</source><translation>Экспорт с масками</translation></message>
+        <message><source>Control recording</source><translation>Управление записью</translation></message>
+        <message><source>Configure camera</source><translation>Настройка камеры</translation></message>
+        <message><source>Video and PTZ</source><translation>Видео и PTZ</translation></message>
+        <message><source>Site role assigned</source><translation>Назначена роль на площадке</translation></message>
+        <message><source>Site account changed</source><translation>Изменена учётная запись на площадке</translation></message>
+        <message><source>Site role removed</source><translation>Удалена роль на площадке</translation></message>
+        <message><source>Point access granted</source><translation>Открыт доступ к точке</translation></message>
+        <message><source>Point access changed</source><translation>Изменён доступ к точке</translation></message>
+        <message><source>Point access revoked</source><translation>Отозван доступ к точке</translation></message>
+        <message><source>Recording export allowed</source><translation>Разрешён экспорт записи</translation></message>
+        <message><source>Export permission changed</source><translation>Изменено разрешение на экспорт</translation></message>
+        <message><source>Export permission revoked</source><translation>Отозвано разрешение на экспорт</translation></message>
+        <message><source>Permission granted</source><translation>Выдано разрешение</translation></message>
+        <message><source>Permission changed</source><translation>Изменено разрешение</translation></message>
+        <message><source>Permission revoked</source><translation>Отозвано разрешение</translation></message>
+        <message><source>Group created</source><translation>Создана группа</translation></message>
+        <message><source>Group changed</source><translation>Изменена группа</translation></message>
+        <message><source>Group deleted</source><translation>Удалена группа</translation></message>
+        <message><source>Point added to a group</source><translation>Точка добавлена в группу</translation></message>
+        <message><source>Point group binding changed</source><translation>Изменена привязка точки к группе</translation></message>
+        <message><source>Point removed from a group</source><translation>Точка удалена из группы</translation></message>
+        <message><source>Privacy policy added</source><translation>Добавлена политика приватности</translation></message>
+        <message><source>Privacy policy changed</source><translation>Изменена политика приватности</translation></message>
+        <message><source>Privacy policy removed</source><translation>Удалена политика приватности</translation></message>
+        <message><source>Sign-in provider added</source><translation>Добавлен провайдер входа</translation></message>
+        <message><source>Sign-in provider changed</source><translation>Изменён провайдер входа</translation></message>
+        <message><source>Sign-in provider removed</source><translation>Удалён провайдер входа</translation></message>
+        <message><source>External account linked</source><translation>Привязана внешняя учётная запись</translation></message>
+        <message><source>External account changed</source><translation>Изменена внешняя учётная запись</translation></message>
+        <message><source>External account unlinked</source><translation>Отвязана внешняя учётная запись</translation></message>
+        <message><source>Signed in</source><translation>Вход в систему</translation></message>
+        <message><source>Signed out</source><translation>Выход из системы</translation></message>
+        <message><source>Desktop</source><translation>Десктоп</translation></message>
+        <message><source>Browser</source><translation>Браузер</translation></message>
+        <message><source>Local console</source><translation>Локальная консоль</translation></message>
+        <message><source>Administrator</source><translation>Администратор</translation></message>
+        <message><source>Operator</source><translation>Оператор</translation></message>
+        <message><source>User</source><translation>Пользователь</translation></message>
+        <message><source>Create user</source><translation>Создать пользователя</translation></message>
+        <message><source>New group</source><translation>Новая группа</translation></message>
+        <message><source>Disabled</source><translation>Отключён</translation></message>
+        <message><source>Points: %1</source><translation>Точек: %1</translation></message>
+        <message><source>Edit %1</source><translation>Изменить %1</translation></message>
+        <message><source>Grant permission</source><translation>Выдать право</translation></message>
+        <message><source>Permissions (%1)</source><translation>Выданные права (%1)</translation></message>
+        <message><source>Revoke permission</source><translation>Отозвать право</translation></message>
+        <message><source>OIDC enabled</source><translation>OIDC включён</translation></message>
+        <message><source>OIDC disabled</source><translation>OIDC выключен</translation></message>
+        <message><source>Configure provider</source><translation>Настроить провайдера</translation></message>
+        <message><source>Link account</source><translation>Привязать учётную запись</translation></message>
+        <message><source>Unlink account</source><translation>Удалить привязку</translation></message>
+        <message><source>Filter audit</source><translation>Фильтры</translation></message>
+        <message><source>Clear filters</source><translation>Сбросить фильтры</translation></message>
+        <message><source>No matching audit records</source><translation>Записей по этим условиям нет</translation></message>
+        <message><source>Earlier events (%1)</source><translation>Предыдущие события (%1)</translation></message>
+        <message><source>Username</source><translation>Имя пользователя</translation></message>
+        <message><source>Password</source><translation>Пароль</translation></message>
+        <message><source>Role</source><translation>Роль</translation></message>
+        <message><source>Account enabled</source><translation>Учётная запись активна</translation></message>
+        <message><source>Save user</source><translation>Сохранить пользователя</translation></message>
+        <message><source>Group name</source><translation>Название группы</translation></message>
+        <message><source>Save group</source><translation>Сохранить группу</translation></message>
+        <message><source>Point or group</source><translation>Точка или группа</translation></message>
+        <message><source>Group · %1</source><translation>Группа · %1</translation></message>
+        <message><source>Permission</source><translation>Право доступа</translation></message>
+        <message><source>Limit to an interval</source><translation>Ограничить интервалом</translation></message>
+        <message><source>Start (ISO 8601 with time zone)</source><translation>Начало (ISO 8601 с часовым поясом)</translation></message>
+        <message><source>End (ISO 8601 with time zone)</source><translation>Конец (ISO 8601 с часовым поясом)</translation></message>
+        <message><source>Enable OpenID Connect</source><translation>Включить OpenID Connect</translation></message>
+        <message><source>Issuer URL</source><translation>URL издателя</translation></message>
+        <message><source>Client ID</source><translation>ID клиента</translation></message>
+        <message><source>Client secret</source><translation>Секрет клиента</translation></message>
+        <message><source>Administrator ACR</source><translation>ACR администратора</translation></message>
+        <message><source>Save provider</source><translation>Сохранить провайдера</translation></message>
+        <message><source>Corporate subject</source><translation>Идентификатор учётной записи (sub)</translation></message>
+        <message><source>All users</source><translation>Все пользователи</translation></message>
+        <message><source>From (ISO 8601 with time zone)</source><translation>С (ISO 8601 с часовым поясом)</translation></message>
+        <message><source>Until (ISO 8601 with time zone)</source><translation>До (ISO 8601 с часовым поясом)</translation></message>
+        <message><source>Search audit</source><translation>Найти записи</translation></message>
+    </context>
+    <context>
+        <name>MaskForm</name>
+        <message><source>Observation point</source><translation>Точка наблюдения</translation></message>
+        <message><source>Live video</source><translation>Эфир</translation></message>
+        <message><source>Archive</source><translation>Архив</translation></message>
+        <message><source>Thumbnail</source><translation>Миниатюра</translation></message>
+        <message><source>Export</source><translation>Экспорт</translation></message>
+        <message><source>Drag to mask part of the frame. Without regions the selected output is blocked.</source><translation>Выделите область маски на кадре. Без выделенных областей выбранный выход блокируется целиком.</translation></message>
+        <message><source>Live reference unavailable</source><translation>Кадр из эфира недоступен</translation></message>
+        <message><source>Save privacy policy</source><translation>Сохранить маску</translation></message>
+        <message><source>Enter mask coordinates</source><translation>Ввести координаты области</translation></message>
+        <message><source>Regions (%1)</source><translation>Области (%1)</translation></message>
+        <message><source>Remove region</source><translation>Удалить область</translation></message>
+        <message><source>Left (%)</source><translation>Слева (%)</translation></message>
+        <message><source>Top (%)</source><translation>Сверху (%)</translation></message>
+        <message><source>Right (%)</source><translation>Справа (%)</translation></message>
+        <message><source>Bottom (%)</source><translation>Снизу (%)</translation></message>
+        <message><source>Add region</source><translation>Добавить область</translation></message>
+    </context>
+    <context>
+        <name>StorageForm</name>
+        <message><source>Affected points (%1)</source><translation>Затронутые точки (%1)</translation></message>
+        <message><source>Unlimited</source><translation>Без ограничения</translation></message>
+        <message><source>%1 days</source><translation>%1 дн.</translation></message>
+        <message><source>Reserve %1%</source><translation>Резерв %1%</translation></message>
+        <message><source>Storage volume</source><translation>Том архива</translation></message>
+        <message><source>Recorder unavailable</source><translation>Рекордер недоступен</translation></message>
+        <message><source>Recording stopped</source><translation>Запись остановлена</translation></message>
+        <message><source>Low disk space</source><translation>Мало места на томе</translation></message>
+        <message><source>Volume online</source><translation>Том доступен</translation></message>
+        <message><source>%1 free of %2</source><translation>Свободно %1 из %2</translation></message>
+        <message><source>Insufficient data for a depth forecast</source><translation>Недостаточно данных для прогноза глубины</translation></message>
+        <message><source>Estimated archive depth: %1 days</source><translation>Прогноз глубины архива: %1 дн.</translation></message>
+        <message><source>Retention policy</source><translation>Политика хранения</translation></message>
+        <message><source>Applied: %1</source><translation>На томе: %1</translation></message>
+        <message><source>Edit policy</source><translation>Изменить</translation></message>
+        <message><source>Retention period (days)</source><translation>Срок хранения (дни)</translation></message>
+        <message><source>Disk reserve (%)</source><translation>Резерв тома (%)</translation></message>
+        <message><source>Forecast with these settings: %1 days</source><translation>Прогноз с новыми настройками: %1 дн.</translation></message>
+        <message><source>Unprotected recordings in these intervals may be removed:</source><translation>Незащищённые записи в этих интервалах могут быть удалены:</translation></message>
+        <message><source>No catalogued recordings precede the new cutoff.</source><translation>В каталоге нет записей старше нового срока.</translation></message>
+        <message><source>Future recordings can be kept longer. Previously removed recordings stay unavailable.</source><translation>Новые записи можно будет хранить дольше. Удалённые записи не восстановятся.</translation></message>
+        <message><source>Apply shorter retention</source><translation>Применить сокращённый срок</translation></message>
+        <message><source>Save storage settings</source><translation>Сохранить настройки хранения</translation></message>
+    </context>
+    <context>
+        <name>NodeForm</name>
+        <message><source>Live mask</source><translation>Маска эфира</translation></message>
+        <message><source>Live profile</source><translation>Профиль эфира</translation></message>
+        <message><source>Live analysis</source><translation>Анализ эфира</translation></message>
+        <message><source>Export</source><translation>Экспорт</translation></message>
+        <message><source>Archive analysis</source><translation>Анализ архива</translation></message>
+        <message><source>Keyframe</source><translation>Ключевой кадр</translation></message>
+        <message><source>Thumbnail</source><translation>Миниатюра</translation></message>
+        <message><source>Queued</source><translation>В очереди</translation></message>
+        <message><source>Running</source><translation>Выполняется</translation></message>
+        <message><source>Waiting</source><translation>Ожидание</translation></message>
+        <message><source>Completed</source><translation>Завершено</translation></message>
+        <message><source>Cancelled</source><translation>Отменено</translation></message>
+        <message><source>Failed</source><translation>Ошибка</translation></message>
+        <message><source>Pending</source><translation>Ожидает запуска</translation></message>
+        <message><source>Detect devices</source><translation>Поиск устройств</translation></message>
+        <message><source>Video decoding</source><translation>Декодирование видео</translation></message>
+        <message><source>Video encoding</source><translation>Кодирование видео</translation></message>
+        <message><source>Model inference</source><translation>Выполнение моделей</translation></message>
+        <message><source>Task measurements</source><translation>Измерение задач</translation></message>
+        <message><source>CPU only</source><translation>Только CPU</translation></message>
+        <message><source>Excluded by policy</source><translation>Не выбрана в настройках</translation></message>
+        <message><source>Fits the budget</source><translation>В пределах бюджета</translation></message>
+        <message><source>No verified GPU path</source><translation>Нет проверенного пути на GPU</translation></message>
+        <message><source>Budget exceeded</source><translation>Превышен бюджет</translation></message>
+        <message><source>Waiting before returning to GPU</source><translation>Пауза перед возвратом на GPU</translation></message>
+        <message><source>Device or driver changed</source><translation>Устройство или драйвер изменились</translation></message>
+        <message><source>Driver reset</source><translation>Сброс драйвера</translation></message>
+        <message><source>Device lost</source><translation>Потеря устройства</translation></message>
+        <message><source>Encoder failure</source><translation>Ошибка кодера</translation></message>
+        <message><source>Encoder session limit</source><translation>Исчерпан лимит сессий кодера</translation></message>
+        <message><source>Waiting for a GPU grant to be released</source><translation>Ожидает освобождения GPU</translation></message>
+        <message><source>Using CPU until the next checkpoint</source><translation>На CPU до следующей контрольной точки</translation></message>
+        <message><source>Capacity available</source><translation>Ресурсы доступны</translation></message>
+        <message><source>GPU reassigned to a higher-priority task</source><translation>GPU передан более приоритетной задаче</translation></message>
+        <message><source>GPU released</source><translation>GPU освобождён</translation></message>
+        <message><source>Automatic assignment</source><translation>Автоматическое назначение</translation></message>
+        <message><source>Manual assignment</source><translation>Ручное назначение</translation></message>
+        <message><source>GPU: %1 · CPU: %2</source><translation>На GPU: %1 · на CPU: %2</translation></message>
+        <message><source>%1 · %2% time available · %3 encoder sessions free</source><translation>%1 · доступно %2% времени · свободно сеансов кодера: %3</translation></message>
+        <message><source>%1 memory free</source><translation>Свободно памяти: %1</translation></message>
+        <message><source>Hardware check</source><translation>Проверка оборудования</translation></message>
+        <message><source>Not checked</source><translation>Проверка не выполнялась</translation></message>
+        <message><source>Measurement is stale</source><translation>Замер устарел</translation></message>
+        <message><source>Last measurement</source><translation>Последний замер</translation></message>
+        <message><source>Cancel hardware check</source><translation>Отменить проверку</translation></message>
+        <message><source>Check hardware</source><translation>Проверить оборудование</translation></message>
+        <message><source>Steps</source><translation>Ход проверки</translation></message>
+        <message><source>Applied assignments</source><translation>Применённые назначения</translation></message>
+        <message><source>Configure</source><translation>Настроить</translation></message>
+        <message><source>Details</source><translation>Подробности</translation></message>
+        <message><source>Running: %1 · %2 · %3</source><translation>В работе: %1 · %2 · %3</translation></message>
+        <message><source>Acceleration mode</source><translation>Режим ускорения</translation></message>
+        <message><source>Hardware check required</source><translation>Требуется проверка оборудования</translation></message>
+        <message><source>Proposed assignments</source><translation>Предлагаемые назначения</translation></message>
+        <message><source>Preview assignments</source><translation>Проверить назначения</translation></message>
+        <message><source>Apply</source><translation>Применить</translation></message>
+    </context>
+    <context>
+        <name>AdminDrawer</name>
+        <message><source>Close</source><translation>Закрыть</translation></message>
+        <message><source>Refresh</source><translation>Обновить</translation></message>
+    </context>
+    <context>
+        <name>AdminDisclosure</name>
+        <message><source>Expanded</source><translation>Развёрнуто</translation></message>
+        <message><source>Collapsed</source><translation>Свёрнуто</translation></message>
     </context>
 </TS>

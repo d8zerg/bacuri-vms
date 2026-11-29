@@ -5,9 +5,9 @@
 
 reference:
   # Revision of the public contracts the register was reconciled with.
-  api_version: 1.14.0
+  api_version: 1.15.0
   contracts:
-    contracts/v1/openapi.yaml: 7b333db554f62267ee08325defd69c5230cbebf6b57f213b5940cfc495104512
+    contracts/v1/openapi.yaml: 6c228df6f2f832a40f181edf42e4a8e9fd62e17a1939aa2732b6e7438fe460ff
     contracts/v1/alerts.schema.yaml: 02cfa6ca964a90f60bc6e4c282981010bf7dc09d07c3d009c641af83d82870b7
     contracts/v1/errors.yaml: 53c1575bb6d61d6c91e149c594f7eb0c70052fec3cfb918e61e93e83c25550a2
 
@@ -256,6 +256,7 @@ console:
 # platform steps, operations, the web route of the same function, the planned test and the acceptance material.
 scenarios:
   node-acceleration-probe:
+    status: ready
     function: operations
     area: administration
     role: administrator
@@ -270,6 +271,7 @@ scenarios:
     test: desktop/administration/node-acceleration-probe
     material: Light and dark EN and RU views of running, cancelled and failed checks including reduced motion
   node-acceleration-settings:
+    status: ready
     function: operations
     area: administration
     role: administrator
@@ -343,6 +345,7 @@ scenarios:
     test: desktop/session/sign-out
     material: Media session release times and audit records
   identity-provider-settings:
+    status: ready
     function: identity
     area: administration
     role: administrator
@@ -357,6 +360,7 @@ scenarios:
     test: desktop/access/identity-provider
     material: Configuration revision and audit record
   identity-external-binding:
+    status: ready
     function: identity
     area: administration
     role: administrator
@@ -373,6 +377,7 @@ scenarios:
 
   # Access administration
   access-users:
+    status: ready
     function: access
     area: administration
     role: administrator
@@ -387,6 +392,7 @@ scenarios:
     test: desktop/access/users
     material: Audit records and the state read from the web client
   access-resource-groups:
+    status: ready
     function: access
     area: administration
     role: administrator
@@ -401,6 +407,7 @@ scenarios:
     test: desktop/access/resource-groups
     material: Group revision and the resulting point list of an operator
   access-grants:
+    status: ready
     function: access
     area: administration
     role: administrator
@@ -415,6 +422,7 @@ scenarios:
     test: desktop/access/grants
     material: Revocation timing, audit records, screenshots of the closed media
   access-privacy:
+    status: ready
     function: access
     area: administration
     role: administrator
@@ -429,6 +437,7 @@ scenarios:
     test: desktop/access/privacy
     material: Frames with the mask in every view
   access-audit:
+    status: ready
     function: access
     area: administration
     role: administrator
@@ -547,6 +556,7 @@ scenarios:
     test: desktop/fleet/recording-policies
     material: Frames and sound at the schedule and pre-event bounds
   recording-storage:
+    status: ready
     function: recording
     area: administration
     role: administrator

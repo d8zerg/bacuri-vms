@@ -1,6 +1,7 @@
 #pragma once
 
 #include "administration/camera_setup.hpp"
+#include "administration/site_administration.hpp"
 #include "export/export_jobs.hpp"
 #include "archive/archive_player.hpp"
 #include "archive/archive_timeline.hpp"
@@ -9,6 +10,11 @@
 
 namespace bacuri::vms::client
 {
+struct SiteAdministrationType {
+    Q_GADGET
+    QML_FOREIGN(SiteAdministration)
+    QML_NAMED_ELEMENT(SiteAdministration)
+};
 struct CameraSetupType {
     Q_GADGET
     QML_FOREIGN(CameraSetup)

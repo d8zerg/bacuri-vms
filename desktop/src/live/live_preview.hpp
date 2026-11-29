@@ -12,6 +12,7 @@ class LivePreview : public QQuickItem
     Q_OBJECT
     Q_PROPERTY(QString point READ point NOTIFY changed FINAL)
     Q_PROPERTY(bool ready READ ready NOTIFY changed FINAL)
+    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY changed FINAL)
     Q_PROPERTY(QQuickItem* surface MEMBER surface_ REQUIRED FINAL)
     Q_PROPERTY(bool preferMain MEMBER preferMain_ FINAL)
   public:
@@ -25,13 +26,19 @@ class LivePreview : public QQuickItem
     {
         return ready_;
     }
-    Q_INVOKABLE void open(QObject* site, const QString& id);
+    QSize frameSize() const
+    {
+        return frameSize_;
+    }
+    Q_INVOKABLE void open(QObject* site, const QString& id, bool thumbnail = false);
     Q_INVOKABLE void close();
     QJsonObject report() const;
   signals:
     void changed();
 
   private:
+    bool permitted(const QVariantMap& point) const;
+    bool thumbnail_{};
     void negotiate(const QString& codec);
     void tick();
     void start(SiteAccess* site, const QString& id, DecoderChoice decoder);
@@ -40,6 +47,7 @@ class LivePreview : public QQuickItem
     bool preferMain_{true};
     QMetaObject::Connection rights_, state_;
     QString point_, session_;
+    QSize frameSize_;
     QVariant revision_;
     quint64 generation_{};
     std::unique_ptr<StreamGroup> playback_;

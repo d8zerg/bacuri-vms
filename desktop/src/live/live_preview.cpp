@@ -52,15 +52,25 @@ void LivePreview::close()
         workspace_->releaseMedia(session_);
     session_.clear();
     point_.clear();
+    frameSize_ = {};
     sent_ = false;
     ready_ = false;
     emit changed();
 }
-void LivePreview::open(QObject* site, const QString& id)
+bool LivePreview::permitted(const QVariantMap& point) const
+{
+    return point.value("can_live", point.value("can_preview")).toBool() &&
+           (!thumbnail_ || point.value("can_preview").toBool());
+}
+void LivePreview::open(QObject* site, const QString& id, bool thumbnail)
 {
     auto* workspace = qobject_cast<SiteAccess*>(site);
-    if (id == point_ && workspace == workspace_)
+    thumbnail_ = thumbnail;
+    if (id == point_ && workspace == workspace_) {
+        if (workspace && !permitted(workspace->point(id)))
+            close();
         return;
+    }
     start(workspace, id, DecoderChoice::automatic);
 }
 void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice decoder)
@@ -71,15 +81,15 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
         return;
     decoder_ = decoder;
     const auto point = workspace->point(id);
-    if (!point.value("can_preview").toBool() || point.value("connection") != "online")
+    if (!permitted(point) || point.value("connection") != "online")
         return;
     workspace_ = workspace;
     point_ = id;
     revision_ = point.value("access_revision");
     auto verify = [this] {
         const auto row = workspace_->point(point_);
-        if (!workspace_->ready() || !row.value("can_preview").toBool() ||
-            row.value("access_revision") != revision_ || row.value("connection") != "online")
+        if (!workspace_->ready() || !permitted(row) || row.value("access_revision") != revision_ ||
+            row.value("connection") != "online")
             close();
     };
     rights_ = connect(workspace, &SiteAccess::pointsChanged, this, verify);
@@ -124,7 +134,9 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
                 guard->expiry_.setSingleShot(true);
                 connect(&guard->expiry_, &QTimer::timeout, guard, &LivePreview::close);
                 guard->expiry_.start(int(std::min<qint64>(remaining, INT_MAX)));
-                guard->negotiate(obj.value("video").toObject().value("codec").toString());
+                const auto video = obj.value("video").toObject();
+                guard->frameSize_ = {video.value("width").toInt(), video.value("height").toInt()};
+                guard->negotiate(video.value("codec").toString());
             });
     emit changed();
 }

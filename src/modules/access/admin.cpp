@@ -279,7 +279,8 @@ bool administration(const Request& req, Response& res, const Sessions& sessions,
             throw Failure{ErrorCode::precondition_required};
         if (req["If-Match"] != tag)
             throw Failure{ErrorCode::precondition_failed};
-        db.exec("SELECT set_config('bacuri.actor',$1,true),set_config('bacuri.auth',login_method,true) FROM "
+        db.exec("SELECT set_config('bacuri.actor',$1,true),set_config('bacuri.auth',login_method,true),"
+                "set_config('bacuri.client',client,true) FROM "
                 "bacuri_access.browser_sessions WHERE token_hash=$2",
                 {who.user, fingerprint(key, "session", who.cookie)});
     }
@@ -329,15 +330,27 @@ bool administration(const Request& req, Response& res, const Sessions& sessions,
         value = privacy(db, req, site, id);
     else {
         allow(req, res, {http::verb::post});
-        auto query = object_body(req, {"actor", "resource"});
+        auto query = object_body(req, {"actor", "resource", "start", "end"});
         const auto actor = query.contains("actor") ? string_field(query, "actor", 128) : "";
         const auto target = query.contains("resource") ? string_field(query, "resource", 256) : "";
+        const auto start = query.contains("start") ? string_field(query, "start", 32) : "";
+        const auto end = query.contains("end") ? string_field(query, "end", 32) : "";
+        std::optional<std::int64_t> first, last;
+        if (!start.empty())
+            first = parse_utc(start);
+        if (!end.empty())
+            last = parse_utc(end);
+        require(!first || !last || *first < *last);
         value = list(db.exec(
             "SELECT jsonb_build_object('id',id,'actor',actor,'method',method,'action',action,"
-            "'resource',resource,'recorded_at',recorded_at) FROM bacuri_access.access_audit WHERE site_id=$1 "
+            "'resource',resource,'recorded_at',recorded_at,'client',coalesce(client,CASE WHEN method IN "
+            "('browser','desktop','console') THEN method END)) FROM bacuri_access.access_audit WHERE site_id=$1 "
             "AND ($2='' OR actor=$2) AND ($3='' OR resource=$3 OR "
-            "$3=ANY(string_to_array(resource,'/'))) ORDER BY recorded_at DESC,id DESC LIMIT 200",
-            {site, actor, target}));
+            "$3=ANY(string_to_array(resource,'/'))) AND (nullif($4,'')::timestamptz IS NULL OR "
+            "recorded_at>=nullif($4,'')::timestamptz) "
+            "AND (nullif($5,'')::timestamptz IS NULL OR recorded_at<nullif($5,'')::timestamptz) "
+            "ORDER BY recorded_at DESC,id DESC LIMIT 200",
+            {site, actor, target, start, end}));
     }
     auto version = scope_revision(db, site);
     db.exec("COMMIT");

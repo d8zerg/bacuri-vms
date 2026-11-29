@@ -113,6 +113,13 @@ struct Provider {
         return "&client_id=" + encode(client) + "&client_secret=" + encode(secret);
     }
 };
+void verify_metadata(const std::string& issuer)
+{
+    const auto metadata = fetch(issuer + "/.well-known/openid-configuration");
+    if (metadata.value("issuer", Json{}) != issuer ||
+        metadata.value("authorization_endpoint", Json{}) != issuer + "/protocol/openid-connect/auth")
+        throw Failure{ErrorCode::identity_unavailable};
+}
 Provider provider(postgresql::Database& db, const std::string& site, const Key& key)
 {
     auto r = db.exec("SELECT issuer,client_id,sealed_secret,admin_acr FROM bacuri_access.identity_providers WHERE "
@@ -211,6 +218,8 @@ void configure_provider(postgresql::QuerySession& db, const Key& key, const std:
     if (!valid_field(issuer, 1024) || !valid_field(client, 128) || !valid_field(acr, 128) || !issuer_url(issuer) ||
         acr == "0" || acr == "1" || (settings.client_secret && !valid_field(*settings.client_secret, 2048)))
         throw Failure{ErrorCode::invalid_request};
+    if (enabled)
+        verify_metadata(issuer);
     std::string secret;
     if (settings.client_secret)
         secret = seal(key, "oidc-provider/" + site, *settings.client_secret);
@@ -277,10 +286,7 @@ void Sessions::corporate(const Request& req, Response& res, std::string_view pat
     auto config = provider(db, site, key_);
     const auto redirect = origin_ + "/api/v1/session/oidc/callback";
     if (path == "start") {
-        auto metadata = fetch(config.issuer + "/.well-known/openid-configuration");
-        if (metadata.value("issuer", "") != config.issuer ||
-            metadata.value("authorization_endpoint", "") != config.endpoint("auth"))
-            throw Failure{ErrorCode::identity_unavailable};
+        verify_metadata(config.issuer);
         const auto state = token(), browser = token(), verifier = token(), nonce = token();
         db.exec("DELETE FROM bacuri_access.oidc_requests WHERE expires_at<=now()");
         db.exec("INSERT INTO bacuri_access.oidc_requests VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')",

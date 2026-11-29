@@ -1,4 +1,5 @@
 #include "administration/camera_setup.hpp"
+#include "administration/site_administration.hpp"
 #include "app/navigation.hpp"
 #include "app/server_directory.hpp"
 #include "archive/archive_player.hpp"
@@ -1561,6 +1562,343 @@ class ShellTest : public QObject
         QVERIFY(player && button && button->isEnabled() && QMetaObject::invokeMethod(button, "click"));
         QVERIFY(QTest::qWaitFor([&] { return player->playbackState() == ArchivePlayer::Unavailable; }));
         QVERIFY(!item(window->contentItem(), "confirmRecording")->isEnabled());
+    }
+
+    void siteAdministration()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        const QString address = "https://localhost:8443";
+        const SignInOptions options{QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45};
+        auto readFile = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString{};
+        };
+        const auto stage = [&](const QString& name, bool wait = true) {
+            QFile marker(shared.filePath(name));
+            if (!marker.open(QFile::WriteOnly))
+                return false;
+            marker.close();
+            return !wait || QTest::qWaitFor([&] { return shared.exists(name + "-ok"); }, 60000);
+        };
+        WindowGroup windows(options, false);
+        auto* window = windows.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* prefs =
+            windows.engine().singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences");
+        prefs->setLanguage("ru");
+        auto* workspace = window->property("workspace").value<Workspace*>();
+        workspace->signIn(address);
+        QVERIFY(QTest::qWaitFor([&] { return workspace->ready(); }, 45000));
+        auto* registry = window->findChild<WindowCommands*>("commandRegistry");
+        registry->invoke("administration");
+        auto* admin = window->findChild<SiteAdministration*>("siteAdministration");
+        auto* root = window->contentItem();
+        auto* page = item(root, "siteAdministrationPage");
+        QVERIFY(admin && page);
+        const auto ready = [&] {
+            return QTest::qWaitFor([&] { return !admin->busy(); }, 12000) && admin->editable() &&
+                   admin->cause().isEmpty();
+        };
+        const auto section = [&](const QString& name) { return page->setProperty("section", name) && ready(); };
+        const auto cardsAligned = [&](const char* leftName, const char* rightName) {
+            const auto* left = item(root, leftName, true);
+            const auto* right = item(root, rightName, true);
+            return left && right && left->width() > 0 && right->x() >= left->x() + left->width() &&
+                   left->y() == right->y() && left->height() > 0 && left->height() == right->height();
+        };
+        const auto setText = [&](const char* name, const QString& text) {
+            auto* field = item(root, name, true);
+            return field && field->setProperty("text", text);
+        };
+        const auto click = [&](const char* name) {
+            auto* b = item(root, name, true);
+            return b && b->isEnabled() && QMetaObject::invokeMethod(b, "click");
+        };
+        const auto openEditor = [&](const char* button, const char* field) {
+            return click(button) &&
+                   QTest::qWaitFor([&] { return page->property("editing").toBool() && item(root, field, true); });
+        };
+        const auto idFor = [&](const QString& key, const QString& field, const QString& value) {
+            for (const auto& v : admin->data().value(key).toList())
+                if (v.toMap().value(field) == value)
+                    return v.toMap().value("id").toString();
+            return QString{};
+        };
+        const auto save = [&](const QString& op, const QString& id, const QVariantMap& values) {
+            admin->save(op, id, values);
+            if (ready())
+                return true;
+            qWarning() << op << admin->cause();
+            return false;
+        };
+        QVERIFY2(ready(), qPrintable(admin->cause()));
+        QVERIFY(!item(root, "adminUsername", true));
+        QVERIFY(openEditor("addAdminRecord", "adminUsername"));
+        QVERIFY(setText("adminUsername", "discarded"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(QTest::qWaitFor([&] { return !page->property("editing").toBool(); }));
+        QVERIFY(openEditor("addAdminRecord", "adminUsername"));
+        QCOMPARE(item(root, "adminUsername", true)->property("text").toString(), QString{});
+        QVERIFY(stage("other-edit"));
+        QVERIFY(setText("adminUsername", "desk-user") && setText("adminPassword", QUuid::createUuid().toString()));
+        QVERIFY(click("saveAdminUser"));
+        QVERIFY(QTest::qWaitFor([&] { return !admin->busy(); }));
+        QCOMPARE(admin->cause(), "precondition_failed");
+        QVERIFY(!admin->editable());
+        admin->reload();
+        QVERIFY(ready());
+        QVERIFY(openEditor("addAdminRecord", "adminUsername"));
+        QVERIFY(setText("adminUsername", "desk-user") && setText("adminPassword", QUuid::createUuid().toString()));
+        QVERIFY(click("saveAdminUser") && ready());
+        const auto user = idFor("users", "username", "desk-user"),
+                   observer = idFor("users", "username", "observer");
+        QVERIFY(!user.isEmpty() && !observer.isEmpty());
+        QVERIFY(save("user", user, {{"role", "operator"}, {"enabled", false}}));
+        capture(window, "admin-users-ru", "Пользователи");
+        QVERIFY(section("groups"));
+        const auto point = readFile("point");
+        QVERIFY(save("group", "", {{"name", "Entrances"}, {"points", QStringList{point}}}));
+        const auto group = idFor("resource-groups", "name", "Entrances");
+        QVERIFY(!group.isEmpty());
+        QVERIFY(stage("login-operator", false));
+        WindowGroup operators(options, false);
+        auto* other = operators.open();
+        auto* operatorSite = other->property("workspace").value<Workspace*>();
+        operatorSite->signIn(address);
+        QVERIFY(QTest::qWaitFor([&] { return operatorSite->ready(); }, 45000));
+        QVERIFY(operatorSite->adminSites().isEmpty());
+        other->findChild<WindowCommands*>("commandRegistry")->invoke("administration");
+        QVERIFY(!other->findChild<SiteAdministration*>());
+        QVERIFY(section("grants"));
+        QVERIFY(save("grant", "", {{"user_id", observer}, {"group_id", group}, {"action", "view"}}));
+        QVERIFY(stage("granted"));
+        QVERIFY(QTest::qWaitFor([&] { return !operatorSite->point(point).isEmpty(); }, 12000));
+        for (const QString action :
+             {"audio", "audio_record", "audio_talk", "ptz", "protect", "export", "export_masked"}) {
+            QVERIFY(save("grant", "", {{"user_id", observer}, {"point_id", point}, {"action", action}}));
+            QString grant;
+            for (const auto& entry : admin->data()["grants"].toList()) {
+                const auto row = entry.toMap();
+                if (row.value("user_id") == observer && row.value("point_id") == point &&
+                    row.value("action") == action) {
+                    grant = row.value("id").toString();
+                    break;
+                }
+            }
+            QVERIFY(!grant.isEmpty() && save("grant", grant, {}));
+        }
+        QVERIFY(stage("live-access"));
+        const auto revision = readFile("live-revision");
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                const auto row = operatorSite->point(point);
+                return row.value("connection") == "online" && row.value("can_preview").toBool() &&
+                       row.value("access_revision") == revision;
+            },
+            30000));
+        other->findChild<WindowCommands*>("commandRegistry")->choose("point/" + point);
+        auto playing = [&] {
+            auto* live = other->property("displayedStream").value<LivePreview*>();
+            return live && live->ready();
+        };
+        QVERIFY(QTest::qWaitFor(playing, 30000));
+        QElapsedTimer cutoff;
+        cutoff.start();
+        QVERIFY(save("grant", idFor("grants", "action", "view"), {}));
+        QVERIFY(QTest::qWaitFor([&] { return !playing(); }, 5000));
+        qInfo() << "Native live view closed after revocation (ms)" << cutoff.elapsed();
+        QVERIFY(stage("revoked"));
+        QVERIFY(QTest::qWaitFor([&] { return operatorSite->point(point).isEmpty(); }, 12000));
+        QVERIFY(section("privacy"));
+        window->requestActivate();
+        auto* frame = item(root, "maskFrame", true);
+        QVERIFY(frame);
+        for (const auto* output : {"mask-live", "mask-archive", "mask-thumbnail", "mask-export"})
+            QVERIFY(click(output));
+        QCOMPARE(item(root, "mask-live")->y(), item(root, "mask-export")->y());
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* reference = frame->findChild<LivePreview*>("maskReference");
+        QVERIFY(reference && QTest::qWaitFor([&] { return reference->ready(); }, 20000));
+        QVERIFY(frame->width() > 100 && frame->height() > 100);
+        const auto origin = frame->mapToScene(QPointF(frame->width() * .1, frame->height() * .05)).toPoint();
+        const auto limit = origin + QPoint(80, 50);
+        QTest::mousePress(window, Qt::LeftButton, {}, origin);
+        QTest::mouseMove(window, limit);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, limit);
+        QVERIFY(QTest::qWaitFor([&] {
+            return item(root, "maskForm")->property("boxes").value<QJSValue>().property("length").toInt() == 1;
+        }));
+        capture(window, "admin-mask-ru", "Маски приватности");
+        QVERIFY(click("saveMask") && ready());
+        const auto policy = admin->data()["privacy-policies"].toList().first().toMap();
+        QCOMPARE(policy.value("regions").toList().size(), 1);
+        QVERIFY(policy.value("live").toBool() && policy.value("export").toBool());
+        auto fullMask = policy;
+        fullMask.remove("point_id");
+        fullMask["regions"] = QVariantList{QVariantMap{{"left", 0}, {"top", 0}, {"right", 1}, {"bottom", 1}}};
+        QVERIFY(save("privacy", point, fullMask));
+        QVERIFY(section("identity"));
+        QVERIFY(stage("masked"));
+        const auto maskRevision = readFile("mask-revision");
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                const auto row = workspace->point(point);
+                return row.value("connection") == "online" && row.value("access_revision") == maskRevision &&
+                       row.value("can_live").toBool() && !row.value("can_preview", true).toBool();
+            },
+            12000));
+        auto* viewer = windows.open();
+        QVERIFY(viewer && QTest::qWaitForWindowExposed(viewer));
+        viewer->findChild<WindowCommands*>("commandRegistry")->choose("point/" + point);
+        auto blackFrame = [&](QObject* player, const QString& filename) {
+            const auto* source = NativeFrame::source(player);
+            if (!source)
+                return false;
+            const auto frame =
+                NativeFrame::decode(source->sample()).image.convertToFormat(QImage::Format_Grayscale8);
+            if (frame.isNull())
+                return false;
+            for (int y = 0; y < frame.height(); ++y)
+                if (*std::max_element(frame.constScanLine(y), frame.constScanLine(y) + frame.width()) > 20)
+                    return false;
+            return frame.save(QDir(qEnvironmentVariable("BACURI_SHELL_REPORT")).filePath(filename));
+        };
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                auto* live = viewer->property("displayedStream").value<LivePreview*>();
+                return live && live->ready() && blackFrame(live, "masked-live.png");
+            },
+            20000));
+        QMetaObject::invokeMethod(viewer, "closeDisplayedStream");
+        auto* archive = viewer->findChild<ArchivePlayer*>("archivePlayer");
+        const auto span = QJsonDocument::fromJson(readFile("mask-interval").toUtf8()).object().toVariantMap();
+        archive->open(workspace, point, span);
+        QVERIFY2(QTest::qWaitFor([&] { return blackFrame(archive, "masked-archive.png"); }, 20000),
+                 qPrintable(archive->failure()));
+        archive->close();
+        viewer->close();
+        QVERIFY(section("identity"));
+        const QString issuer = "https://keycloak:8443/realms/bacuri";
+        const QVariantMap provider{{"enabled", true},
+                                   {"issuer", issuer},
+                                   {"client_id", "bacuri-site"},
+                                   {"admin_acr", "2"},
+                                   {"client_secret", readFile("idp-secret")}};
+        QVERIFY(save("provider", "", provider));
+        auto invalid = provider;
+        invalid["issuer"] = "https://localhost:1/unavailable";
+        admin->save("provider", "", invalid);
+        QVERIFY(QTest::qWaitFor([&] { return !admin->busy(); }));
+        QCOMPARE(admin->cause(), "identity_unavailable");
+        QVERIFY(save("bind", observer, {{"issuer", issuer}, {"subject", "desk-subject"}}));
+        QVERIFY(stage("bound"));
+        admin->reload();
+        QVERIFY(ready());
+        QCOMPARE(idFor("users", "subject", "console-subject"), observer);
+        QVERIFY(save("unbind", observer, {}));
+        QVERIFY(section("audit"));
+        admin->searchAudit({}, QDateTime::currentDateTimeUtc().addSecs(-300).toString(Qt::ISODate), {});
+        QVERIFY(ready());
+        QVERIFY(!admin->data().value("audit/search").toList().isEmpty());
+        QVERIFY(item(root, "auditHistory", true) && !item(root, "auditHistory")->property("checked").toBool());
+        QVERIFY(click("auditHistory"));
+        QVERIFY(item(root, "auditHistory")->property("checked").toBool());
+        QVERIFY(section("storage"));
+        QVERIFY(QTest::qWaitFor([&] { return cardsAligned("volumeCard", "retentionCard"); }));
+        capture(window, "admin-storage-ru", "Политика хранения");
+        QVERIFY(!admin->retentionImpact(1).isEmpty());
+        QVERIFY(!item(root, "retentionDays", true));
+        QVERIFY(openEditor("editRetention", "retentionDays"));
+        QVERIFY(item(root, "retentionDays")->width() < window->width() / 4);
+        QCOMPARE(item(root, "retentionDays")->mapToScene({}).y(),
+                 item(root, "retentionReserve")->mapToScene({}).y());
+        QVERIFY(setText("retentionDays", "1") && setText("retentionReserve", "21"));
+        capture(window, "admin-retention-ru", "Применить сокращённый срок");
+        QVERIFY(click("saveRetention") && ready());
+        QCOMPARE(admin->data()["storage/volumes"].toMap()["days"].toInt(), 1);
+        QVERIFY(stage("low-space"));
+        admin->reload();
+        QVERIFY(ready());
+        QCOMPARE(admin->data()["storage/volumes"].toMap()["volume"].toMap()["state"], "low_space");
+        QVERIFY(stage("offline"));
+        admin->reload();
+        QVERIFY(ready());
+        QVERIFY(admin->data()["storage/volumes"].toMap()["volume"].isNull());
+        prefs->setLanguage("en");
+        prefs->setTheme("dark");
+        capture(window, "admin-recorder-offline-en", "Recorder unavailable");
+        QVERIFY2(section("node"), qPrintable(admin->cause()));
+        QVERIFY(!admin->data()["settings"].toMap()["mode"].toString().isEmpty());
+        admin->probe("administrator");
+        QVERIFY2(ready(), qPrintable(admin->cause()));
+        admin->probe("cancel");
+        QVERIFY2(ready(), qPrintable(admin->cause()));
+        auto jobState = [&] { return admin->data()["probe"].toMap()["job"].toMap()["state"].toString(); };
+        QCOMPARE(jobState(), "cancelled");
+        capture(window, "admin-probe-cancelled-en", "Cancelled");
+        admin->probe("prepare_gpu");
+        QVERIFY2(ready(), qPrintable(admin->cause()));
+        QVERIFY(item(root, "probeHistory", true) && !item(root, "probeHistory")->property("checked").toBool());
+        QVERIFY(item(root, "assignmentDetails", true) &&
+                !item(root, "assignmentDetails")->property("checked").toBool());
+        capture(window, "admin-probe-active-en", "Cancel hardware check");
+        QVERIFY(cardsAligned("hardwareCheckCard", "assignmentsCard"));
+        const auto collapsedHeight = item(root, "hardwareCheckCard")->height();
+        QVERIFY(click("probeHistory"));
+        QVERIFY(QTest::qWaitFor([&] {
+            return cardsAligned("hardwareCheckCard", "assignmentsCard") &&
+                   item(root, "hardwareCheckCard")->height() > collapsedHeight;
+        }));
+        QVERIFY(click("assignmentDetails"));
+        capture(window, "admin-node-details-en", "Applied assignments");
+        QVERIFY(cardsAligned("hardwareCheckCard", "assignmentsCard"));
+        QVERIFY(click("probeHistory") && click("assignmentDetails"));
+        QVERIFY(QTest::qWaitFor([&] { return jobState() == "completed" || jobState() == "failed"; }, 240000));
+        QCOMPARE(jobState(), "completed");
+        const QVariantMap automatic{{"mode", "auto"}};
+        admin->previewNode(automatic);
+        if (!shared.exists("expect-gpu") && !ready()) {
+            QCOMPARE(admin->cause(), "acceleration_device_unavailable");
+            return;
+        }
+        QVERIFY2(ready(), qPrintable(admin->cause()));
+        const auto decisions = admin->data()["preview"].toMap()["decisions"].toList();
+        QString task;
+        for (const auto& row : decisions)
+            if (row.toMap()["device_id"] != "cpu") {
+                task = row.toMap()["task"].toString();
+                break;
+            }
+        QVERIFY(!task.isEmpty());
+        QVERIFY(save("node", "", automatic));
+        QCOMPARE(admin->data()["settings"].toMap()["mode"], "auto");
+        const QVariantMap manual{{"mode", "manual"}, {"gpu_tasks", QStringList{task}}};
+        admin->previewNode(manual);
+        QVERIFY2(ready(), qPrintable(admin->cause()));
+        QVERIFY(save("node", "", manual));
+        prefs->setLanguage("ru");
+        prefs->setTheme("light");
+        capture(window, "admin-node-manual-ru", "Ручное назначение");
+        QVERIFY(openEditor("editAcceleration", "gpu-export"));
+        auto* firstTask = item(root, "gpu-archive_analysis", true);
+        auto* secondTask = item(root, "gpu-export", true);
+        QVERIFY(firstTask && secondTask);
+        QCOMPARE(firstTask->y(), secondTask->y());
+        capture(window, "admin-node-editor-ru", "Анализ архива");
+        const auto originalSize = window->size();
+        window->resize(440, 680);
+        QVERIFY(QTest::qWaitFor([&] {
+            auto* last = item(root, "gpu-thumbnail", true);
+            if (!last)
+                return false;
+            const auto lastPosition = last->mapToScene({});
+            return lastPosition.x() >= 0 && lastPosition.x() + last->width() <= window->width();
+        }));
+        capture(window, "admin-node-editor-narrow-ru", "Анализ архива");
+        window->resize(originalSize);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(QTest::qWaitFor([&] { return !page->property("editing").toBool(); }));
+        QVERIFY(save("node", "", {{"mode", "cpu_only"}}));
     }
 
     void cameraCommissioning()

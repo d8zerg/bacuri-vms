@@ -12,7 +12,7 @@ qt_add_qml_module(bacuri-vms-client-app
         window_commands.cpp window_commands.hpp command_actions.cpp shell_commands.cpp view_commands.cpp
         palette_index.cpp palette_index.hpp point_model.cpp point_model.hpp navigation.cpp navigation.hpp
         workspace.cpp workspace.hpp window_group.cpp window_group.hpp
-    QML_FILES FramePtz.qml ArchiveScale.qml CameraSetupPage.qml HelpNotice.qml CameraList.qml ServerPicker.qml VideoPlayerView.qml CommandPanel.qml CameraMenu.qml Shell.qml AppearancePage.qml ShortcutSettings.qml LanguageSwitch.qml PointFilters.qml PointStatus.qml StatusText.qml PointRow.qml
+    QML_FILES FramePtz.qml ArchiveScale.qml CameraSetupPage.qml SiteAdministrationPage.qml AdminDrawer.qml AdminDisclosure.qml AdminCheck.qml AccessForms.qml StorageForm.qml NodeForm.qml MaskForm.qml HelpNotice.qml CameraList.qml ServerPicker.qml VideoPlayerView.qml CommandPanel.qml CameraMenu.qml Shell.qml AppearancePage.qml ShortcutSettings.qml LanguageSwitch.qml PointFilters.qml PointStatus.qml StatusText.qml PointRow.qml
     NO_IMPORT_SCAN
 )
 target_include_directories(bacuri-vms-client-app PUBLIC .. PRIVATE .)

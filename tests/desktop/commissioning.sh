@@ -15,7 +15,20 @@ scenario=desktop-commissioning
 test_case=cameraCommissioning
 server_args=()
 services=(postgres playback-chrome)
-if [[ ${1:-} == ptz ]]; then
+if [[ ${1:-} == administration ]]; then
+    scenario=desktop-administration
+    test_case=siteAdministration
+    export BACURI_ACCESS_STAND="$runtime" BACURI_TEST_IDP_PASSWORD
+    export BACURI_CAMERA_IMAGE=$(docker compose config --images rtsp-camera)
+    BACURI_TEST_IDP_PASSWORD=$(cat /proc/sys/kernel/random/uuid)
+    compose+=(-f compose.yaml -f tests/desktop/administration.compose.yaml)
+    if [[ ${BACURI_COMMISSION_DISPLAY:-virtual} == workstation ]] && command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null; then
+        compose+=(-f compose.acceleration-nvidia.yaml)
+        touch "$runtime/expect-gpu"
+    fi
+    services+=(keycloak)
+    server_args=(-e BACURI_TEST_IDP_PASSWORD -e BACURI_OIDC_CA_FILE=/run/commission/keycloak/tls.crt)
+elif [[ ${1:-} == ptz ]]; then
     scenario=desktop-ptz
     test_case=workstationPtz
     services=(postgres)
@@ -30,6 +43,9 @@ cleanup() {
 }
 trap cleanup EXIT
 echo "Commissioning report $report"
+if [[ $scenario == desktop-administration ]]; then
+    "${compose[@]}" run --rm --no-deps -T -v "$runtime:/stand" --user "$(id -u):$(id -g)" -e BACURI_TEST_IDP_PASSWORD dev python3 tests/access/realm.py
+fi
 "${compose[@]}" up -d --wait "${services[@]}" > "$report/start.log" 2>&1
 inside=/workspace/${report#"$PWD/"}
 "${compose[@]}" run -d --no-deps -T --name "$server" -v "$runtime:/run/commission" --user "$(id -u):$(id -g)" \

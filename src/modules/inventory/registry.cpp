@@ -183,6 +183,7 @@ void CameraRegistry::points(const Request& req, Response& res, const std::string
         const auto& image = permissions.at(point.at("id").get<std::string>());
         point["can_snapshot"] = image.snapshot;
         point["can_preview"] = image.preview;
+        point["can_live"] = image.live;
     }
     const auto recorded = recordings::last_recorded(db, site, ids);
     db.exec("COMMIT");

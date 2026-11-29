@@ -100,13 +100,17 @@ std::map<std::string, ImagePermissions> image_permissions(postgresql::QuerySessi
     std::map<std::string, ImagePermissions> result;
     if (points.empty())
         return result;
-    auto rows =
-        db.exec("SELECT point,bacuri_access.can_use($1,$2,point,'export',NULL,NULL,'export') "
-                "AND bacuri_access.can_use($1,$2,point,'view',NULL,NULL,''),"
-                "bacuri_access.can_use($1,$2,point,'view',NULL,NULL,'thumbnail') FROM unnest($3::uuid[]) AS point",
-                {site, user, postgresql::array_parameter(points)});
+    auto rows = db.exec("SELECT point,bacuri_access.can_use($1,$2,point,'export',NULL,NULL,'export') "
+                        "AND bacuri_access.can_use($1,$2,point,'view',NULL,NULL,''),"
+                        "bacuri_access.can_use($1,$2,point,'view',NULL,NULL,'thumbnail'),"
+                        "bacuri_access.can_use($1,$2,point,'view',NULL,NULL,'live') OR "
+                        "(bacuri_access.can_use($1,$2,point,'view',NULL,NULL,'') AND EXISTS "
+                        "(SELECT FROM bacuri_access.privacy_policies p WHERE p.site_id=$1 AND p.point_id=point "
+                        "AND p.live AND jsonb_array_length(p.regions)>0)) FROM unnest($3::uuid[]) AS point",
+                        {site, user, postgresql::array_parameter(points)});
     for (int i = 0; i < rows.size(); ++i)
-        result.emplace(rows.get(i), ImagePermissions{rows.get(i, 1) == "t", rows.get(i, 2) == "t"});
+        result.emplace(rows.get(i),
+                       ImagePermissions{rows.get(i, 1) == "t", rows.get(i, 2) == "t", rows.get(i, 3) == "t"});
     return result;
 }
 std::vector<std::string> viewer_ids(postgresql::Database& db, const std::string& site, const std::string& point)
