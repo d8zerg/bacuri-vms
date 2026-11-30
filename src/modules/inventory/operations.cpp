@@ -35,6 +35,46 @@ std::optional<std::string> publish_keymap(postgresql::QuerySession& db, const st
                         {site, bindings, revision});
     return rows.size() ? std::optional{rows.get(0)} : std::nullopt;
 }
+std::vector<CameraNeighbor> camera_neighbors(postgresql::QuerySession& db, const std::string& site,
+                                             const std::vector<std::string>& visible, bool all)
+{
+    const auto rows = db.exec(
+        "SELECT point_id,direction,target_point_id FROM bacuri_inventory.camera_neighbors WHERE site_id=$1 AND "
+        "($3::boolean OR (point_id=ANY($2::uuid[]) AND target_point_id=ANY($2::uuid[]))) ORDER BY "
+        "point_id,direction",
+        {site, postgresql::array_parameter(visible), all ? "true" : "false"});
+    std::vector<CameraNeighbor> result;
+    for (int i = 0; i < rows.size(); ++i)
+        result.push_back({rows.get(i), rows.get(i, 1), rows.get(i, 2)});
+    return result;
+}
+void set_camera_neighbor(postgresql::QuerySession& db, const std::string& site, const CameraNeighbor& link)
+{
+    db.exec("INSERT INTO bacuri_inventory.camera_neighbors (site_id,point_id,direction,target_point_id) "
+            "VALUES ($1,$2,$3,$4) ON CONFLICT (site_id,point_id,direction) "
+            "DO UPDATE SET target_point_id=excluded.target_point_id",
+            {site, link.point, link.direction, link.target});
+}
+void remove_camera_neighbor(postgresql::QuerySession& db, const std::string& site, const std::string& point,
+                            const std::string& direction)
+{
+    db.exec("DELETE FROM bacuri_inventory.camera_neighbors WHERE site_id=$1 AND point_id=$2 AND direction=$3",
+            {site, point, direction});
+}
+AlertPolicy alert_policy(postgresql::QuerySession& db, const std::string& site, const std::string& point)
+{
+    const auto rows =
+        db.exec("SELECT priority,procedure FROM bacuri_inventory.alert_policies WHERE site_id=$1 AND point_id=$2",
+                {site, point});
+    return rows.size() ? AlertPolicy{rows.get(0), rows.get(0, 1)} : AlertPolicy{};
+}
+void set_alert_policy(postgresql::QuerySession& db, const std::string& site, const std::string& point,
+                      const AlertPolicy& policy)
+{
+    db.exec("INSERT INTO bacuri_inventory.alert_policies VALUES ($1,$2,$3,$4) ON CONFLICT(site_id,point_id) "
+            "DO UPDATE SET priority=excluded.priority,procedure=excluded.procedure",
+            {site, point, policy.priority, policy.procedure});
+}
 bool lock_point(postgresql::Database& db, const std::string& site, const std::string& point)
 {
     return db

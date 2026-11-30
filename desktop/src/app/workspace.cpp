@@ -40,6 +40,7 @@ QString replyCause(const QNetworkReply& reply, const QJsonObject& problem)
 Workspace::Workspace(SignInOptions options, QObject* parent) : SiteAccess{parent}, options_{std::move(options)}
 {
     connect(this, &Workspace::leavingReady, &viewing_, &ViewingHistory::reset);
+    connect(&network_, &QNetworkAccessManager::finished, this, &Workspace::observeAccess);
     accessPoll_.setInterval(3000);
     connect(&accessPoll_, &QTimer::timeout, this, [this] { readSession(true); });
     WindowCommands::registerCommands(registry_);
@@ -114,6 +115,8 @@ QNetworkReply* Workspace::caseRequest(const QString& site, const QString& id, co
 {
     if (!ready() || !signedIn() || !alertSites().contains(site) || (!id.isEmpty() && !validMediaId(id)))
         return nullptr;
+    if (action == "read" && id.isEmpty() && supportsCapability(site, "investigation_summaries"))
+        return sendSiteRequest(site, "investigations?view=summary", "GET", {}, {}, {});
     const auto path = id.isEmpty() ? QStringLiteral("investigations") : "investigations/" + id;
     if (action == "read" || (action == "save" && !id.isEmpty()))
         return sendSiteRequest(site, path, action == "read" ? "GET" : "PUT", body, {}, {});
@@ -340,6 +343,30 @@ QNetworkRequest Workspace::request(const QString& path) const
     return req;
 }
 
+void Workspace::observeAccess(QNetworkReply* reply)
+{
+    const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if ((status != 401 && status != 403) || reply->url().path() == "/api/v1/session")
+        return;
+    const auto authorization = reply->request().rawHeader("Authorization");
+    // Let the operation consume its reply before revoking models or cancelling dependent work.
+    QTimer::singleShot(0, this, [this, status, authorization] {
+        if ((!ready() && state_ != Loading) || !signedIn() ||
+            authorization != "Bearer " + session_.token.toLatin1())
+            return;
+        if (status == 403) {
+            readSession(true);
+            return;
+        }
+        if (ready())
+            emit leavingReady();
+        session_ = {};
+        received_.clear();
+        points_.apply({});
+        update(Failed, "unauthenticated");
+    });
+}
+
 void Workspace::refresh()
 {
     readSession(false);
@@ -534,34 +561,27 @@ void Workspace::loadCommandObjects()
             continue;
         loadAlerts(site);
         loadLayouts(site);
-        for (const QString kind : {"case"}) {
-            const auto slot = site + "/" + kind;
-            if (loaded_.contains(slot))
-                continue;
-            loaded_.insert(slot);
-            const QString path = "investigations";
-            auto* reply = network_.get(request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/" + path));
-            index_requests_.insert(reply);
-            connect(reply, &QNetworkReply::finished, this, [this, reply, kind, site] {
-                reply->deleteLater();
-                if (!index_requests_.remove(reply))
-                    return;
-                int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                auto json = QJsonDocument::fromJson(reply->readAll());
-                if (status != 200) {
-                    if (status == 401) {
-                        session_ = {};
-                        points_.apply({});
-                        update(Failed, "unauthenticated");
-                    } else if (status != 403 && status != 404) {
-                        loaded_.remove(site + "/" + kind);
-                        emit commandIndexFailed(errorMessage(replyCause(*reply, json.object())));
-                    }
-                    return;
+        const auto slot = site + "/case";
+        if (loaded_.contains(slot))
+            continue;
+        loaded_.insert(slot);
+        auto* reply = caseRequest(site, {}, "read");
+        index_requests_.insert(reply);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, slot, site] {
+            reply->deleteLater();
+            if (!index_requests_.remove(reply))
+                return;
+            int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            auto json = QJsonDocument::fromJson(reply->readAll());
+            if (status != 200) {
+                if (status != 401 && status != 403 && status != 404) {
+                    loaded_.remove(slot);
+                    emit commandIndexFailed(errorMessage(replyCause(*reply, json.object())));
                 }
-                setCaseIndex(site, json.array().toVariantList());
-            });
-        }
+                return;
+            }
+            setCaseIndex(site, json.array().toVariantList());
+        });
     }
 }
 
@@ -625,7 +645,7 @@ QNetworkReply* Workspace::offerMedia(const QString& session, const QByteArray& s
     return reply;
 }
 QNetworkReply* Workspace::pointRequest(const QString& id, const QString& action, const QUrlQuery& query,
-                                       const QJsonObject& body)
+                                       const QJsonObject& body, const QByteArray& requestKey)
 {
     const auto point = points_.lookup(id);
     const auto site = point.value("site_id").toString();
@@ -666,24 +686,15 @@ QNetworkReply* Workspace::pointRequest(const QString& id, const QString& action,
     else {
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
         if (action == "ptz" || action == "media-sessions" || action == "snapshot-receipts")
-            req.setRawHeader("Idempotency-Key", QUuid::createUuid().toString(QUuid::WithoutBraces).toLatin1());
+            req.setRawHeader("Idempotency-Key", requestKey.isEmpty()
+                                                    ? QUuid::createUuid().toByteArray(QUuid::WithoutBraces)
+                                                    : requestKey);
         const auto payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
         reply = action == "recording" ? network_.put(req, payload) : network_.post(req, payload);
     }
     if (action == "media-sessions" || action == "archive" || action == "archive-search" || action == "holds" ||
         action == "audio")
         boundReply(reply, 1024 * 1024);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, token = session_.token] {
-        if (session_.token != token || state_ != Ready)
-            return;
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (status == 401) {
-            session_ = {};
-            points_.apply({});
-            update(Failed, "unauthenticated");
-        } else if (status == 403)
-            refresh();
-    });
     return reply;
 }
 

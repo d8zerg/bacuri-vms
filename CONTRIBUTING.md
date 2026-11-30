@@ -11,14 +11,16 @@ Builds, tests and the local stand run in containers. No compiler, database or br
 
 ## First run
 
-```sh
+```bash
 task stand:up                      # PostgreSQL and a synthetic RTSP camera
 task control:up                    # core, recorder and media delivery with migrations applied
-printf '%s\n' 'a-long-password' | task control:create-user USERNAME=admin ROLE=administrator
+read -rs -p 'Administrator password: ' password
+printf '%s\n' "$password" | task control:create-user USERNAME=admin ROLE=administrator
+unset password
 task control:enroll-admin USERNAME=admin
 ```
 
-Open <https://localhost:8443/cameras>, sign in with the password and the enrollment code, and register a WebAuthn key. Add the synthetic camera with the stream addresses `rtsp://rtsp-camera:8554/main` and `rtsp://rtsp-camera:8554/sub`. The [local development guide](docs/local-development.md) describes the stand, the test camera and every task.
+Trust the site CA on the workstation, open `/cameras` at the HTTPS address selected during setup, sign in with the password and the enrollment code, and register a WebAuthn key. Add the synthetic camera with the stream addresses `rtsp://rtsp-camera:8554/main` and `rtsp://rtsp-camera:8554/sub`. The [local development guide](docs/local-development.md) describes the stand, the test camera and every task.
 
 ## Checks before a change
 
@@ -27,7 +29,9 @@ Open <https://localhost:8443/cameras>, sign in with the password and the enrollm
 | `task test` | Build with the `gcc-debug` preset and run the unit tests |
 | `task test PRESET=clang-asan-ubsan` | The same under AddressSanitizer and UndefinedBehaviorSanitizer |
 | `task format:check` and `task lint` | clang-format and clang-tidy |
-| `task ui-kit:check` | Types, lint, formatting, accessibility and screen references of the web client |
+| `task ui-kit:check` | Types, lint, formatting, accessibility and browser checks of the workspace and public help portal |
+| `task docs:check` | Local links, language pairs, release requirements and architecture decisions |
+| `task desktop:test` and `task desktop:parity` | Workstation tests and coverage of shared contracts |
 | `task check` | All quality gates, including end-to-end scenarios on the stand |
 
 Run the scenario of the area you changed, for example `task archive:check` for recording and the archive or `task control:check` for the core API. A change of a contract in `contracts/v1` regenerates the client types with `task api:types` and passes `task api:check`.

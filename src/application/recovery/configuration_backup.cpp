@@ -99,7 +99,7 @@ void restore_configuration(std::istream& input)
           "point_placements",     "camera_neighbors",   "archive_retention",      "export_grants",
           "map_catalog_settings", "resource_groups",    "group_points",           "scoped_grants",
           "privacy_policies",     "identity_providers", "external_identities",    "policy_versions",
-          "access_audit"}) {
+          "access_audit",         "alert_policies"}) {
         if (!data.contains(table))
             data[table] = Json::array();
     }

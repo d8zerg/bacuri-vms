@@ -2,6 +2,7 @@
 #include "domain/observation.hpp"
 #include "domain/resources.hpp"
 #include "domain/time.hpp"
+#include "domain/text.hpp"
 
 #include <gtest/gtest.h>
 
@@ -20,6 +21,19 @@ namespace
 
 using namespace std::chrono_literals;
 using namespace bacuri::vms::domain;
+
+TEST(ContractText, CountsUnicodeScalarsInBothEncodings)
+{
+    constexpr std::string_view utf8 = "Я𐐀";
+    constexpr std::u16string_view utf16 = u"Я𐐀";
+    EXPECT_TRUE(fits_text(utf8, 2));
+    EXPECT_TRUE(fits_text(utf16, 2));
+    EXPECT_FALSE(fits_text(utf8, 1));
+    EXPECT_FALSE(fits_text(utf16, 1));
+    EXPECT_TRUE(fits_text(std::string_view{}, 0));
+    EXPECT_FALSE(fits_text(std::string_view{"a\0b", 3}, 3));
+    EXPECT_FALSE(fits_text(std::u16string_view{u"a\0b", 3}, 3));
+}
 
 template <typename Id> consteval Id fixture_id(std::string_view value)
 {

@@ -53,7 +53,7 @@ AdminDrawer {
                     required property var modelData
                     width: list.width
                     objectName: "missedEvent-" + modelData.id
-                    text: panel.workspace.points.lookup(modelData.point).name || ""
+                    text: panel.workspace.points.lookupAt(modelData.point, panel.workspace.points.version).name || ""
                     Accessible.name: [text, details.text].join(" · ")
                     contentItem: RowLayout {
                         ColumnLayout {

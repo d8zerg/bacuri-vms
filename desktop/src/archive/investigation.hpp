@@ -54,7 +54,7 @@ class InvestigationTrack : public QObject
     ArchiveQuery catalog_;
     QPointer<SiteAccess> site_;
     QPointer<QNetworkReply> reply_;
-    QMetaObject::Connection access_, points_;
+    QMetaObject::Connection access_, points_, siteDestroyed_;
     QVariantList rows_, recordings_, coverage_, hits_;
     QList<qint64> frames_;
     QJsonObject query_;

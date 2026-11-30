@@ -8,7 +8,7 @@
 
 **Решение.** В веб-клиенте использовать MapLibre GL JS для отображения данных OpenStreetMap. Пакет нужного региона готовить из выгрузки Geofabrik. Администратор импортирует пакет на площадку, а браузер получает карту и ресурсы её оформления с локального сервера. На карте показывать регион, дату исходных данных и атрибуцию OpenStreetMap с указанием лицензии ODbL. [Региональные выгрузки Geofabrik](https://download.geofabrik.de/) · [Лицензия и атрибуция OpenStreetMap](https://www.openstreetmap.org/copyright)
 
-**Будущий настольный клиент.** Для Qt использовать MapLibre Native for Qt с C++ API и плагином Qt Location для QML. Стиль карты должен использовать возможности, поддерживаемые MapLibre GL JS и MapLibre Native. [MapLibre Native for Qt](https://github.com/maplibre/maplibre-native-qt) · [Спецификация стилей MapLibre](https://maplibre.org/maplibre-style-spec/)
+**Настольный клиент Linux.** Рабочее место использует MapLibre Native for Qt через C++ API и выводит карту в элементе Qt Quick. Стиль карты должен использовать возможности, поддерживаемые MapLibre GL JS и MapLibre Native. [MapLibre Native for Qt](https://github.com/maplibre/maplibre-native-qt) · [Спецификация стилей MapLibre](https://maplibre.org/maplibre-style-spec/)
 
 **Общий контракт.** Сервер площадки по локальному HTTPS выдаёт обоим клиентам тайлы установленного региона, стиль, шрифты и значки карты, изображения планов и сведения об источнике данных. Сервер хранит идентификаторы и координаты точек наблюдения и через API выдаёт только точки, доступные пользователю. После перемещения точки оба клиента при следующем чтении получают её новое положение. Пакет карты и планы импортируются один раз на площадку.
 

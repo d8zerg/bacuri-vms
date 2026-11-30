@@ -44,6 +44,8 @@ ColumnLayout {
         onAccepted: form.manager.importFile(selectedFile)
     }
     KitSegmentedControl {
+        Layout.maximumWidth: form.width
+        Layout.minimumWidth: 0
         objectName: "packageMode"
         label: qsTr("Package operation")
         compact: true
@@ -57,8 +59,10 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
+        spacing: Tokens.space2
         KitField {
             id: address
+            Layout.minimumWidth: 0
             objectName: "catalogAddress"
             Layout.fillWidth: true
             label: qsTr("HTTPS catalog")
@@ -75,14 +79,14 @@ ColumnLayout {
             enabled: !form.manager.busy && !!(address.text.trim() || form.manager.catalog)
             onClicked: form.manager.browse(address.text.trim() || form.manager.catalog)
         }
-        KitButton {
-            objectName: "chooseMapPackage"
-            text: qsTr("Import file")
-            symbol: "file-down"
-            display: AbstractButton.TextBesideIcon
-            enabled: !form.manager.busy
-            onClicked: input.open()
-        }
+    }
+    KitButton {
+        objectName: "chooseMapPackage"
+        text: qsTr("Import file")
+        symbol: "file-down"
+        display: AbstractButton.TextBesideIcon
+        enabled: !form.manager.busy
+        onClicked: input.open()
     }
     KitLabel {
         visible: form.manager.busy

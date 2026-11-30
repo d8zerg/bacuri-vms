@@ -63,6 +63,6 @@ class LiveCommands final : public QObject
     QTimer motionTimer_;
     quint64 motionGeneration_{};
     QString motionDirection_, motionPoint_, motionDevice_;
-    QSet<QNetworkReply*> jobs_;
+    QList<QPointer<QNetworkReply>> jobs_;
 };
 } // namespace bacuri::vms::client

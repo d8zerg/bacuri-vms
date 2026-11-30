@@ -2,7 +2,7 @@
 
 [Русская версия](ru/architecture.md)
 
-- **Technical name** - `bacuri-vms`.
+- **Product namespace in contracts** - `bacuri.vms`. The control server runs as `bacuri-vms-core` and the workstation as `bacuri-vms-client`.
 - **Document status** - architecture draft.
 - **Accepted** - C++23 for server code, supported Debian releases on x86-64, autonomous on-premises installation, federation of independent installations and optional SaaS modules.
 
@@ -22,6 +22,8 @@ Control core -> configuration and stream assignment -> site processes
 Site -> permitted metadata -> federation center / PSIM / SaaS
 External request -> site entry -> permission and validity check -> local execution
 ```
+
+The site source tree contains four server processes for control, recording, media delivery and observation intake. The table below also describes the boundaries for federation and separate analytics. The [release register](release-register.md) identifies the functions exercised on an autonomous installation.
 
 ## 2. Components and data owners
 
@@ -83,6 +85,12 @@ The following contracts apply to camera commissioning, investigations and site o
 | Administration tools -> services and storage | A signed bundle installs locally. An update together with migrations and a backup allows a consistent state to be restored | On a clean node install, interrupt an update, roll back and restore data, check permissions and decode the old and the new frames |
 
 In an architecture review a change is traced from the action of a role to the data owner and back to the observable result. The review checks which dependency may fail, what bounds memory and waiting time, how a repetition affects data and how the cause can be found from diagnostics. Changing the state owner, the delivery guarantee or the permitted behavior on failure requires revising the corresponding ADR and testing the affected scenarios again. [Decision registry](test-profile.md#design-decision-registry)
+
+### Site and operator clients
+
+The browser and the Linux workstation share the site's point catalog, rule revisions and investigation cases. The desktop client obtains its own session after sign-in is confirmed in the system browser. The capabilities returned by the site determine which operations are available. On sites advertising `investigation_summaries`, the desktop requests the case list with `view=summary` to obtain identifiers and case numbers. Selecting a case fetches its full record. Other sites receive the default list request.
+
+The workstation verifies a received export locally against a trusted public key. The site owns the source recording, access rights and release history. [Desktop architecture](adr/023-client-architecture.md) · [Export format](archive-format.md)
 
 ## 3. Topologies and base stack
 

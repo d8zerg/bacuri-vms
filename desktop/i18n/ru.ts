@@ -203,6 +203,7 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Live</source><translation>Эфир</translation></message>
         <message><source>Offline export viewer</source><translation>Автономный просмотр экспорта</translation></message>
         <message><source>Could not open the export queue.</source><translation>Не удалось открыть очередь экспорта.</translation></message>
         <message><source>Could not save the export queue.</source><translation>Не удалось сохранить очередь экспорта.</translation></message>
@@ -938,6 +939,10 @@
         </message>
     </context>
     <context>
+        <name>NeighborStrip</name>
+        <message><source>Neighboring cameras</source><translation>Соседние камеры</translation></message>
+    </context>
+    <context>
         <name>VideoPlayerView</name>
         <message><source>Mute audio</source><translation>Выключить звук</translation></message>
         <message><source>Listen</source><translation>Прослушивать звук</translation></message>
@@ -1403,6 +1408,10 @@
     </context>
     <context>
         <name>AlertCard</name>
+        <message><source>Result: %1</source><translation>Результат: %1</translation></message>
+        <message><source>Mark as false alarm</source><translation>Отметить как ложную</translation></message>
+        <message><source>Rule %1 · %2 · Binding %3</source><translation>Правило %1 · %2 · Привязка %3</translation></message>
+        <message><source>False alarm</source><translation>Ложная тревога</translation></message>
         <message><source>Open task</source><translation>Открыть задачу</translation></message>
         <message><source>Recipient</source><translation>Получатель</translation></message>
         <message><source>Loading alert</source><translation>Загрузка тревоги</translation></message>
@@ -1487,6 +1496,8 @@
     </context>
     <context>
         <name>MapSurface</name>
+        <message><source>Map</source><translation>Карта</translation></message>
+        <message><source>Arrow keys pan the map. Plus and minus change the zoom.</source><translation>Стрелки перемещают карту. Плюс и минус меняют масштаб.</translation></message>
         <message><source>Floor plan unavailable</source><translation>План этажа недоступен</translation></message>
         <message><source>No region installed</source><translation>Регион не установлен</translation></message>
         <message><source>Loading map…</source><translation>Загрузка карты…</translation></message>
@@ -1637,6 +1648,7 @@
     </context>
     <context>
         <name>InvestigationPage</name>
+        <message><source>Search filters</source><translation>Параметры поиска</translation></message>
         <message><source>Investigation cases</source><translation>Дела расследований</translation></message>
         <message><source>Export selected cameras</source><translation>Экспорт выбранных камер</translation></message>
         <message><source>Choose a destination folder</source><translation>Выберите папку назначения</translation></message>
@@ -1731,6 +1743,8 @@
     </context>
     <context>
         <name>WallView</name>
+        <message><source>Collapse camera</source><translation>Свернуть камеру</translation></message>
+        <message><source>Expand camera</source><translation>Развернуть камеру</translation></message>
         <message><source>Layouts</source><translation>Раскладки</translation></message>
         <message><source>Fit cells to camera proportions</source><translation>Укладка по пропорциям камер</translation></message>
         <message><source>Alarm slot</source><translation>Ячейка тревоги</translation></message>
@@ -1831,5 +1845,79 @@
         <message><source>Replay event</source><translation>Повтор момента</translation></message>
         <message><source>Pause</source><translation>Пауза</translation></message>
         <message><source>Play</source><translation>Воспроизвести</translation></message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::VideoRuleEditor</name>
+        <message><source>Enter a valid UTC interval.</source><translation>Укажите корректный интервал UTC.</translation></message>
+    </context>
+    <context>
+        <name>RuleGeometry</name>
+        <message><source>Coordinates (%)</source><translation>Координаты (%)</translation></message>
+        <message><source>Apply coordinates</source><translation>Применить координаты</translation></message>
+        <message><source>Crossing line</source><translation>Линия пересечения</translation></message>
+        <message><source>Draw on the video frame</source><translation>Рисовать на кадре</translation></message>
+        <message><source>Exclusion</source><translation>Исключение</translation></message>
+        <message><source>Geometry</source><translation>Геометрия</translation></message>
+        <message><source>Line</source><translation>Линия</translation></message>
+        <message><source>New region</source><translation>Новая область</translation></message>
+        <message><source>Region %1</source><translation>Область %1</translation></message>
+        <message><source>Region</source><translation>Область</translation></message>
+        <message><source>Remove shape</source><translation>Удалить фигуру</translation></message>
+        <message><source>Video frame unavailable</source><translation>Кадр недоступен</translation></message>
+        <message><source>Zone</source><translation>Зона</translation></message>
+    </context>
+    <context>
+        <name>VideoRuleForm</name>
+        <message><source>Next day</source><translation>Следующий день</translation></message>
+        <message><source>Waiting for site…</source><translation>Ожидание ответа площадки…</translation></message>
+        <message><source>Unpublished changes</source><translation>Есть изменения</translation></message>
+        <message><source>A newer version is available. Your draft is still open.</source><translation>На площадке уже есть новая версия. Ваши правки остаются в черновике.</translation></message>
+        <message><source>Select a reaction to publish the rule.</source><translation>Для публикации выберите хотя бы одну реакцию.</translation></message>
+        <message><source>Enter the UTC time as YYYY-MM-DD HH:MM.</source><translation>Введите дату и время UTC в формате ГГГГ-ММ-ДД ЧЧ:ММ.</translation></message>
+        <message><source>End must be later than start.</source><translation>Окончание должно быть позже начала.</translation></message>
+        <message><source>Actions</source><translation>Реакции</translation></message>
+        <message><source>Active all week</source><translation>Действует всю неделю</translation></message>
+        <message><source>Active periods</source><translation>Периоды действия</translation></message>
+        <message><source>Add period</source><translation>Добавить период</translation></message>
+        <message><source>Camera event (ONVIF)</source><translation>Событие камеры (ONVIF)</translation></message>
+        <message><source>Day of week</source><translation>День недели</translation></message>
+        <message><source>Detector</source><translation>Детектор</translation></message>
+        <message><source>End (UTC)</source><translation>Конец (UTC)</translation></message>
+        <message><source>End time</source><translation>Время окончания</translation></message>
+        <message><source>Event source</source><translation>Источник события</translation></message>
+        <message><source>Load published version</source><translation>Загрузить опубликованную версию</translation></message>
+        <message><source>Local motion detector</source><translation>Локальный детектор движения</translation></message>
+        <message><source>Matches: %1</source><translation>Срабатывания: %1</translation></message>
+        <message><source>Minimum cells</source><translation>Минимум ячеек</translation></message>
+        <message><source>Minimum interval between alarms (s)</source><translation>Интервал между срабатываниями (с)</translation></message>
+        <message><source>Motion threshold</source><translation>Порог движения</translation></message>
+        <message><source>No PTZ command</source><translation>Без команды PTZ</translation></message>
+        <message><source>PTZ preset</source><translation>Предустановка PTZ</translation></message>
+        <message><source>Partial coverage</source><translation>Интервал проверен частично</translation></message>
+        <message><source>Publish</source><translation>Опубликовать</translation></message>
+        <message><source>Raise alarm</source><translation>Создать тревогу</translation></message>
+        <message><source>Record video</source><translation>Включить запись</translation></message>
+        <message><source>Remove period</source><translation>Удалить период</translation></message>
+        <message><source>Rule enabled</source><translation>Правило включено</translation></message>
+        <message><source>Schedule time zone</source><translation>Часовой пояс расписания</translation></message>
+        <message><source>Start (UTC)</source><translation>Начало (UTC)</translation></message>
+        <message><source>Start time</source><translation>Время начала</translation></message>
+        <message><source>Test interval</source><translation>Проверить интервал</translation></message>
+        <message><source>Test</source><translation>Проверка</translation></message>
+        <message><source>Unavailable preset · %1</source><translation>Недоступная предустановка · %1</translation></message>
+        <message><source>Unpublished</source><translation>Не опубликовано</translation></message>
+        <message><source>Version %1</source><translation>Версия %1</translation></message>
+        <message><source>Video rule</source><translation>Видеоправило</translation></message>
+    </context>
+    <context>
+        <name>DiscardDialog</name>
+        <message><source>Discard unsaved changes?</source><translation>Сбросить несохранённые изменения?</translation></message>
+        <message><source>Keep editing</source><translation>Продолжить редактирование</translation></message>
+        <message><source>Discard changes</source><translation>Сбросить изменения</translation></message>
+    </context>
+    <context>
+        <name>MapNumber</name>
+        <message><source>Enter a number from %1 to %2.</source><translation>Введите число от %1 до %2.</translation></message>
+        <message><source>Enter a number.</source><translation>Введите число.</translation></message>
     </context>
 </TS>

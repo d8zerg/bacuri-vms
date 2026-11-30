@@ -66,13 +66,15 @@ bool contains_box(int fd, const Box& parent, std::string_view type)
 }
 } // namespace
 
-MediaDigest digest_media(int fd)
+MediaDigest digest_media(int fd, std::stop_token stop)
 {
     crypto_hash_sha256_state state{};
     crypto_hash_sha256_init(&state);
     std::array<unsigned char, 64uz * 1024> buffer{};
     std::int64_t total{};
     for (;;) {
+        if (stop.stop_requested())
+            throw std::system_error(std::make_error_code(std::errc::operation_canceled));
         auto count = read(fd, buffer.data(), buffer.size());
         if (count < 0 && errno == EINTR) {
             continue;

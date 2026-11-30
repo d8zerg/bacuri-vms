@@ -8,6 +8,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <system_error>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -20,6 +22,24 @@ namespace bacuri::vms::archive
 namespace
 {
 namespace fs = std::filesystem;
+
+TEST(MediaDigest, CancellationStopsBeforeTheNextRead)
+{
+    const auto closeFile = [](std::FILE* file) { std::fclose(file); };
+    const std::unique_ptr<std::FILE, decltype(closeFile)> file(std::tmpfile(), closeFile);
+    ASSERT_TRUE(file);
+    ASSERT_GE(std::fputs("archive", file.get()), 0);
+    std::rewind(file.get());
+    std::stop_source cancellation;
+    cancellation.request_stop();
+    try {
+        digest_media(fileno(file.get()), cancellation.get_token());
+        FAIL() << "Expected cancellation";
+    } catch (const std::system_error& error) {
+        EXPECT_EQ(error.code(), std::errc::operation_canceled);
+    }
+    EXPECT_EQ(digest_media(fileno(file.get())).bytes, 7);
+}
 
 struct Encoded {
     std::vector<std::byte> bytes;

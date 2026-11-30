@@ -22,8 +22,7 @@ ColumnLayout {
     readonly property bool applied: !!activeId && setup.camera.state === "applied" &&
                                      setup.camera.desired_revision === setup.camera.applied_revision
     readonly property bool pointAvailable: {
-        workspace.points.version
-        return !!setup.camera.point_id && !!workspace.points.lookup(setup.camera.point_id).id
+        return !!setup.camera.point_id && !!workspace.points.lookupAt(setup.camera.point_id, workspace.points.version).id
     }
     readonly property bool editable: !setup.busy && !setup.retryPending
     spacing: Tokens.space2
@@ -202,7 +201,7 @@ ColumnLayout {
                     onActivated: { setup.clearInspection(); page.edited() }
                 }
             }
-            Field { id: nameField; objectName: "cameraName"; enabled: page.editable; label: qsTr("Camera name"); maximumLength: 256 }
+            Field { id: nameField; objectName: "cameraName"; enabled: page.editable; label: qsTr("Camera name"); characterLimit: 256 }
             Field { id: account; objectName: "cameraUser"; enabled: page.editable; label: qsTr("Camera username"); maximumLength: 128; onTextEdited: setup.clearInspection() }
             Field {
                 id: password; objectName: "cameraPassword"; enabled: page.editable

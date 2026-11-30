@@ -35,10 +35,11 @@ ColumnLayout {
     }
     property string recoveryFocus
     function restoreCardFocus() {
-        if (!recoveryFocus || !drawer.opened || !work.card.alert_id) return
+        if (!recoveryFocus || !drawer.opened || work.busy || !work.card.alert_id) return
         const target = page.Window.window.navigation.findTarget(drawer.contentItem, recoveryFocus)
+        if (!target?.visible || !target.enabled) return
+        target.forceActiveFocus(Qt.OtherFocusReason)
         recoveryFocus = ""
-        if (target?.enabled) target.forceActiveFocus(Qt.OtherFocusReason)
     }
     function restoreCard(id, behind, focusId) {
         recoveryFocus = behind ? "" : focusId

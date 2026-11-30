@@ -4,6 +4,7 @@
 #include "maps/map_scene.hpp"
 #include "maps/map_management.hpp"
 #include "administration/camera_setup.hpp"
+#include "administration/video_rule_editor.hpp"
 #include "administration/site_administration.hpp"
 #include "export/export_jobs.hpp"
 #include "export/offline_export.hpp"
@@ -30,6 +31,11 @@ struct AlertWorkType {
     Q_GADGET
     QML_FOREIGN(AlertWork)
     QML_NAMED_ELEMENT(AlertWork)
+};
+struct VideoRuleEditorType {
+    Q_GADGET
+    QML_FOREIGN(VideoRuleEditor)
+    QML_NAMED_ELEMENT(VideoRuleEditor)
 };
 struct SiteAdministrationType {
     Q_GADGET

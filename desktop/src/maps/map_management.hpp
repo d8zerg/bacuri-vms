@@ -1,4 +1,5 @@
 #pragma once
+#include "site/pending_reply.hpp"
 
 #include "site/site_access.hpp"
 #include <QFile>
@@ -23,7 +24,6 @@ class MapManagement : public QObject
     Q_PROPERTY(QVariantMap preview READ preview NOTIFY previewChanged FINAL)
   public:
     explicit MapManagement(QObject* parent = nullptr);
-    ~MapManagement() override;
     QVariantList jobs() const
     {
         return management_.value("jobs").toList();
@@ -90,7 +90,7 @@ class MapManagement : public QObject
     QVariantMap management_, preview_;
     QJsonObject inspected_;
     QFile file_;
-    QPointer<QNetworkReply> action_, listing_;
+    PendingReply action_, listing_;
     QTimer poll_, inspect_;
     qint64 uploadSize_{};
     int progress_{-1}, retries_{};

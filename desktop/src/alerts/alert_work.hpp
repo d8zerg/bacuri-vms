@@ -1,4 +1,5 @@
 #pragma once
+#include "site/pending_reply.hpp"
 #include "site/site_access.hpp"
 #include <QPointer>
 #include <functional>
@@ -20,7 +21,6 @@ class AlertWork : public QObject
     Q_PROPERTY(QString journalError READ journalError NOTIFY journalChanged FINAL)
   public:
     using QObject::QObject;
-    ~AlertWork() override;
     QVariantMap card() const
     {
         return card_;
@@ -31,7 +31,7 @@ class AlertWork : public QObject
     }
     bool busy() const
     {
-        return job_;
+        return job_.active();
     }
     bool retryPending() const
     {
@@ -55,7 +55,7 @@ class AlertWork : public QObject
     }
     bool searching() const
     {
-        return search_;
+        return search_.active();
     }
     QString journalError() const
     {
@@ -105,7 +105,7 @@ class AlertWork : public QObject
     QString scope_, alert_, cause_, token_, query_, filter_, cursor_, journalError_;
     QVariantMap card_;
     QVariantList journal_;
-    QPointer<QNetworkReply> job_, search_;
+    PendingReply job_, search_;
     bool refreshNeeded_{};
 };
 } // namespace bacuri::vms::client

@@ -62,6 +62,7 @@ class SignIn : public QObject
     QTcpServer server_;
     QNetworkAccessManager network_;
     QTimer timeout_;
-    bool done_{};
+    enum class Phase { Idle, Probing, WaitingForCallback, Completing, Finished };
+    Phase phase_{Phase::Idle};
 };
 } // namespace bacuri::vms::client

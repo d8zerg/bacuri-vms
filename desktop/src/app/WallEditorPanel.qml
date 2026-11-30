@@ -124,7 +124,7 @@ AdminDrawer {
                     Layout.fillWidth: true
                     label: qsTr("Layout name")
                     placeholderText: label
-                    maximumLength: 80
+                    characterLimit: 80
                     text: panel.original.name || ""
                 }
                 CheckBox {
@@ -144,7 +144,7 @@ AdminDrawer {
                         KitLabel {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            text: panel.workspace.points.lookup(camera.modelData).name || qsTr("Camera unavailable")
+                            text: panel.workspace.points.lookupAt(camera.modelData, panel.workspace.points.version).name || qsTr("Camera unavailable")
                             wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                         }
@@ -174,9 +174,9 @@ AdminDrawer {
                     symbol: "cctv"
                     enabled: panel.ordered.length < 16
                     model: {
-                        panel.workspace.points.version
-                        return [{value: "", text: qsTr("Add camera")}].concat(panel.workspace.points.forSite(panel.site)
-                            .filter(point => !panel.ordered.includes(point.id)).map(point => ({value: point.id, text: point.name})))
+                        const points = panel.workspace.points
+                        return [{value: "", text: qsTr("Add camera")}].concat(points.forSiteAt(panel.site, points.version)
+                            .filter(point => !panel.ordered.includes(point.value)))
                     }
                     currentIndex: 0
                     onActivated: if (currentValue) panel.ordered = panel.ordered.concat([currentValue])
@@ -187,8 +187,9 @@ AdminDrawer {
                     visible: !!text
                     Accessible.role: Accessible.AlertMessage
                 }
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
+                    spacing: Tokens.space2
                     KitButton {
                         objectName: "saveWallLayout"
                         primary: true
@@ -202,7 +203,6 @@ AdminDrawer {
                         enabled: !editor.busy
                         onClicked: panel.editing = false
                     }
-                    Item { Layout.fillWidth: true }
                     KitButton {
                         text: qsTr("Delete layout")
                         visible: !!panel.original.id
@@ -210,7 +210,9 @@ AdminDrawer {
                         onClicked: form.confirmDelete = true
                     }
                 }
-                RowLayout {
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Tokens.space2
                     visible: form.confirmDelete
                     KitLabel { text: qsTr("Delete this layout?") }
                     KitButton {

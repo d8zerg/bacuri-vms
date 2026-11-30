@@ -70,6 +70,18 @@ ColumnLayout {
         Layout.preferredWidth: 1
         padding: Tokens.space3
     }
+    component CardActions: Grid {
+        required property Item summary
+        required property KitButton action
+        required property KitButton disclosure
+        readonly property bool fitsRow: action.implicitWidth + (disclosure.visible ? spacing + disclosure.implicitWidth : 0) <= width
+
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.topMargin: cards.columns === 2 ? cards.summaryHeight - summary.implicitHeight : 0
+        columns: (cards.columns === 2 ? checkActions.fitsRow && assignmentActions.fitsRow : fitsRow) ? 2 : 1
+        spacing: Tokens.space1
+    }
     component DecisionList: ColumnLayout {
         id: list
         required property var plan
@@ -94,6 +106,10 @@ ColumnLayout {
     }
     Timer { interval: 1000; repeat: true; running: form.running; onTriggered: if (form.controller.editable) form.controller.probe("read") }
     GridLayout {
+        id: cards
+        readonly property real summaryHeight: Math.max(checkSummary.implicitHeight, assignmentSummary.implicitHeight)
+        readonly property real buttonHeight: Math.max(checkButton.implicitHeight, configure.implicitHeight,
+                                                       history.visible ? history.implicitHeight : 0, assignments.implicitHeight)
         Layout.fillWidth: true
         columns: width >= Tokens.scaled(660) ? 2 : 1
         columnSpacing: Tokens.space3; rowSpacing: Tokens.space2
@@ -102,25 +118,47 @@ ColumnLayout {
             ColumnLayout {
                 width: parent.width
                 spacing: Tokens.space2
-                Line { font.bold: true; typeSize: Tokens.textPanelTitle; text: qsTr("Hardware check") }
-                StatusChip {
-                    text: form.states[form.job.state] || qsTr("Not checked")
-                    symbol: form.running ? "rotate-cw" : "clock"
-                    severity: form.job.state === "failed" ? StatusChip.Critical : form.job.state === "completed" ? StatusChip.Good : StatusChip.Neutral
+                ColumnLayout {
+                    id: checkSummary
+                    Layout.fillWidth: true
+                    spacing: Tokens.space2
+                    Line { font.bold: true; typeSize: Tokens.textPanelTitle; text: qsTr("Hardware check") }
+                    StatusChip {
+                        text: form.states[form.job.state] || qsTr("Not checked")
+                        symbol: form.running ? "rotate-cw" : "clock"
+                        severity: form.job.state === "failed" ? StatusChip.Critical : form.job.state === "completed" ? StatusChip.Good : StatusChip.Neutral
+                    }
+                    Line {
+                        objectName: "currentProbeStep"; visible: !!form.currentStep
+                        text: form.stepText(form.currentStep)
+                    }
+                    Line {
+                        secondary: true; typeSize: Tokens.textCaption; visible: !!form.probe.result
+                        text: (form.probe.stale ? qsTr("Measurement is stale") : qsTr("Last measurement")) + " · " +
+                              (form.probe.result?.measured_at ? new Date(form.probe.result.measured_at).toLocaleString(Qt.locale(), Locale.ShortFormat) : "")
+                    }
                 }
-                Line {
-                    objectName: "currentProbeStep"; visible: !!form.currentStep
-                    text: form.stepText(form.currentStep)
-                }
-                Line {
-                    secondary: true; typeSize: Tokens.textCaption; visible: !!form.probe.result
-                    text: (form.probe.stale ? qsTr("Measurement is stale") : qsTr("Last measurement")) + " · " +
-                          (form.probe.result?.measured_at ? new Date(form.probe.result.measured_at).toLocaleString(Qt.locale(), Locale.ShortFormat) : "")
-                }
-                Flow {
-                    Layout.fillWidth: true; spacing: Tokens.space1
-                    KitButton { text: form.running ? qsTr("Cancel hardware check") : qsTr("Check hardware"); enabled: form.controller.editable; onClicked: form.hardwareCheck(form.settings.mode) }
-                    AdminDisclosure { id: history; objectName: "probeHistory"; text: qsTr("Steps"); visible: form.steps.length > 0 }
+                CardActions {
+                    id: checkActions
+                    summary: checkSummary
+                    action: checkButton
+                    disclosure: history
+                    KitWrappingButton {
+                        id: checkButton
+                        objectName: "runHardwareCheck"
+                        width: Math.min(implicitWidth, checkActions.width)
+                        height: cards.buttonHeight
+                        text: form.running ? qsTr("Cancel hardware check") : qsTr("Check hardware")
+                        enabled: form.controller.editable
+                        onClicked: form.hardwareCheck(form.settings.mode)
+                    }
+                    AdminDisclosure {
+                        id: history
+                        objectName: "probeHistory"
+                        height: cards.buttonHeight
+                        text: qsTr("Steps")
+                        visible: form.steps.length > 0
+                    }
                 }
                 ColumnLayout {
                     visible: history.checked; Layout.fillWidth: true
@@ -136,13 +174,23 @@ ColumnLayout {
             ColumnLayout {
                 width: parent.width
                 spacing: Tokens.space2
-                Line { font.bold: true; typeSize: Tokens.textPanelTitle; text: qsTr("Applied assignments") }
-                Line { text: form.modes.find(m => m.value === form.settings.mode)?.text || "" }
-                Line { text: form.totals(form.settings); visible: !!text; secondary: true }
-                Line { visible: !!form.settings.issue; text: form.describe(form.settings.issue); color: Tokens.warning }
-                Flow {
-                    Layout.fillWidth: true; spacing: Tokens.space1
+                ColumnLayout {
+                    id: assignmentSummary
+                    Layout.fillWidth: true
+                    spacing: Tokens.space2
+                    Line { font.bold: true; typeSize: Tokens.textPanelTitle; text: qsTr("Applied assignments") }
+                    Line { text: form.modes.find(m => m.value === form.settings.mode)?.text || "" }
+                    Line { text: form.totals(form.settings); visible: !!text; secondary: true }
+                    Line { visible: !!form.settings.issue; text: form.describe(form.settings.issue); color: Tokens.warning }
+                }
+                CardActions {
+                    id: assignmentActions
+                    summary: assignmentSummary
+                    action: configure
+                    disclosure: assignments
                     KitButton {
+                        id: configure
+                        height: cards.buttonHeight
                         objectName: "editAcceleration"; text: qsTr("Configure"); symbol: "settings-2"; display: AbstractButton.TextBesideIcon
                         enabled: form.controller.editable
                         onClicked: {
@@ -150,7 +198,12 @@ ColumnLayout {
                             editor.showFrom(this)
                         }
                     }
-                    AdminDisclosure { id: assignments; objectName: "assignmentDetails"; text: qsTr("Details") }
+                    AdminDisclosure {
+                        id: assignments
+                        objectName: "assignmentDetails"
+                        height: cards.buttonHeight
+                        text: qsTr("Details")
+                    }
                 }
                 DecisionList { visible: assignments.checked; plan: assignments.checked ? form.settings : ({}) }
                 Repeater {

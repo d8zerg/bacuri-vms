@@ -10,6 +10,7 @@ ColumnLayout {
     required property Workspace workspace
     signal monitor(string point, string event, string site, bool live, var interval, string at)
     signal monitorMarker(string point, point origin)
+    readonly property bool editing: !!administration.item?.visible
     property string site
     property string point
     property string eventId

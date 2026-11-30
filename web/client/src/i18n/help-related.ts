@@ -1,6 +1,11 @@
 // Tasks that can precede, follow or resolve the situation described by each guide.
 export const relatedTopics: Record<string, string[]> = {
-  "start-monitoring": ["camera-on-map", "review-alarm", "archive-playback"],
+  "start-monitoring": [
+    "camera-on-map",
+    "review-alarm",
+    "archive-playback",
+    "activity-journal",
+  ],
   "camera-on-map": ["start-monitoring", "map-placement", "map-regions"],
   "ptz-control": ["ptz-busy", "camera-on-map", "camera-audio"],
   "review-alarm": [

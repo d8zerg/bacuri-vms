@@ -207,6 +207,40 @@ ApplicationWindow {
             }
         }
     }
+    AdminDrawer {
+        id: ruleDrawer
+        guardChanges: !!loadedBody?.dirty
+        title: [qsTranslate("VideoRuleForm", "Video rule"), win.selected.name].filter(Boolean).join(" · ")
+        workspace: win.workspace
+        preferredWidth: 540
+        property string point
+        property string accessRevision
+        property real at: 0
+        readonly property bool permitted: nav.page === Navigation.Point && point === win.selected.id
+            && accessRevision === String(win.selected.access_revision || "") && win.workspace.adminSites.includes(win.selected.site_id)
+        onPermittedChanged: if (!permitted && visible) close()
+        body: Component {
+            VideoRuleForm {
+                visible: ruleDrawer.permitted
+                workspace: win.workspace
+                point: ruleDrawer.point
+                surface: playerView.surface
+                frameSize: !ruleDrawer.permitted ? Qt.size(0,0)
+                    : playerView.archive && archivePlayer.point === point && archivePlayer.hasPicture ? archivePlayer.frameSize
+                    : win.liveRequested && win.displayedStream?.point === point && win.displayedStream.ready && !win.displayedStream.stale
+                        ? win.displayedStream.frameSize : Qt.size(0,0)
+                presets: (commands.cameraControls.actions || []).filter(action => action.command === "preset_goto" && !!action.target)
+                frameLabel: !frameSize.width ? "" : playerView.archive && playerView.stamp ?
+                    qsTr("Archive") + " · " + playerView.stamp.toISOString().replace("T", " ").replace("Z", " UTC") : qsTr("Live")
+                referenceTime: ruleDrawer.at
+                onOpenHit: at => {
+                    win.liveRequested = false
+                    archivePlayer.openEventTime(win.workspace, point, at)
+                    tab = 0
+                }
+            }
+        }
+    }
     function showRecordings() {
         if (!wide) cameraOverlay = false
         if (panel.visible && panel.mode === "intervals") {
@@ -348,7 +382,7 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: task.visible || missedPanel.visible || shiftPanel.visible || monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
+        modal: caseEditor.visible || !!mapPage.item?.editing || task.visible || missedPanel.visible || shiftPanel.visible || monitorCard.visible || ruleDrawer.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -493,23 +527,10 @@ ApplicationWindow {
             lastFocusPage = nav.page
             lastWindowFocus = focus
         }
-        for (let ancestor = target.parent; ancestor; ancestor = ancestor.parent) {
-            if (ancestor !== viewport.contentItem)
-                continue;
-            const y = target.mapToItem(ancestor, 0, 0).y;
-            if (y < viewport.contentY)
-                viewport.contentY = y;
-            else if (y + target.height > viewport.contentY + viewport.height)
-                viewport.contentY = Math.max(0, y + Math.min(target.height, viewport.height) - viewport.height);
-            break;
-        }
     }
     readonly property int stationState: workspace.state
     readonly property bool connected: workspace.signedIn
-    readonly property var selected: {
-        workspace.points.version;
-        return workspace.points.lookup(nav.pointId);
-    }
+    readonly property var selected: workspace.points.lookupAt(nav.pointId, workspace.points.version)
     readonly property bool overview: nav.page === Navigation.Overview
     readonly property string section: nav.page === Navigation.Investigation ? qsTr("Synchronized archive") : nav.page === Navigation.Map ? qsTr("Map") : nav.page === Navigation.Alerts ? qsTr("Alerts") : nav.page === Navigation.Administration ? qsTr("Site administration") : nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
 
@@ -1015,8 +1036,9 @@ ApplicationWindow {
             onCasesRequested: (site, cameras, interval, at) => caseEditor.show(site, "", cameras, interval, at)
         }
     }
-    ScrollView {
+    KitScrollView {
         id: scroll
+        objectName: "workspaceScroll"
         visible: !win.working && nav.page !== Navigation.Investigation
         function announceStatus(message: string) {
             Accessible.announce(message);
@@ -1248,6 +1270,17 @@ ApplicationWindow {
                 PointStatus { recording: true; reason: win.selected.recording_reason || ""; value: win.selected.recording ?? "unknown"; compact: win.width < Tokens.scaled(1100) }
                 StatusChip { visible: !!win.selected.alarm; text: qsTr("Alarm"); severity: StatusChip.Critical; symbol: "bell-ring" }
                 Item { Layout.fillWidth: true }
+                KitButton {
+                    objectName: "cameraVideoRule"
+                    visible: win.workspace.adminSites.includes(win.selected.site_id)
+                    text: qsTranslate("VideoRuleForm", "Video rule"); symbol: "scan-line"
+                    onClicked: {
+                        ruleDrawer.point = win.selected.id
+                        ruleDrawer.accessRevision = String(win.selected.access_revision || "")
+                        ruleDrawer.at = playerView.stamp?.getTime() || Date.now()
+                        ruleDrawer.showFrom(this)
+                    }
+                }
                 KitButton {
                     objectName: "cameraActions"
                     text: commands.entries.context?.name || ""

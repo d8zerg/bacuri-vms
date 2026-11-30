@@ -26,10 +26,19 @@ ColumnLayout {
     }
     readonly property var details: controller.card
     readonly property var actions: details.actions || []
+    property string observedAt
+    function updateTime() {
+        const entry = details?.alert_id && workspace?.alertFeed(site).find(row => row.id === details.alert_id && row.point_id === details.point_id)
+        observedAt = entry?.observed_at ? workspace.alertTime(site, entry.observed_at) : ""
+    }
+    Connections {
+        target: card.workspace
+        function onAlertSnapshotChanged(scope) { if (scope === card.site) card.updateTime() }
+    }
     property bool exportAllowed: false
     function updateExportAccess() { exportAllowed = !!workspace?.points.lookup(details?.point_id || "")?.can_export }
-    Component.onCompleted: updateExportAccess()
-    onDetailsChanged: updateExportAccess()
+    Component.onCompleted: { updateExportAccess(); updateTime() }
+    onDetailsChanged: { updateExportAccess(); updateTime() }
     Connections {
         target: card.controller
         property string previous
@@ -64,10 +73,18 @@ ColumnLayout {
     KitButton { visible: !!card.controller.cause; enabled: !card.controller.busy; text: qsTr("Refresh"); symbol: "rotate-cw"; onClicked: card.controller.refresh() }
     ColumnLayout {
         visible: !!card.details.alert_id; Layout.fillWidth: true; spacing: Tokens.space2
-        Line { font.bold: true; text: card.workspace.points.lookup(card.details.point_id || "").name || ""; typeSize: Tokens.textPanelTitle }
+        Line { font.bold: true; text: card.workspace.points.lookupAt(card.details.point_id || "", card.workspace.points.version).name || ""; typeSize: Tokens.textPanelTitle }
+        Line { visible: !!card.observedAt; text: card.observedAt; secondary: true }
         Line { text: [card.details.priority === "critical" && qsTranslate("SiteAdministrationPage", "Critical priority"), AlertLabels.state(card.details.state),card.details.owner].filter(Boolean).join(" · ") }
+        Line {
+            objectName: "alertRuleVersion"
+            visible: !!card.details.rule
+            text: visible ? qsTr("Rule %1 · %2 · Binding %3").arg(card.details.rule.revision)
+                .arg(card.details.rule.source === "local" ? qsTranslate("VideoRuleForm", "Local motion detector") : "ONVIF")
+                .arg(card.details.rule.binding) : ""
+        }
         Line { visible: !!card.details.procedure; text: card.details.procedure || "" }
-        Line { visible: !!card.details.result; text: card.details.result || "" }
+        Line { visible: !!card.details.result; text: qsTr("Result: %1").arg(card.details.result || "") }
         Flow {
             Layout.fillWidth: true; spacing: Tokens.space2
             KitButton { objectName: "claimAlert"; visible: card.actions.includes("claim"); enabled: card.ready && !card.controller.retryPending; primary: true; text: AlertLabels.action("claim"); onClicked: card.controller.apply("claim", qsTr("Taken for review"), card.details.version) }
@@ -88,7 +105,7 @@ ColumnLayout {
         KitField {
             id: note; objectName: "alertNote"; Layout.fillWidth: true
             visible: card.actions.includes("record_result") || card.actions.includes("close") || !!text
-            enabled: !card.controller.retryPending; maximumLength: 1024
+            enabled: !card.controller.retryPending; characterLimit: 1024
             label: qsTr("Result or reason"); placeholderText: label
             onTextEdited: if (card.noteVersion < 0 || !text) card.noteVersion = text ? card.details.version : -1
         }
@@ -108,6 +125,12 @@ ColumnLayout {
         Flow {
             visible: note.visible || card.controller.retryPending
             Layout.fillWidth: true; spacing: Tokens.space2
+            KitButton {
+                objectName: "falseRuleAlarm"; text: qsTr("Mark as false alarm")
+                visible: !!card.details.rule && card.actions.includes("record_result") && !["False alarm", "Ложная тревога"].includes(card.details.result)
+                enabled: card.ready && !card.controller.retryPending && !note.text.trim()
+                onClicked: card.controller.apply("record_result", qsTr("False alarm"), card.details.version)
+            }
             Repeater {
                 model: ["record_result","close","defer","transfer"]
                 delegate: KitButton {
@@ -140,16 +163,21 @@ ColumnLayout {
             }
             Flow {
                 Layout.fillWidth: true; spacing: Tokens.space2
-                KitField { id: service; objectName: "delegationService"; width: Tokens.scaled(160); label: qsTr("Service"); placeholderText: label; maximumLength: 128 }
+                KitField { id: service; objectName: "delegationService"; width: Tokens.scaled(160); label: qsTr("Service"); placeholderText: label; characterLimit: 128 }
                 KitChoice {
                     id: action; objectName: "delegationAction"; label: qsTr("Permitted action"); symbol: "key-round"
                     model: ["claim","record_result","close"].map(a => ({text:AlertLabels.action(a),value:a}))
                 }
             }
-            RowLayout {
-                KitLabel { text: minutes.label }
+            GridLayout {
+                id: delegation
+                Layout.fillWidth: true
+                columns: width >= Tokens.scaled(420) ? 3 : 2
+                columnSpacing: Tokens.space2
+                rowSpacing: Tokens.space1
+                KitLabel { text: minutes.label; Layout.minimumWidth: 0; Layout.fillWidth: true }
                 KitField { id: minutes; objectName: "delegationMinutes"; label: qsTr("Duration (min)"); Layout.preferredWidth: Tokens.scaled(78); text: "15"; validator: IntValidator { bottom: 1; top: 1440 } }
-                KitButton { objectName: "issueDelegation"; text: AlertLabels.action("delegate"); enabled: card.ready && !!service.text.trim() && minutes.acceptableInput; onClicked: card.controller.issue(service.text,action.currentValue,Number(minutes.text)*60) }
+                KitButton { objectName: "issueDelegation"; Layout.columnSpan: delegation.columns === 2 ? 2 : 1; text: AlertLabels.action("delegate"); enabled: card.ready && !!service.text.trim() && minutes.acceptableInput; onClicked: card.controller.issue(service.text,action.currentValue,Number(minutes.text)*60) }
             }
             ColumnLayout {
                 Layout.fillWidth: true; visible: !!card.controller.token

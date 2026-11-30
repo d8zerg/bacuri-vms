@@ -76,12 +76,14 @@ export function createServices(): Services {
       );
     },
     async cases(siteId, signal) {
-      return data(
+      const cases = data(
         await api.GET("/sites/{siteId}/investigations", {
           params: { path: { siteId } },
           signal,
         }),
       );
+      if (cases.every((entry) => "materials" in entry)) return cases;
+      throw new TypeError("Expected full investigation records");
     },
     async saveCase(siteId, caseId, body) {
       return data(

@@ -383,7 +383,7 @@ void VideoStream::build(bool hardware)
     bus_watch_ = gst_bus_add_watch(bus, reinterpret_cast<GstBusFunc>(&VideoStream::on_bus), this);
     gst_object_unref(bus);
     if (item_ != nullptr)
-        g_object_set(sink_, "widget", item_, nullptr);
+        g_object_set(sink_, "widget", item_.data(), nullptr);
 }
 
 void VideoStream::attach(QQuickItem* item, QQuickWindow* window)

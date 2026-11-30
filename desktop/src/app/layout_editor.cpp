@@ -30,7 +30,7 @@ void LayoutEditor::save(Workspace* workspace, const QString& site, const QVarian
             points.append(point);
         }
     }
-    if (name.isEmpty() || name.toUcs4().size() > 80 || points.isEmpty() || points.size() > 16 ||
+    if (name.isEmpty() || !fitsText(name, 80) || points.isEmpty() || points.size() > 16 ||
         points.size() != ordered.size() || (!existing.isEmpty() && !original.value("editable").toBool()) ||
         (shared && !workspace->adminSites().contains(site))) {
         error_ = workspace->describeError("invalid_request");

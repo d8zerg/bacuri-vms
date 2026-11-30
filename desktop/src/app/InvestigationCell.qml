@@ -20,8 +20,7 @@ ColumnLayout {
     property string currentSpan
     property var activeRange: ({})
     readonly property var point: {
-        workspace.points.version
-        return workspace.points.lookup(pointId)
+        return workspace.points.lookupAt(pointId, workspace.points.version)
     }
     readonly property real start: Date.parse(query.interval?.start || "")
     readonly property real end: Date.parse(query.interval?.end || "")

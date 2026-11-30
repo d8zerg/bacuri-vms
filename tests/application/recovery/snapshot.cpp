@@ -38,6 +38,7 @@ TEST(ConfigurationBackup, SealsOwnerSectionsForTheAssignedSiteAndNode)
         nlohmann::json::parse(platform::unseal(encrypted, key, "configuration-backup/v1/assigned/recorder"));
     EXPECT_EQ(data.at("sites").at(0).at("site_id"), "assigned");
     EXPECT_EQ(data.at("local_users").at(0).at("username"), "operator");
+    EXPECT_EQ(data.at("alert_policies"), nlohmann::json::array());
     EXPECT_EQ(data.at("investigations"), nlohmann::json::array());
 }
 TEST(ConfigurationBackup, RefusesToEmitAnotherSitesInventory)

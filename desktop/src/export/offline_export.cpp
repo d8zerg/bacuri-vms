@@ -70,7 +70,7 @@ struct TarSource {
     }
 };
 
-void unpack(const QString& path, const QTemporaryDir& directory)
+void unpack(const QString& path, const QTemporaryDir& directory, std::stop_token stop)
 {
     TarSource source;
     source.remaining = openLocal(source.file, path, caseTarLimit);
@@ -86,6 +86,7 @@ void unpack(const QString& path, const QTemporaryDir& directory)
     archive_entry* entry{};
     int result = ARCHIVE_OK;
     while ((result = archive_read_next_header(input.get(), &entry)) == ARCHIVE_OK) {
+        require(!stop.stop_requested());
         auto name = QString::fromUtf8(archive_entry_pathname(entry));
         const auto size = archive_entry_size(entry);
         const bool isDirectory = archive_entry_filetype(entry) == AE_IFDIR;
@@ -121,7 +122,7 @@ void unpack(const QString& path, const QTemporaryDir& directory)
         qint64 written = 0;
         for (auto count = archive_read_data(input.get(), buffer.data(), buffer.size()); count != 0;
              count = archive_read_data(input.get(), buffer.data(), buffer.size())) {
-            require(count > 0 && count <= size - written && file.write(buffer.data(), count) == count);
+            require(!stop.stop_requested() && count > 0 && count <= size - written && file.write(buffer.data(), count) == count);
             written += count;
         }
         require(written == size && file.flush());
@@ -152,12 +153,12 @@ struct OfflineExport::Verification {
     QString error;
 };
 
-OfflineExport::Verification OfflineExport::verify(const QString& bundle, const QString& key)
+OfflineExport::Verification OfflineExport::verify(const QString& bundle, const QString& key, std::stop_token stop)
 {
     auto package = std::make_shared<Package>();
     try {
         require(package->directory.isValid() && sodium_init() >= 0);
-        unpack(bundle, package->directory);
+        unpack(bundle, package->directory, stop);
     } catch (const std::exception&) {
         return {{}, tr("Could not unpack the export package safely.")};
     }
@@ -166,14 +167,16 @@ OfflineExport::Verification OfflineExport::verify(const QString& bundle, const Q
         const auto keySize = openLocal(keyFile, key, keyLimit);
         const auto keyBytes = keyFile.read(keySize + 1);
         require(keyBytes.size() == keySize);
-        const auto trusted = nlohmann::json::parse(keyBytes.begin(), keyBytes.end()).get<archive::TrustedExportKey>();
+        const auto trusted =
+            nlohmann::json::parse(keyBytes.begin(), keyBytes.end()).get<archive::TrustedExportKey>();
         const auto verified =
-            archive::verify_evidence(QFile::encodeName(package->directory.path()).constData(), trusted);
+            archive::verify_evidence(QFile::encodeName(package->directory.path()).constData(), trusted, stop);
         const auto manifest = nlohmann::json::parse(verified.signed_manifest);
         const auto addMaterial = [&](const nlohmann::json& description, const QString& folder) {
             Package::Material material;
             material.point = QString::fromStdString(description.at("point_id").get<std::string>());
             for (const auto& row : description.at("periods")) {
+                require(!stop.stop_requested());
                 Package::Period period;
                 period.begin = row.at("begin_utc_us").get<qint64>();
                 period.end = row.at("end_utc_us").get<qint64>();
@@ -239,6 +242,7 @@ OfflineExport::OfflineExport(QObject* parent) : QObject(parent)
 
 OfflineExport::~OfflineExport()
 {
+    verificationStop_.request_stop();
     stream_.reset();
 }
 
@@ -253,8 +257,8 @@ void OfflineExport::open(const QUrl& bundle, const QUrl& key)
         emit changed();
         return;
     }
+    verificationStop_ = std::stop_source{};
     status_ = "verifying";
-    emit changed();
     pending_ = new QFutureWatcher<Verification>(this);
     connect(pending_, &QFutureWatcher<Verification>::finished, this, [this] {
         auto result = pending_->result();
@@ -267,25 +271,49 @@ void OfflineExport::open(const QUrl& bundle, const QUrl& key)
         else
             emit changed();
     });
-    pending_->setFuture(QtConcurrent::run(&OfflineExport::verify, bundle.toLocalFile(), key.toLocalFile()));
+    pending_->setFuture(QtConcurrent::run(&OfflineExport::verify, bundle.toLocalFile(), key.toLocalFile(),
+                                          verificationStop_.get_token()));
+    emit changed();
 }
 
 void OfflineExport::attach(QQuickItem* surface)
 {
+    if (surface == surface_)
+        return;
     if (surface_)
-        return;
+        disconnect(surface_, nullptr, this, nullptr);
     surface_ = surface;
-    if (!surface_ || !surface_->window())
+    if (surface) {
+        connect(surface, &QQuickItem::windowChanged, this, &OfflineExport::bindWindow);
+        connect(surface, &QObject::destroyed, this, [this] { bindWindow(nullptr); });
+    }
+    bindWindow(surface ? surface->window() : nullptr);
+}
+
+void OfflineExport::bindWindow(QQuickWindow* window)
+{
+    disconnect(firstFrame_);
+    timer_.stop();
+    stream_.reset();
+    surfaceReady_ = frame_ = false;
+    if (!window) {
+        playing_ = false;
+        emit changed();
         return;
-    connect(surface_->window(), &QQuickWindow::frameSwapped, this, [this] {
+    }
+    firstFrame_ = connect(window, &QQuickWindow::frameSwapped, this, [this, window] {
+        if (!surface_ || surface_->window() != window)
+            return;
         surfaceReady_ = true;
         if (package_)
             showAt(positionUs_);
     }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+    window->update();
 }
 
 void OfflineExport::stop()
 {
+    verificationStop_.request_stop();
     if (pending_) {
         pending_->disconnect(this);
         std::exchange(pending_, nullptr)->deleteLater();

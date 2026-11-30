@@ -25,16 +25,16 @@ Item {
         return surfaces
     }
     signal replaceCamera(int slot, string source, string target)
-    readonly property string site: layout.site || workspace.points.lookup(layout.data?.points?.[0] || "").site_id || ""
+    readonly property string site: layout.site || workspace.points.lookupAt(layout.data?.points?.[0] || "", workspace.points.version).site_id || ""
     readonly property bool temporary: layout.temporary === true
     readonly property bool mayEdit: temporary || layout.data?.editable === true
     readonly property var cameras: layout.data?.points || []
     readonly property var displayedCameras: {
-        workspace.points.version
+        const revision = workspace.points.version
         return cameras.map((id, index) => {
             const replacement = replacements[index]
             if (replacement?.source !== id) return id
-            const target = workspace.points.lookup(replacement.target)
+            const target = workspace.points.lookupAt(replacement.target, revision)
             return target.site_id === site && (target.can_live ?? target.can_preview) ? replacement.target : id
         })
     }
@@ -204,7 +204,7 @@ Item {
                 readonly property var bounds: wall.rectangles[index]
                 readonly property bool alarm: arrangement.alarmSlot && index === arrangement.count - 1
                 readonly property string pointId: alarm ? wall.alertPoint : wall.displayedCameras[index] || ""
-                readonly property var point: { wall.workspace.points.version; return wall.workspace.points.lookup(pointId); }
+                readonly property var point: wall.workspace.points.lookupAt(pointId, wall.workspace.points.version)
                 property alias video: tile
                 function diagnostics() { return tile.videoReport() }
                 x: bounds?.x || 0
@@ -221,6 +221,7 @@ Item {
                     objectName: "layoutVideo-" + cell.index
                     readonly property string watchPoint: camera
                     anchors.fill: parent
+                    anchors.bottomMargin: strip.height
                     opacity: stale ? 0.55 : 1
                     readonly property string quality: arrangement.expanded === cell.index ? "main" : "secondary"
                     readonly property string camera: wall.workspace.state === Workspace.Ready && (cell.point.can_live ?? cell.point.can_preview) ? cell.pointId : ""
@@ -233,7 +234,7 @@ Item {
                     Component.onCompleted: Qt.callLater(sync)
                 }
                 KitLabel {
-                    anchors.centerIn: parent
+                    anchors.centerIn: tile
                     width: Math.max(0, parent.width - 2 * Tokens.space2)
                     horizontalAlignment: Text.AlignHCenter
                     color: Tokens.textOnVideo
@@ -268,6 +269,7 @@ Item {
                 FrameNeighbors {
                     id: cellEdges
                     anchors.fill: parent
+                    anchors.bottomMargin: strip.height
                     topology: topology
                     workspace: wall.workspace
                     camera: cell.pointId
@@ -277,9 +279,20 @@ Item {
                     visible: !cell.alarm && !wall.registry.modal
                     onSwitchCamera: target => wall.replaceCamera(cell.index, wall.cameras[cell.index], target)
                 }
+                Loader {
+                    id: strip
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    active: arrangement.expanded === cell.index && !cell.alarm
+                    height: item?.visible ? item.implicitHeight : 0
+                    sourceComponent: NeighborStrip {
+                        objectName: "wallNeighborStrip"
+                        navigation: cellEdges
+                    }
+                }
                 RowLayout {
                     id: controls
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Tokens.space1 }
+                    anchors.bottomMargin: Tokens.space1 + strip.height
                     visible: !!cell.point.id
                     spacing: Tokens.space1
                     ToolButton {
@@ -290,6 +303,11 @@ Item {
                         text: cell.point.name || ""
                         padding: Tokens.space1
                         focusPolicy: Qt.StrongFocus
+                        Accessible.name: text
+                        Accessible.description: arrangement.expanded === cell.index ? qsTr("Collapse camera") : qsTr("Expand camera")
+                        ToolTip.visible: hovered || visualFocus
+                        ToolTip.delay: 600
+                        ToolTip.text: text + " · " + Accessible.description
                         Keys.forwardTo: [cellEdges]
                         contentItem: Text {
                             text: caption.text

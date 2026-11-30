@@ -83,9 +83,9 @@ bool validCaseRelease(const QString& id, const QJsonObject& release, const QJson
 {
     static const QRegularExpression revision(R"(\A[1-9][0-9]{0,18}\z)");
     const auto mode = release.value("mode").toString();
-    const auto reason = release.value("reason").toString().trimmed().toUtf8();
+    const auto reason = release.value("reason").toString().trimmed();
     if (!validMediaId(id) || materials.isEmpty() || materials.size() > 32 ||
-        (mode != "original" && mode != "derivative") || reason.isEmpty() || reason.size() > 512 ||
+        (mode != "original" && mode != "derivative") || reason.isEmpty() || !fitsText(reason, 512) ||
         !release.value("audio").isBool() || !revision.match(release.value("revision").toString()).hasMatch())
         return false;
     for (const auto& material : materials) {

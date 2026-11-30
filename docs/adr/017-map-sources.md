@@ -8,7 +8,7 @@
 
 **Decision.** In the web client, use MapLibre GL JS to display OpenStreetMap data. Prepare the package of the required region from a Geofabrik extract. The administrator imports the package to the site, and the browser gets the map and its style resources from the local server. The map shows the region, the date of the source data and the OpenStreetMap attribution with the ODbL license. [Geofabrik regional extracts](https://download.geofabrik.de/) · [OpenStreetMap license and attribution](https://www.openstreetmap.org/copyright)
 
-**Future desktop client.** For Qt, use MapLibre Native for Qt with its C++ API and the Qt Location plugin for QML. The map style must use features supported by both MapLibre GL JS and MapLibre Native. [MapLibre Native for Qt](https://github.com/maplibre/maplibre-native-qt) · [MapLibre style specification](https://maplibre.org/maplibre-style-spec/)
+**Linux desktop client.** The workstation uses MapLibre Native for Qt through its C++ API and renders the map in a Qt Quick item. The map style must use features supported by both MapLibre GL JS and MapLibre Native. [MapLibre Native for Qt](https://github.com/maplibre/maplibre-native-qt) · [MapLibre style specification](https://maplibre.org/maplibre-style-spec/)
 
 **Common contract.** The site server delivers to both clients over local HTTPS the tiles of the installed region, the style, the fonts and icons of the map, the plan images and the information about the data source. The server stores the identifiers and coordinates of the observation points and returns through the API only the points available to the user. After a point is moved, both clients get its new position at the next read. The map package and the plans are imported once per site.
 

@@ -160,7 +160,7 @@ ColumnLayout {
         id: editor
         ColumnLayout {
             spacing: Tokens.space2
-            KitField { id: name; objectName: "templateName"; label: qsTr("Template name"); placeholderText: label; text: form.draft.name; maximumLength: 128; Layout.fillWidth: true }
+            KitField { id: name; objectName: "templateName"; label: qsTr("Template name"); placeholderText: label; text: form.draft.name; characterLimit: 128; Layout.fillWidth: true }
             KitLabel { text: quality.label }
             KitChoice {
                 id: quality; objectName: "templateQuality"; label: qsTr("Recording stream"); symbol: "cctv"

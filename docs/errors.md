@@ -2,7 +2,7 @@
 
 [Русская версия](ru/errors.md)
 
-HTTP failures carry a catalog code in the `code` field of the Problem response. Its `request_id` matches the `X-Request-Id` header. Service gRPC calls carry the cause in the status message. Map sources and installation jobs report their cause in the `error` field. The web client displays each cause in the selected language.
+HTTP failures carry a catalog code in the `code` field of the Problem response. Its `request_id` matches the `X-Request-Id` header. Service gRPC calls carry the cause in the status message. Map sources and installation jobs report their cause in the `error` field. On the site, open `/help` and search for a public code or its localized message to find the recovery steps.
 
 ## Request
 

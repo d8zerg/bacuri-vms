@@ -13,7 +13,7 @@ qt_add_qml_module(bacuri-vms-client-ui
     URI Bacuri.Vms.Client.Ui
     VERSION 1.0
     OUTPUT_DIRECTORY ${qml_dir}/Ui
-    QML_FILES ${tokens} KitButton.qml KitChoice.qml KitField.qml KitFilterPanel.qml KitLabel.qml KitPanel.qml KitSegmentedControl.qml StatusChip.qml StatePane.qml
+    QML_FILES ${tokens} KitButton.qml KitWrappingButton.qml KitChoice.qml KitField.qml UtcField.qml KitFilterPanel.qml KitLabel.qml KitPanel.qml KitScrollView.qml KitSegmentedControl.qml StatusChip.qml StatePane.qml
     NO_IMPORT_SCAN
 )
 target_link_libraries(bacuri-vms-client-ui PUBLIC Qt6::QuickControls2 bacuri-vms-client-settingsplugin)

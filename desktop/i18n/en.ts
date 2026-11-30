@@ -203,6 +203,7 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Live</source><translation>Live</translation></message>
         <message><source>There is not enough space at the destination.</source><translation>There is not enough space at the destination.</translation></message>
         <message><source>Choose a destination file.</source><translation>Choose a destination file.</translation></message>
         <message><source>The destination file already exists.</source><translation>The destination file already exists.</translation></message>
@@ -926,6 +927,10 @@
         </message>
     </context>
     <context>
+        <name>NeighborStrip</name>
+        <message><source>Neighboring cameras</source><translation>Neighboring cameras</translation></message>
+    </context>
+    <context>
         <name>VideoPlayerView</name>
         <message><source>Mute audio</source><translation>Mute audio</translation></message>
         <message><source>Listen</source><translation>Listen</translation></message>
@@ -1385,6 +1390,10 @@
     </context>
     <context>
         <name>AlertCard</name>
+        <message><source>Result: %1</source><translation>Result: %1</translation></message>
+        <message><source>Mark as false alarm</source><translation>Mark as false alarm</translation></message>
+        <message><source>Rule %1 · %2 · Binding %3</source><translation>Rule %1 · %2 · Binding %3</translation></message>
+        <message><source>False alarm</source><translation>False alarm</translation></message>
         <message><source>Open task</source><translation>Open task</translation></message>
         <message><source>Recipient</source><translation>Recipient</translation></message>
         <message><source>Loading alert</source><translation>Loading alert</translation></message>
@@ -1467,6 +1476,8 @@
     </context>
     <context>
         <name>MapSurface</name>
+        <message><source>Map</source><translation>Map</translation></message>
+        <message><source>Arrow keys pan the map. Plus and minus change the zoom.</source><translation>Arrow keys pan the map. Plus and minus change the zoom.</translation></message>
         <message><source>Floor plan unavailable</source><translation>Floor plan unavailable</translation></message>
         <message><source>No region installed</source><translation>No region installed</translation></message>
         <message><source>Loading map…</source><translation>Loading map…</translation></message>
@@ -1641,5 +1652,88 @@
         <message><source>Replay event</source><translation>Replay event</translation></message>
         <message><source>Pause</source><translation>Pause</translation></message>
         <message><source>Play</source><translation>Play</translation></message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::VideoRuleEditor</name>
+        <message><source>Enter a valid UTC interval.</source><translation>Enter a valid UTC interval.</translation></message>
+    </context>
+    <context>
+        <name>RuleGeometry</name>
+        <message><source>Coordinates (%)</source><translation>Coordinates (%)</translation></message>
+        <message><source>Apply coordinates</source><translation>Apply coordinates</translation></message>
+        <message><source>Crossing line</source><translation>Crossing line</translation></message>
+        <message><source>Draw on the video frame</source><translation>Draw on the video frame</translation></message>
+        <message><source>Exclusion</source><translation>Exclusion</translation></message>
+        <message><source>Geometry</source><translation>Geometry</translation></message>
+        <message><source>Line</source><translation>Line</translation></message>
+        <message><source>New region</source><translation>New region</translation></message>
+        <message><source>Region %1</source><translation>Region %1</translation></message>
+        <message><source>Region</source><translation>Region</translation></message>
+        <message><source>Remove shape</source><translation>Remove shape</translation></message>
+        <message><source>Video frame unavailable</source><translation>Video frame unavailable</translation></message>
+        <message><source>Zone</source><translation>Zone</translation></message>
+    </context>
+    <context>
+        <name>VideoRuleForm</name>
+        <message><source>Next day</source><translation>Next day</translation></message>
+        <message><source>Waiting for site…</source><translation>Waiting for site…</translation></message>
+        <message><source>Unpublished changes</source><translation>Unpublished changes</translation></message>
+        <message><source>A newer version is available. Your draft is still open.</source><translation>A newer version is available. Your draft is still open.</translation></message>
+        <message><source>Select a reaction to publish the rule.</source><translation>Select a reaction to publish the rule.</translation></message>
+        <message><source>Enter the UTC time as YYYY-MM-DD HH:MM.</source><translation>Enter the UTC time as YYYY-MM-DD HH:MM.</translation></message>
+        <message><source>End must be later than start.</source><translation>End must be later than start.</translation></message>
+        <message><source>Actions</source><translation>Actions</translation></message>
+        <message><source>Active all week</source><translation>Active all week</translation></message>
+        <message><source>Active periods</source><translation>Active periods</translation></message>
+        <message><source>Add period</source><translation>Add period</translation></message>
+        <message><source>Camera event (ONVIF)</source><translation>Camera event (ONVIF)</translation></message>
+        <message><source>Day of week</source><translation>Day of week</translation></message>
+        <message><source>Detector</source><translation>Detector</translation></message>
+        <message><source>End (UTC)</source><translation>End (UTC)</translation></message>
+        <message><source>End time</source><translation>End time</translation></message>
+        <message><source>Event source</source><translation>Event source</translation></message>
+        <message><source>Load published version</source><translation>Load published version</translation></message>
+        <message><source>Local motion detector</source><translation>Local motion detector</translation></message>
+        <message><source>Matches: %1</source><translation>Matches: %1</translation></message>
+        <message><source>Minimum cells</source><translation>Minimum cells</translation></message>
+        <message><source>Minimum interval between alarms (s)</source><translation>Minimum interval between alarms (s)</translation></message>
+        <message><source>Motion threshold</source><translation>Motion threshold</translation></message>
+        <message><source>No PTZ command</source><translation>No PTZ command</translation></message>
+        <message><source>PTZ preset</source><translation>PTZ preset</translation></message>
+        <message><source>Partial coverage</source><translation>Partial coverage</translation></message>
+        <message><source>Publish</source><translation>Publish</translation></message>
+        <message><source>Raise alarm</source><translation>Raise alarm</translation></message>
+        <message><source>Record video</source><translation>Record video</translation></message>
+        <message><source>Remove period</source><translation>Remove period</translation></message>
+        <message><source>Rule enabled</source><translation>Rule enabled</translation></message>
+        <message><source>Schedule time zone</source><translation>Schedule time zone</translation></message>
+        <message><source>Start (UTC)</source><translation>Start (UTC)</translation></message>
+        <message><source>Start time</source><translation>Start time</translation></message>
+        <message><source>Test interval</source><translation>Test interval</translation></message>
+        <message><source>Test</source><translation>Test</translation></message>
+        <message><source>Unavailable preset · %1</source><translation>Unavailable preset · %1</translation></message>
+        <message><source>Unpublished</source><translation>Unpublished</translation></message>
+        <message><source>Version %1</source><translation>Version %1</translation></message>
+        <message><source>Video rule</source><translation>Video rule</translation></message>
+    </context>
+    <context>
+        <name>DiscardDialog</name>
+        <message><source>Discard unsaved changes?</source><translation>Discard unsaved changes?</translation></message>
+        <message><source>Keep editing</source><translation>Keep editing</translation></message>
+        <message><source>Discard changes</source><translation>Discard changes</translation></message>
+    </context>
+    <context>
+        <name>WallView</name>
+        <message><source>Collapse camera</source><translation>Collapse camera</translation></message>
+        <message><source>Expand camera</source><translation>Expand camera</translation></message>
+    </context>
+    <context>
+        <name>InvestigationPage</name>
+        <message><source>Search filters</source><translation>Search filters</translation></message>
+    </context>
+    <context>
+        <name>MapNumber</name>
+        <message><source>Enter a number from %1 to %2.</source><translation>Enter a number from %1 to %2.</translation></message>
+        <message><source>Enter a number.</source><translation>Enter a number.</translation></message>
     </context>
 </TS>

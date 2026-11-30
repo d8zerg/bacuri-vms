@@ -11,6 +11,7 @@ Popup {
     property string caseSite
     readonly property string caseId: visible ? cases.current.id || "" : ""
     property string bookmarkTime
+    property int bookmarkMaterial: -1
     property bool formDirty: false
     property string releaseError
     signal recordingRequested(string point, var interval, string at)
@@ -24,8 +25,59 @@ Popup {
     padding: Tokens.space3
     modal: true
     focus: true
-    closePolicy: Popup.CloseOnEscape
+    readonly property bool unsaved: formDirty || cases.materialsDirty
+    closePolicy: unsaved ? Popup.NoAutoClose : Popup.CloseOnEscape
+    function changing(action) { if (unsaved) discard.confirm(action); else action() }
+    function viewRecording(point, interval, at) {
+        changing(() => {
+            recordingRequested(point, interval, at)
+            close()
+        })
+    }
+    DiscardDialog { id: discard }
+    Shortcut {
+        sequence: "Escape"
+        enabled: panel.opened && panel.unsaved && !discard.visible && !savePackage.visible
+                 && !caseChoice.popup.visible && !assignee.popup.visible && !releaseMode.popup.visible
+        onActivated: panel.changing(() => panel.close())
+    }
     background: Rectangle { color: Tokens.surface; radius: Tokens.radius; border.color: Tokens.line }
+
+    function intervalText(interval) {
+        const start = interval.start.replace("T", " ")
+        const end = interval.end.slice(0, 10) === interval.start.slice(0, 10) ? interval.end.slice(11) : interval.end.replace("T", " ")
+        return start + " - " + end
+    }
+
+    component EntryButton: KitButton {
+        id: entry
+        required property string detail
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: 1
+        Accessible.description: detail
+        ToolTip.visible: entryTitle.truncated && (hovered || visualFocus)
+        ToolTip.delay: 600
+        ToolTip.text: text
+        contentItem: Column {
+            spacing: Tokens.space1
+            KitLabel {
+                width: parent.width
+                id: entryTitle
+                text: entry.text
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font: entry.font
+                wrapMode: Text.Wrap
+            }
+            KitLabel {
+                width: parent.width
+                text: entry.detail
+                typeSize: Tokens.textCaption
+                secondary: true
+            }
+        }
+    }
 
     function show(site, id, cameras, interval, at) {
         caseSite = site
@@ -33,7 +85,8 @@ Popup {
         open()
         cases.start(workspace, site, id, cameras || [], interval || {})
     }
-    onClosed: cases.close()
+    onOpened: caseChoice.forceActiveFocus(Qt.PopupFocusReason)
+    onClosed: { discard.close(); cases.close() }
 
     InvestigationCases {
         id: cases
@@ -42,7 +95,7 @@ Popup {
         onDraftOpened: {
             number.text = cases.current.number || ""
             notes.text = cases.current.notes || ""
-            expiry.text = cases.current.expires_at || new Date(Date.now() + 7 * 86400000).toISOString()
+            expiry.text = expiry.display(cases.current.expires_at || new Date(Date.now() + 7 * 86400000).toISOString())
             protection.text = ""
             releaseReason.text = ""
             audio.checked = false
@@ -50,7 +103,7 @@ Popup {
             destination.text = panel.workspace.exports.localPath(panel.workspace.exports.suggestedFile())
             panel.formDirty = false
             panel.releaseError = ""
-            markEditor.index = -1
+            panel.bookmarkMaterial = -1
         }
     }
     FileDialog {
@@ -63,38 +116,22 @@ Popup {
         onAccepted: destination.text = panel.workspace.exports.localPath(selectedFile)
     }
 
-    ColumnLayout {
+    contentItem: ColumnLayout {
         id: body
-        anchors.fill: parent
+        Keys.onEscapePressed: event => { event.accepted = true; panel.changing(() => panel.close()) }
         spacing: Tokens.space2
         RowLayout {
             Layout.fillWidth: true
             KitLabel { Layout.fillWidth: true; text: qsTr("Investigation case"); font.bold: true }
-            KitButton { text: qsTr("Close"); symbol: "circle-x"; onClicked: panel.close() }
+            KitButton { text: qsTr("Close"); symbol: "circle-x"; onClicked: panel.changing(() => panel.close()) }
         }
-        RowLayout {
-            Layout.fillWidth: true
-            KitChoice {
-                id: caseChoice
-                objectName: "caseChoice"
-                Layout.fillWidth: true
-                label: qsTr("Case")
-                symbol: "clipboard-list"
-                enabled: !cases.busy
-                model: [{text: qsTr("New case"), value: ""}].concat(cases.cases.map(c => ({text: c.number, value: c.id})))
-                currentIndex: Math.max(0, model.findIndex(c => c.value === (cases.current.id || "")))
-                onActivated: cases.select(currentValue)
-            }
-            KitButton {
-                text: qsTr("Add selected intervals")
-                symbol: "plus"
-                display: AbstractButton.TextBesideIcon
-                enabled: !cases.busy
-                onClicked: cases.addSelection()
-            }
-        }
-        ScrollView {
+        KitScrollView {
             id: scroll
+            objectName: "caseScroll"
+            rightPadding: ScrollBar.vertical.implicitWidth
+            Layout.minimumWidth: 0
+            Layout.minimumHeight: 0
+            contentHeight: form.implicitHeight
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: form.implicitHeight
@@ -102,64 +139,134 @@ Popup {
             clip: true
             ColumnLayout {
                 id: form
+                readonly property bool narrow: width < Tokens.scaled(550)
+                readonly property real fieldHeight: Math.max(number.implicitHeight, assignee.implicitHeight,
+                                                             expiry.implicitHeight, protection.implicitHeight)
                 width: scroll.availableWidth
                 spacing: Tokens.space2
                 GridLayout {
-                    Layout.fillWidth: true
-                    columns: width > Tokens.scaled(570) ? 2 : 1
+                    columns: 2
                     columnSpacing: Tokens.space2
-                    KitField {
-                        id: number
-                        objectName: "caseNumber"
-                        Layout.fillWidth: true
-                        label: qsTr("Case number")
-                        placeholderText: label
-                        maximumLength: 64
-                        onTextEdited: panel.formDirty = true
-                    }
+                    rowSpacing: Tokens.space1
+                    Layout.fillWidth: true
                     KitChoice {
-                        id: assignee
-                        objectName: "caseAssignee"
+                        Layout.minimumWidth: 0
+                        id: caseChoice
+                        objectName: "caseChoice"
                         Layout.fillWidth: true
-                        label: qsTr("Assignee")
-                        symbol: "user-round"
-                        model: cases.recipients.map(r => ({text: r.name, value: r.id}))
-                        currentIndex: {
-                            const index = model.findIndex(r => r.value === (cases.current.assignee || panel.workspace.userId))
-                            return index >= 0 ? index : model.length === 1 ? 0 : -1
+                        label: qsTr("Case")
+                        symbol: "clipboard-list"
+                        enabled: !cases.busy
+                        model: [{text: qsTr("New case"), value: ""}].concat(cases.cases.map(c => ({text: c.number, value: c.id})))
+                        currentIndex: Math.max(0, model.findIndex(c => c.value === (cases.current.id || "")))
+                        onActivated: index => {
+                            const id = model[index].value
+                            if (id === (cases.current.id || "")) return
+                            if (panel.unsaved)
+                                currentIndex = Qt.binding(() => Math.max(0, model.findIndex(c => c.value === (cases.current.id || ""))))
+                            panel.changing(() => cases.select(id))
                         }
-                        onActivated: panel.formDirty = true
                     }
-                    KitField {
-                        id: expiry
-                        objectName: "caseExpiry"
-                        Layout.fillWidth: true
-                        label: qsTr("Protect until (UTC)")
-                        placeholderText: label
-                        onTextEdited: panel.formDirty = true
-                    }
-                    KitField {
-                        id: protection
-                        objectName: "caseProtection"
-                        Layout.fillWidth: true
-                        label: qsTr("Protection reason")
-                        placeholderText: label
-                        maximumLength: 512
-                        onTextEdited: panel.formDirty = true
+                    KitButton {
+                        text: qsTr("Add selected intervals")
+                        symbol: "plus"
+                        display: form.narrow ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+                        enabled: !cases.busy
+                        onClicked: cases.addSelection()
                     }
                 }
-                KitLabel { text: qsTr("Notes"); secondary: true }
-                TextArea {
-                    id: notes
-                    objectName: "caseNotes"
+                GridLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Tokens.scaled(72)
-                    wrapMode: Text.Wrap
-                    Accessible.name: qsTr("Notes")
-                    color: Tokens.ink
-                    placeholderTextColor: Tokens.muted
-                    background: Rectangle { color: Tokens.raised; border.color: notes.activeFocus ? Tokens.focus : Tokens.line }
-                    onTextChanged: if (activeFocus) panel.formDirty = true
+                    columns: form.narrow ? 1 : 2
+                    uniformCellWidths: true
+                    rowSpacing: Tokens.space2
+                    columnSpacing: Tokens.space2
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: Tokens.space1
+                        KitLabel { objectName: "caseNumberLabel"; Layout.fillWidth: true; text: number.label; secondary: true; typeSize: Tokens.textCaption }
+                        KitField {
+                            id: number
+                            objectName: "caseNumber"
+                            Layout.preferredHeight: form.fieldHeight
+                            Layout.fillWidth: true
+                            label: qsTr("Case number")
+                            placeholderText: label
+                            characterLimit: 64
+                            onTextEdited: panel.formDirty = true
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: Tokens.space1
+                        KitLabel { Layout.fillWidth: true; text: assignee.label; secondary: true; typeSize: Tokens.textCaption }
+                        KitChoice {
+                            id: assignee
+                            objectName: "caseAssignee"
+                            Layout.preferredHeight: form.fieldHeight
+                            Layout.fillWidth: true
+                            label: qsTr("Assignee")
+                            symbol: "user-round"
+                            model: cases.recipients.map(r => ({text: r.name, value: r.id}))
+                            currentIndex: {
+                                const index = model.findIndex(r => r.value === (cases.current.assignee || panel.workspace.userId))
+                                return index >= 0 ? index : model.length === 1 ? 0 : -1
+                            }
+                            onActivated: panel.formDirty = true
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: Tokens.space1
+                        KitLabel { Layout.fillWidth: true; text: expiry.label; secondary: true; typeSize: Tokens.textCaption }
+                        UtcField {
+                            id: expiry
+                            objectName: "caseExpiry"
+                            Layout.preferredHeight: form.fieldHeight
+                            Layout.fillWidth: true
+                            label: qsTr("Protect until (UTC)")
+                            placeholderText: label
+                            onTextEdited: panel.formDirty = true
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: Tokens.space1
+                        KitLabel { Layout.fillWidth: true; text: protection.label; secondary: true; typeSize: Tokens.textCaption }
+                        KitField {
+                            id: protection
+                            objectName: "caseProtection"
+                            Layout.preferredHeight: form.fieldHeight
+                            Layout.fillWidth: true
+                            label: qsTr("Protection reason")
+                            placeholderText: label
+                            characterLimit: 512
+                            onTextEdited: panel.formDirty = true
+                        }
+                    }
+                }
+                KitLabel { text: qsTr("Notes"); secondary: true; typeSize: Tokens.textCaption }
+                ScrollView {
+                    id: noteView
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredHeight: Tokens.scaled(76)
+                    contentWidth: availableWidth
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    clip: true
+                    background: Rectangle {
+                        color: Tokens.raised
+                        radius: Tokens.radius / 2
+                        border.color: notes.activeFocus ? Tokens.focus : Tokens.line
+                    }
+                    TextArea {
+                        id: notes
+                        objectName: "caseNotes"
+                        wrapMode: TextEdit.Wrap
+                        font.pixelSize: Tokens.scaled(Tokens.textBody)
+                        padding: Tokens.space2
+                        rightPadding: padding + noteView.ScrollBar.vertical.implicitWidth
+                        color: Tokens.ink
+                        background: null
+                        Accessible.name: qsTr("Notes")
+                        onTextChanged: if (activeFocus) panel.formDirty = true
+                    }
                 }
                 Repeater {
                     model: cases.materials
@@ -170,33 +277,32 @@ Popup {
                         readonly property var status: cases.materialStatus.index === index ? cases.materialStatus : ({})
                         readonly property var delivery: cases.releaseOptions.materials?.[index] || ({})
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.topMargin: Tokens.space2
+                        spacing: Tokens.space1
                         RowLayout {
                             Layout.fillWidth: true
-                            KitButton {
+                            EntryButton {
                                 objectName: "caseMaterial-" + material.index
-                                text: (panel.workspace.points.lookup(material.modelData.point_id).name || material.modelData.point_id)
-                                    + " · " + material.modelData.interval.start + " - " + material.modelData.interval.end
-                                Layout.fillWidth: true
+                                text: panel.workspace.points.lookupAt(material.modelData.point_id, panel.workspace.points.version).name || material.modelData.point_id
+                                detail: panel.intervalText(material.modelData.interval)
                                 onClicked: {
-                                    markEditor.index = material.index
-                                    bookmarkAt.text = panel.bookmarkTime || material.modelData.interval.start
+                                    panel.bookmarkMaterial = material.index
                                     cases.inspect(material.index)
                                 }
                             }
                             KitButton {
+                                objectName: "caseRecording-" + material.index
                                 text: qsTr("Open recording")
                                 symbol: "archive"
-                                onClicked: {
-                                    panel.recordingRequested(material.modelData.point_id, material.modelData.interval,
-                                                             material.modelData.interval.start)
-                                    panel.close()
-                                }
+                                onClicked: panel.viewRecording(material.modelData.point_id, material.modelData.interval,
+                                                               material.modelData.interval.start)
                             }
                             KitButton {
                                 text: qsTr("Remove material")
                                 symbol: "circle-x"
                                 enabled: !cases.busy
-                                onClicked: { markEditor.index = -1; cases.removeMaterial(material.index) }
+                                onClicked: { panel.bookmarkMaterial = -1; cases.removeMaterial(material.index) }
                             }
                         }
                         KitLabel {
@@ -242,53 +348,79 @@ Popup {
                             model: material.modelData.bookmarks || []
                             RowLayout {
                                 id: mark
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 required property var modelData
                                 required property int index
-                                KitButton {
-                                    text: mark.modelData.name + " · " + mark.modelData.at
-                                    symbol: "bookmark"
-                                    display: AbstractButton.TextBesideIcon
-                                    onClicked: {
-                                        panel.recordingRequested(material.modelData.point_id, material.modelData.interval, mark.modelData.at)
-                                        panel.close()
-                                    }
+                                EntryButton {
+                                    objectName: "caseBookmark-" + material.index + "-" + mark.index
+                                    text: mark.modelData.name
+                                    detail: mark.modelData.at
+                                    onClicked: panel.viewRecording(material.modelData.point_id, material.modelData.interval, mark.modelData.at)
                                 }
                                 KitButton {
+                                    objectName: "removeCaseBookmark-" + material.index + "-" + mark.index
                                     text: qsTr("Remove bookmark")
                                     symbol: "circle-x"
                                     onClicked: cases.removeBookmark(material.index, mark.index)
                                 }
                             }
                         }
-                    }
-                }
-                RowLayout {
-                    id: markEditor
-                    property int index: -1
-                    Layout.fillWidth: true
-                    visible: index >= 0 && index < cases.materials.length
-                    KitField { id: bookmarkName; Layout.fillWidth: true; label: qsTr("Bookmark name"); placeholderText: label; maximumLength: 128 }
-                    KitField { id: bookmarkAt; Layout.fillWidth: true; label: qsTr("Bookmark time (UTC)"); placeholderText: label }
-                    KitButton {
-                        text: qsTr("Add bookmark")
-                        symbol: "bookmark"
-                        enabled: !!bookmarkName.text.trim() && !cases.busy
-                        onClicked: cases.bookmark(markEditor.index, bookmarkAt.text, bookmarkName.text)
+                        Loader {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            active: panel.bookmarkMaterial === material.index
+                            visible: active
+                            sourceComponent: GridLayout {
+                                columns: form.narrow ? 1 : 3
+                                rowSpacing: Tokens.space1
+                                columnSpacing: Tokens.space2
+                                KitField {
+                                    id: bookmarkName
+                                    objectName: "caseBookmarkName"
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    label: qsTr("Bookmark name")
+                                    placeholderText: label
+                                    characterLimit: 128
+                                }
+                                UtcField {
+                                    id: bookmarkAt
+                                    objectName: "caseBookmarkTime"
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    label: qsTr("Bookmark time (UTC)")
+                                    placeholderText: label
+                                    Component.onCompleted: text = display(panel.bookmarkTime || material.modelData.interval.start)
+                                }
+                                KitButton {
+                                    text: qsTr("Add bookmark")
+                                    symbol: "bookmark"
+                                    enabled: !!bookmarkName.text.trim() && !!bookmarkAt.utc && !cases.busy
+                                    onClicked: cases.bookmark(material.index, bookmarkAt.utc, bookmarkName.text)
+                                }
+                            }
+                        }
                     }
                 }
                 KitButton {
                     objectName: "saveInvestigationCase"
                     text: qsTr("Save case")
                     primary: true
-                    enabled: !cases.busy && !!number.text.trim() && !!assignee.currentValue && !!protection.text.trim()
+                    enabled: !cases.busy && !!expiry.utc && !!number.text.trim() && !!assignee.currentValue && !!protection.text.trim()
                              && cases.materials.length > 0
-                    onClicked: cases.save(number.text, assignee.currentValue, notes.text, expiry.text, protection.text)
+                    onClicked: cases.save(number.text, assignee.currentValue, notes.text, expiry.utc, protection.text)
                 }
                 GridLayout {
                     id: releaseForm
+                    Layout.minimumWidth: 0
+                    columnSpacing: Tokens.space2
+                    Layout.topMargin: Tokens.space2
                     visible: !!cases.current.id
                     Layout.fillWidth: true
-                    columns: width > Tokens.scaled(570) ? 2 : 1
+                    columns: form.narrow ? 1 : 2
+                    uniformCellWidths: true
+                    rowSpacing: Tokens.space2
                     KitChoice {
                         id: releaseMode
                         objectName: "caseReleaseMode"
@@ -305,7 +437,7 @@ Popup {
                         Layout.fillWidth: true
                         label: qsTr("Release reason")
                         placeholderText: label
-                        maximumLength: 512
+                        characterLimit: 512
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -326,8 +458,10 @@ Popup {
                             }
                         }
                     }
-                    CheckBox {
+                    AdminCheck {
+                        Layout.fillWidth: true
                         id: audio
+                        Layout.minimumWidth: 0
                         objectName: "caseReleaseAudio"
                         text: qsTr("Include permitted sound")
                         enabled: !!cases.releaseOptions.audio
@@ -337,7 +471,9 @@ Popup {
                         objectName: "queueCaseExport"
                         text: qsTr("Export case")
                         symbol: "file-down"
-                        display: AbstractButton.TextBesideIcon
+                        Layout.fillWidth: form.narrow
+                        Layout.minimumWidth: 0
+                        display: form.narrow ? AbstractButton.TextOnly : AbstractButton.TextBesideIcon
                         enabled: cases.canExport && !panel.formDirty && !!releaseMode.currentValue &&
                                  !!releaseReason.text.trim() && !!destination.text.trim()
                         onClicked: {

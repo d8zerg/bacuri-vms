@@ -115,11 +115,6 @@ void Workspace::loadAlerts(const QString& site)
             resetAlertScope(site);
             alerts_[site].state = "denied";
             emit commandObjectsChanged();
-            if (status == 401) {
-                session_ = {};
-                points_.apply({});
-                update(Failed, "unauthenticated");
-            }
             return;
         }
         const auto cursor = page.value("cursor").toString();

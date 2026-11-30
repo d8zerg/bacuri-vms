@@ -100,7 +100,7 @@ ColumnLayout {
                 body: Component {
                     ColumnLayout {
                         AdminCheck { id: critical; text: qsTr("Critical priority"); checked: editor.draft.priority === "critical" }
-                        KitField { id: procedure; Layout.fillWidth: true; label: qsTr("Site procedure"); placeholderText: label; maximumLength: 2048; text: editor.draft.procedure || "" }
+                        KitField { id: procedure; Layout.fillWidth: true; label: qsTr("Site procedure"); placeholderText: label; characterLimit: 2048; text: editor.draft.procedure || "" }
                         KitButton {
                             text: qsTr("Save"); enabled: admin.editable
                             onClicked: admin.save("alert-policy", point.currentValue, {priority:critical.checked ? "critical" : "normal", procedure:procedure.text})

@@ -9,12 +9,18 @@
 #include "modules/access/session.hpp"
 #include "application/control_api/playback_time_json.hpp"
 #include "archive/analysis.hpp"
+#include <algorithm>
 #include <set>
+#include <span>
 
 namespace bacuri::vms::control::recordings
 {
 namespace
 {
+constexpr std::size_t blocks_per_page = 16;
+constexpr std::size_t hits_per_page = 48;
+constexpr std::size_t frames_per_page = 4096;
+
 Json empty_track(const std::string& point)
 {
     return {{"point_id", point},       {"coverage", Json::array()}, {"hits", Json::array()},
@@ -163,17 +169,25 @@ void search_index(const Request& req, Response& res, const Sessions& sessions, c
 
         auto row = empty_track(point);
         // Limit a response by blocks, frames and previews. Continuation begins at the first omitted timestamp.
-        auto blocks = indexed_blocks(db, site, point, span.start, span.end, 17);
+        auto blocks = indexed_blocks(db, site, point, span.start, span.end, blocks_per_page + 1);
         auto horizon = span.end;
         for (const auto& b : blocks) {
             const auto base = b.begin, end = b.end;
-            if (row["coverage"].size() >= 16 || row["hits"].size() >= 48 || row["frames"].size() >= 4096) {
+            if (row["coverage"].size() >= blocks_per_page || row["hits"].size() >= hits_per_page ||
+                row["frames"].size() >= frames_per_page) {
                 horizon = std::max(base, span.start);
                 break;
             }
             auto first = std::max(base, span.start), last = std::min(end, horizon);
             const auto& index = b.index;
             if (index) {
+                // Bound every lane by the first omitted frame, even when the page ends inside a block.
+                const auto frames = std::span{index->frames};
+                const auto first_frame = std::ranges::lower_bound(frames, first - base);
+                const auto remaining = frames_per_page - row["frames"].size();
+                const auto available = frames.subspan(static_cast<std::size_t>(first_frame - frames.begin()));
+                if (available.size() > remaining && base + available[remaining] < last)
+                    horizon = last = base + available[remaining];
                 for (const auto& sample : index->samples) {
                     const auto at = base + sample.offset;
                     if (at < first || at >= last)
@@ -184,7 +198,7 @@ void search_index(const Request& req, Response& res, const Sessions& sessions, c
                     auto measured = archive::measure_motion(sample.cells, threshold, roi, masks);
                     if (motion && measured.cells < minimum)
                         continue;
-                    if (row["hits"].size() == 48) {
+                    if (row["hits"].size() == hits_per_page) {
                         horizon = last = at;
                         break;
                     }
@@ -192,10 +206,11 @@ void search_index(const Request& req, Response& res, const Sessions& sessions, c
                                            {"cells", measured.cells},
                                            {"preview", archive::mask_preview(sample.image, masks)}});
                 }
-                for (const auto& frame : index->frames) {
+                for (const auto frame : available) {
                     const auto at = base + frame;
-                    if (at >= first && at < last)
-                        row["frames"].push_back(ProtoTime::ToString(ProtoTime::MicrosecondsToTimestamp(at)));
+                    if (at >= last)
+                        break;
+                    row["frames"].push_back(utc_text(at));
                 }
             }
             if (last > first)

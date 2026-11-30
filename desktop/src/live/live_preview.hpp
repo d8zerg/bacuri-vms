@@ -79,12 +79,12 @@ class LivePreview : public QQuickItem
     void reconnect(bool degrade);
     QString requestedQuality() const;
     QPointer<SiteAccess> workspace_;
-    QQuickItem* surface_{};
-    QQuickItem* standbySurface_{};
-    QQuickItem* presented_{};
-    QQuickItem* receiving_{};
+    QPointer<QQuickItem> surface_;
+    QPointer<QQuickItem> standbySurface_;
+    QPointer<QQuickItem> presented_;
+    QPointer<QQuickItem> receiving_;
     bool preferMain_{true};
-    QMetaObject::Connection rights_, state_;
+    QMetaObject::Connection rights_, state_, siteDestroyed_;
     QString point_, session_, quality_{"auto"}, requested_;
     QVariantMap video_, incomingVideo_;
     QSize frameSize_;

@@ -68,6 +68,11 @@ def run():
                 route = f"{BASE}/investigations/{case}"
                 status, _, saved = c.http("GET", route, headers=recipient)
                 assert status == 200 and saved["revision"] == "2", saved
+                list_path = f"{BASE}/investigations"
+                assert c.http("GET", list_path + "?view=summary", headers=recipient)[2] == [
+                    {"id": case, "number": saved["number"]}]
+                assert c.http("GET", list_path, headers=recipient)[2] == [saved]
+                assert c.http("GET", list_path + "?view=summary", headers=desk)[2] == []
                 c.query(f"DELETE FROM bacuri_access.scoped_grants WHERE site_id='{c.SITE}' AND user_id='{recipient_id}' "
                         f"AND point_id='{points[0]}' AND action='protect'")
                 change = {key: saved[key] for key in ("number", "assignee", "notes", "revision", "expires_at")}

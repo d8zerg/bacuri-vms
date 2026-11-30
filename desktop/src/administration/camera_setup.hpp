@@ -1,4 +1,5 @@
 #pragma once
+#include "site/pending_reply.hpp"
 #include "site/site_access.hpp"
 #include <QJsonDocument>
 #include <QPointer>
@@ -21,7 +22,6 @@ class CameraSetup : public QObject
     Q_PROPERTY(bool conflict READ conflict NOTIFY changed FINAL)
   public:
     using QObject::QObject;
-    ~CameraSetup() override;
     QVariantList cameras() const
     {
         return cameras_;
@@ -48,7 +48,7 @@ class CameraSetup : public QObject
     }
     bool busy() const
     {
-        return !pending_.isNull();
+        return pending_.active();
     }
     bool retryPending() const
     {
@@ -91,8 +91,7 @@ class CameraSetup : public QObject
     void clearCamera();
     void fail(const QString& cause);
     QPointer<SiteAccess> workspace_;
-    QPointer<QNetworkReply> pending_;
-    QMetaObject::Connection access_;
+    PendingReply pending_;
     QTimer poll_;
     QVariantList cameras_, devices_;
     QVariantMap camera_, inspection_, issues_;

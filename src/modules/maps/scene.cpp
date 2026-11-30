@@ -124,15 +124,11 @@ MapScene scene(postgresql::Database& db, const std::string& site, const std::str
                                   base + region.get(i) + "/style",
                                   Json::parse(region.get(i, 3)).get<std::array<double, 4>>(),
                                   std::stoi(region.get(i, 4)), std::stoi(region.get(i, 5))});
-    const auto points = admin ? "{}" : postgresql::array_parameter(access::granted_point_ids(db, site, user));
-    const auto links =
-        db.exec("SELECT point_id,direction,target_point_id FROM bacuri_maps.camera_neighbors WHERE site_id=$1 AND "
-                "($3::boolean OR (point_id=ANY($2::uuid[]) AND target_point_id=ANY($2::uuid[]))) "
-                "ORDER BY point_id,direction",
-                {site, points, admin ? "true" : "false"});
-    for (int i = 0; i < links.size(); ++i)
+    const auto visible = admin ? std::vector<std::string>{} : access::granted_point_ids(db, site, user);
+    const auto points = postgresql::array_parameter(visible);
+    for (const auto& link : inventory::camera_neighbors(db, site, visible, admin))
         result.neighbors.push_back(
-            {{"point_id", links.get(i)}, {"direction", links.get(i, 1)}, {"target_point_id", links.get(i, 2)}});
+            {{"point_id", link.point}, {"direction", link.direction}, {"target_point_id", link.target}});
     auto plans = db.exec(
         "SELECT plan_id,name,width,height,georeference FROM bacuri_maps.floor_plans p WHERE site_id=$1 AND "
         "($3::boolean OR EXISTS(SELECT FROM bacuri_maps.point_placements l WHERE l.site_id=p.site_id AND "
@@ -368,8 +364,7 @@ void set_neighbor(postgresql::Database& db, const Request& req, const std::strin
     valid(canonical_id(point) && body.contains("target_point_id") &&
           (direction == "up" || direction == "right" || direction == "down" || direction == "left"));
     if (body["target_point_id"].is_null()) {
-        db.exec("DELETE FROM bacuri_maps.camera_neighbors WHERE site_id=$1 AND point_id=$2 AND direction=$3",
-                {site, point, direction});
+        inventory::remove_camera_neighbor(db, site, point, direction);
         return;
     }
     const auto target = string_field(body, "target_point_id", 36);
@@ -380,10 +375,7 @@ void set_neighbor(postgresql::Database& db, const Request& req, const std::strin
         "SELECT DISTINCT point_id FROM bacuri_maps.point_placements WHERE site_id=$1 AND point_id IN ($2,$3)",
         {site, point, target});
     found(endpoints.size() == 2);
-    db.exec("INSERT INTO bacuri_maps.camera_neighbors (site_id,point_id,direction,target_point_id) "
-            "VALUES ($1,$2,$3,$4) ON CONFLICT (site_id,point_id,direction) "
-            "DO UPDATE SET target_point_id=excluded.target_point_id",
-            {site, point, direction, target});
+    inventory::set_camera_neighbor(db, site, {point, direction, target});
 }
 } // namespace
 

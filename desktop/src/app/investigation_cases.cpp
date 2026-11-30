@@ -51,20 +51,20 @@ void InvestigationCases::start(Workspace* workspace, const QString& site, const 
         if (usable(material, *workspace, site_))
             selection_.append(material);
     }
+    siteDestroyed_ = connect(workspace, &QObject::destroyed, this, &InvestigationCases::loseAccess);
     access_ = connect(workspace, &SiteAccess::accessChanged, this, [this] {
         if (!workspace_->ready() || workspace_->profileForSite(site_) != profile_ ||
             !workspace_->alertSites().contains(site_)) {
-            close();
-            emit accessLost();
+            loseAccess();
         }
     });
     points_ = connect(workspace, &SiteAccess::pointsChanged, this, [this] {
         if (!std::ranges::all_of(materials_,
                                  [this](const auto& row) { return usable(row.toMap(), *workspace_, site_); })) {
-            close();
-            emit accessLost();
+            loseAccess();
         } else if (accessRevisions() != revisions_) {
             stopInspection();
+            recipients_.clear();
             releaseOptions_.clear();
             if (!busy())
                 refreshRecipients();
@@ -74,15 +74,22 @@ void InvestigationCases::start(Workspace* workspace, const QString& site, const 
     loadList(id);
 }
 
+void InvestigationCases::loseAccess()
+{
+    close();
+    emit accessLost();
+}
+
 void InvestigationCases::close()
 {
+    disconnect(siteDestroyed_);
     disconnect(access_);
     disconnect(points_);
-    if (auto reply = std::exchange(operation_, {}))
-        reply->abort();
+    operation_.cancel();
     stopInspection();
     workspace_.clear();
     cases_.clear();
+    emit casesChanged();
     recipients_.clear();
     materials_.clear();
     selection_.clear();
@@ -98,7 +105,7 @@ void InvestigationCases::close()
 void InvestigationCases::call(const QString& id, const QByteArray& action, const QJsonObject& body,
                               std::function<void(const QJsonDocument&)> apply, std::function<void()> complete)
 {
-    if (!workspace_ || operation_)
+    if (!workspace_ || operation_.active())
         return;
     auto* reply = workspace_->caseRequest(site_, id, action, body);
     if (!reply) {
@@ -108,21 +115,18 @@ void InvestigationCases::call(const QString& id, const QByteArray& action, const
         emit changed();
         return;
     }
-    operation_ = reply;
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this,
-            [this, reply, apply = std::move(apply), complete = std::move(complete)] {
-                if (operation_ != reply)
-                    return;
-                operation_.clear();
-                if (reply->error() == QNetworkReply::NoError)
-                    apply(QJsonDocument::fromJson(reply->readAll()));
-                else
-                    notice_ = workspace_->actionFailure(reply);
-                if (complete)
-                    complete();
-                emit changed();
-            });
+    operation_.track(reply, this,
+                     [this, apply = std::move(apply), complete = std::move(complete)](QNetworkReply* completed) {
+                         if (completed->error() == QNetworkReply::NoError)
+                             apply(QJsonDocument::fromJson(completed->readAll()));
+                         else
+                             notice_ = workspace_->actionFailure(completed);
+                         if (complete)
+                             complete();
+                         if (workspace_ && !busy() && accessRevisions() != revisions_)
+                             refreshRecipients();
+                         emit changed();
+                     });
     emit changed();
 }
 
@@ -130,12 +134,12 @@ void InvestigationCases::loadList(const QString& selectId)
 {
     call({}, "read", {}, [this, selectId](const QJsonDocument& response) {
         cases_ = response.array().toVariantList();
+        emit casesChanged();
         workspace_->setCaseIndex(site_, cases_);
         if (!selectId.isEmpty() && std::ranges::none_of(cases_, [&](const auto& entry) {
                 return entry.toMap().value("id") == selectId;
             })) {
-            close();
-            emit accessLost();
+            loseAccess();
             return;
         }
         select(selectId);
@@ -146,18 +150,20 @@ void InvestigationCases::select(const QString& id)
 {
     if (!workspace_ || busy())
         return;
-    stopInspection();
-    current_.clear();
-    releaseOptions_.clear();
-    recipients_.clear();
-    materials_.clear();
-    draftId_ = id.isEmpty() ? newId() : id;
-    dirty_ = false;
-    const auto open = [this](const QVariantMap& stored) {
+    const auto open = [this, id](const QVariantMap& stored) {
+        stopInspection();
+        releaseOptions_.clear();
+        recipients_.clear();
+        draftId_ = id.isEmpty() ? newId() : id;
+        dirty_ = false;
         current_ = stored;
         materials_ = stored.value("materials").toList();
         if (stored.isEmpty())
             materials_ = selection_;
+        if (!std::ranges::all_of(materials_, [this](const auto& row) {
+                return usable(row.toMap(), *workspace_, site_);
+            }))
+            return loseAccess();
         emit draftOpened();
         refreshRecipients();
     };
@@ -173,12 +179,14 @@ void InvestigationCases::select(const QString& id)
         });
 }
 
-QJsonArray InvestigationCases::materialDrafts() const
+QJsonArray InvestigationCases::materialDrafts(bool includeBookmarks) const
 {
     QJsonArray result;
     for (const auto& value : materials_) {
         auto material = value.toMap();
         material.remove("hold_id");
+        if (!includeBookmarks)
+            material["bookmarks"] = QVariantList{};
         result.append(QJsonObject::fromVariantMap(material));
     }
     return result;
@@ -199,11 +207,16 @@ void InvestigationCases::refreshRecipients()
     revisions_ = accessRevisions();
     recipients_.clear();
     call(
-        {}, "recipients", QJsonObject{{"materials", materialDrafts()}},
-        [this](const QJsonDocument& response) { recipients_ = response.array().toVariantList(); },
+        {}, "recipients", QJsonObject{{"materials", materialDrafts(false)}},
+        [this](const QJsonDocument& response) {
+            if (accessRevisions() == revisions_)
+                recipients_ = response.array().toVariantList();
+        },
         [this] {
-            if (!dirty_ && !current_.isEmpty())
+            if (!dirty_ && !current_.isEmpty() && accessRevisions() == revisions_)
                 call(draftId_, "options", {}, [this](const QJsonDocument& response) {
+                    if (accessRevisions() != revisions_)
+                        return;
                     const auto options = response.object().toVariantMap();
                     if (options.value("revision") == current_.value("revision"))
                         releaseOptions_ = options;
@@ -255,7 +268,7 @@ void InvestigationCases::bookmark(int index, const QString& at, const QString& n
     const auto position = micros(at);
     if (!position || *position < micros(span.value("start").toString()).value_or(0) ||
         *position >= micros(span.value("end").toString()).value_or(0) || name.trimmed().isEmpty() ||
-        name.toUtf8().size() > 128 || marks.size() >= 64) {
+        !fitsText(name.trimmed(), 128) || marks.size() >= 64) {
         notice_ = tr("Enter a bookmark name and a UTC time within the material.");
         emit changed();
         return;
@@ -286,8 +299,7 @@ void InvestigationCases::removeBookmark(int index, int bookmarkIndex)
 void InvestigationCases::stopInspection()
 {
     archive_.cancel();
-    if (auto reply = std::exchange(holds_, {}))
-        reply->abort();
+    holds_.cancel();
     materialStatus_.clear();
 }
 
@@ -305,16 +317,11 @@ void InvestigationCases::inspect(int index)
     materialStatus_["hold"] = hold.isEmpty() ? "unsaved" : "loading";
     materialStatus_["archiveReady"] = false;
     if (!hold.isEmpty()) {
-        holds_ = workspace_->pointRequest(point, "holds", {});
-        if (auto* reply = holds_.data()) {
-            connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-            connect(reply, &QNetworkReply::finished, this, [this, reply, hold] {
-                if (holds_ != reply)
-                    return;
-                holds_.clear();
+        if (auto* reply = workspace_->pointRequest(point, "holds", {})) {
+            holds_.track(reply, this, [this, hold](QNetworkReply* completed) {
                 materialStatus_["hold"] = "unknown";
-                if (reply->error() == QNetworkReply::NoError) {
-                    const auto rows = QJsonDocument::fromJson(reply->readAll()).array();
+                if (completed->error() == QNetworkReply::NoError) {
+                    const auto rows = QJsonDocument::fromJson(completed->readAll()).array();
                     for (const auto& value : rows) {
                         const auto protection = value.toObject();
                         if (protection.value("id") == hold) {
@@ -349,8 +356,8 @@ void InvestigationCases::save(const QString& number, const QString& assignee, co
         return;
     const auto end = micros(expiry);
     const auto now = QDateTime::currentMSecsSinceEpoch() * 1000;
-    if (number.trimmed().isEmpty() || number.trimmed().toUtf8().size() > 64 || notes.toUtf8().size() > 8192 ||
-        reason.trimmed().isEmpty() || reason.trimmed().toUtf8().size() > 512 || !end || *end <= now ||
+    if (number.trimmed().isEmpty() || !fitsText(number.trimmed(), 64) || !fitsText(notes, 8192) ||
+        reason.trimmed().isEmpty() || !fitsText(reason.trimmed(), 512) || !end || *end <= now ||
         !validMediaId(assignee) || materials_.isEmpty()) {
         notice_ = tr("Enter the case number, assignee, protection reason and future UTC expiry.");
         emit changed();
@@ -375,8 +382,10 @@ void InvestigationCases::save(const QString& number, const QString& assignee, co
         releaseOptions_.clear();
         materials_.clear();
         stopInspection();
+        // A transfer can remove the saved case from the operator's list.
         call({}, "read", {}, [this, id](const QJsonDocument& list) {
             cases_ = list.array().toVariantList();
+            emit casesChanged();
             workspace_->setCaseIndex(site_, cases_);
             const auto visible =
                 std::ranges::any_of(cases_, [&](const auto& item) { return item.toMap().value("id") == id; });

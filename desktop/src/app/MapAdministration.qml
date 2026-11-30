@@ -12,8 +12,7 @@ AdminDrawer {
     required property string selectedPoint
     property int section: 0
     readonly property var cameras: {
-        const revision = workspace.points.version;
-        return workspace.points.forSite(scope);
+        return workspace.points.forSiteAt(scope, workspace.points.version)
     }
     title: qsTr("Manage maps")
     preferredWidth: section === 3 ? 740 : 560
@@ -43,6 +42,8 @@ AdminDrawer {
                 Layout.fillWidth: true
                 spacing: Tokens.space2
                 KitSegmentedControl {
+                    vertical: drawer.availableWidth < Tokens.scaled(400)
+                    width: Math.min(parent.width, implicitWidth)
                     objectName: "mapTools"
                     label: drawer.title
                     compact: true
@@ -75,6 +76,7 @@ AdminDrawer {
             }
             Loader {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 sourceComponent: [packages, newFloor, placement, reference][drawer.section]
             }
             KitLabel {
@@ -130,7 +132,7 @@ AdminDrawer {
                 objectName: "mapPlanName"
                 label: qsTr("Floor name")
                 placeholderText: label
-                maximumLength: 128
+                characterLimit: 128
                 Layout.preferredWidth: Tokens.scaled(230)
             }
             RowLayout {

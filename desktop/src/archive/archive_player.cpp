@@ -82,6 +82,7 @@ ArchivePlayer::~ArchivePlayer()
 void ArchivePlayer::setState(State state)
 {
     state_ = state;
+    drift_.invalidate();
     emit changed();
 }
 
@@ -96,6 +97,7 @@ void ArchivePlayer::stop(State state, const QString& failure)
     catalogAt_.clear();
     failure_ = failure;
     ++generation_;
+    disconnect(siteDestroyed_);
     disconnect(rights_);
     disconnect(access_);
     expiry_.stop();
@@ -234,11 +236,20 @@ void ArchivePlayer::synchronize(qint64 utcMs, double rate, bool playing, bool ex
         setState(Playing);
         return;
     }
-    const auto tolerance = std::max<qint64>(80, frameDurationUs() * 2 / 1000);
-    if (!exact && !restart && state_ == Playing &&
-        (startup_.elapsed() < 500 ||
-         (position_.isValid() && std::abs(position_.toMSecsSinceEpoch() - utcMs) <= tolerance)))
-        return;
+    if (!exact && !restart && state_ == Playing) {
+        const auto frame = presentedTimeUs();
+        const auto toleranceUs = std::max<qint64>(80000, frameDurationUs() * 2);
+        // The UI position is sampled separately. Check the sink before restarting its decoder.
+        if (startup_.elapsed() < 500 || (frame && std::abs(*frame - target) <= toleranceUs)) {
+            drift_.invalidate();
+            return;
+        }
+        if (!drift_.isValid())
+            drift_.start();
+        if (drift_.elapsed() < toleranceUs / 1000)
+            return;
+    }
+    drift_.invalidate();
     if (state_ == Finished) {
         if (!failure_.isEmpty() && std::ranges::none_of(parts_, [target](const QJsonValue& value) {
                 const auto span = value.toObject().value("interval").toObject();
@@ -320,6 +331,7 @@ void ArchivePlayer::watchPoint()
         if (!site_->ready() || row.isEmpty() || row.value("access_revision") != revision_)
             stop(Unavailable);
     };
+    siteDestroyed_ = connect(site_, &QObject::destroyed, this, &ArchivePlayer::close);
     rights_ = connect(site_, &SiteAccess::pointsChanged, this, verify);
     access_ = connect(site_, &SiteAccess::accessChanged, this, verify);
 }
@@ -331,53 +343,48 @@ void ArchivePlayer::requestSession(const QString& binding, bool fresh)
     QJsonObject body{{"mode", "archive"}, {"interval", interval_}, {"hevc", true}, {"accept_masked", true}};
     if (!binding.isEmpty())
         body["binding_revision"] = binding;
-    auto* reply = site_->pointRequest(point_, "media-sessions", {}, body);
-    if (!reply) {
-        stop(Unavailable);
-        return;
-    }
-    // A cancelled POST can still allocate a session. Release it when the server returns its ID.
-    connect(reply, &QNetworkReply::finished, site_,
-            [guard = QPointer<ArchivePlayer>(this), site = site_.data(), generation = generation_, reply, binding,
-             fresh] {
-                reply->deleteLater();
-                const auto data = QJsonDocument::fromJson(reply->readAll()).object();
-                const auto id = data.value("id").toString();
-                if (!guard || guard->generation_ != generation) {
-                    if (validMediaId(id))
-                        site->releaseMedia(id);
-                    return;
-                }
-                if (fresh && id.isEmpty() &&
-                    reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 409 &&
-                    guard->recordingWait_.elapsed() < 35000) {
-                    QTimer::singleShot(500, guard, [guard, binding, generation] {
-                        if (guard && guard->generation_ == generation)
-                            guard->requestSession(binding, true);
-                    });
-                    return;
-                }
-                const auto selection = data.value("selection").toObject();
-                const auto returned = selection.value("interval").toObject();
+    const bool started = site_->openMediaSession(
+        point_, body,
+        [guard = QPointer<ArchivePlayer>(this), site = site_.data(), generation = generation_, binding,
+         fresh](QNetworkReply* reply) {
+            const auto data = QJsonDocument::fromJson(reply->readAll()).object();
+            const auto id = data.value("id").toString();
+            if (!guard || guard->generation_ != generation) {
                 if (validMediaId(id))
-                    guard->session_ = id;
-                guard->codec_ = data.value("video").toObject().value("codec").toString("h264");
-                const auto expiry = QDateTime::fromString(data.value("expires_at").toString(), Qt::ISODateWithMs);
-                const auto remaining = QDateTime::currentDateTimeUtc().msecsTo(expiry);
-                if (!success(*reply, 201, "application/json") || guard->session_.isEmpty() ||
-                    data.value("point_id").toString() != guard->point_ || selection.value("mode") != "archive" ||
-                    (!binding.isEmpty() && selection.value("binding_revision") != binding) ||
-                    micros(returned.value("start").toString()) !=
-                        micros(guard->interval_.value("start").toString()) ||
-                    micros(returned.value("end").toString()) != micros(guard->interval_.value("end").toString()) ||
-                    !expiry.isValid() || remaining <= 0) {
-                    const auto code = data.value("code").toString();
-                    guard->stop(Unavailable, code.isEmpty() ? QString{} : site->describeError(code));
-                    return;
-                }
-                guard->expiry_.start(int(std::min<qint64>(remaining, INT_MAX)));
-                guard->manifest(false);
-            });
+                    site->releaseMedia(id);
+                return;
+            }
+            if (fresh && id.isEmpty() &&
+                reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 409 &&
+                guard->recordingWait_.elapsed() < 35000) {
+                QTimer::singleShot(500, guard, [guard, binding, generation] {
+                    if (guard && guard->generation_ == generation)
+                        guard->requestSession(binding, true);
+                });
+                return;
+            }
+            const auto selection = data.value("selection").toObject();
+            const auto returned = selection.value("interval").toObject();
+            if (validMediaId(id))
+                guard->session_ = id;
+            guard->codec_ = data.value("video").toObject().value("codec").toString("h264");
+            const auto expiry = QDateTime::fromString(data.value("expires_at").toString(), Qt::ISODateWithMs);
+            const auto remaining = QDateTime::currentDateTimeUtc().msecsTo(expiry);
+            if (!success(*reply, 201, "application/json") || guard->session_.isEmpty() ||
+                data.value("point_id").toString() != guard->point_ || selection.value("mode") != "archive" ||
+                (!binding.isEmpty() && selection.value("binding_revision") != binding) ||
+                micros(returned.value("start").toString()) != micros(guard->interval_.value("start").toString()) ||
+                micros(returned.value("end").toString()) != micros(guard->interval_.value("end").toString()) ||
+                !expiry.isValid() || remaining <= 0) {
+                const auto code = data.value("code").toString();
+                guard->stop(Unavailable, code.isEmpty() ? QString{} : site->describeError(code));
+                return;
+            }
+            guard->expiry_.start(int(std::min<qint64>(remaining, INT_MAX)));
+            guard->manifest(false);
+        });
+    if (!started)
+        stop(Unavailable);
 }
 
 void ArchivePlayer::manifest(bool recheck)
@@ -559,6 +566,15 @@ void ArchivePlayer::playBlock(DecoderChoice decoder)
     playback_.start();
 }
 
+std::optional<qint64> ArchivePlayer::presentedTimeUs() const
+{
+    if (stream_) {
+        if (const auto elapsed = stream_->elapsedFrameUs())
+            return partStartUs_ + std::clamp<qint64>(*elapsed, 0, partEndUs_ - partStartUs_ - 1);
+    }
+    return {};
+}
+
 void ArchivePlayer::tick()
 {
     if (!stream_->error().isEmpty() || (state_ == Loading && startup_.elapsed() > 12000)) {
@@ -569,16 +585,15 @@ void ArchivePlayer::tick()
             stop(Unavailable);
         return;
     }
-    const auto elapsed = stream_->elapsedFrameUs();
-    if (state_ != Paused && elapsed) {
-        const auto utc = partStartUs_ + std::clamp<qint64>(*elapsed, 0, partEndUs_ - partStartUs_ - 1);
-        const auto stamp = QDateTime::fromMSecsSinceEpoch(utc / 1000, QTimeZone::UTC);
+    const auto frame = presentedTimeUs();
+    if (state_ != Paused && frame) {
+        const auto stamp = QDateTime::fromMSecsSinceEpoch(*frame / 1000, QTimeZone::UTC);
         if (pendingSeekUs_ || !position_.isValid() || position_ != stamp) {
             position_ = stamp;
             emit positionChanged();
         }
     }
-    if (state_ == Loading && elapsed) {
+    if (state_ == Loading && frame) {
         block_.clear();
         presented_ = receiving_;
         retained_.reset();

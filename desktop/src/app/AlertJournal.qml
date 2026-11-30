@@ -43,7 +43,7 @@ ColumnLayout {
         Layout.fillWidth: true; spacing: Tokens.space2
         KitField {
             id: field; objectName: "alertJournalQuery"; width: Math.min(parent.width,Tokens.scaled(250))
-            text: pane.query; label: qsTr("Reason or result"); placeholderText: label; maximumLength: 256
+            text: pane.query; label: qsTr("Reason or result"); placeholderText: label; characterLimit: 256
             onAccepted: pane.submit(pane.filterAlert)
         }
         KitButton { objectName: "searchAlertJournal"; text: qsTr("Search"); symbol: "search"; onClicked: pane.submit(pane.filterAlert) }
@@ -70,7 +70,7 @@ ColumnLayout {
             id: row
             required property var entry
             objectName: "auditDetails-" + entry.id
-            readonly property string pointName: pane.workspace.points.lookup(entry.point_id || "").name || ""
+            readonly property string pointName: pane.workspace.points.lookupAt(entry.point_id || "", pane.workspace.points.version).name || ""
             readonly property bool hasTransition: !!entry.from_state && !!entry.to_state && entry.from_state !== entry.to_state
             readonly property bool hasDetails: hasTransition || !!entry.alert_id || !!entry.service || !!entry.export || !!entry.details?.handover
             readonly property bool expanded: hasDetails && pane.expanded === entry.id

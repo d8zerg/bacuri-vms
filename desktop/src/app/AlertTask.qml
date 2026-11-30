@@ -157,7 +157,7 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
             KitLabel { text: qsTr("Alert task"); typeSize: Tokens.textPanelTitle; font.bold: true; Layout.fillWidth: true }
-            KitLabel { objectName: "taskQueue"; text: queueReader.cause ? task.workspace.describeError(queueReader.cause) : qsTr("Queued · %1").arg(task.pendingCount >= 0 ? task.pendingCount : "…") }
+            KitLabel { objectName: "taskQueue"; Layout.maximumWidth: task.availableWidth * 0.45; text: queueReader.cause ? task.workspace.describeError(queueReader.cause) : qsTr("Queued · %1").arg(task.pendingCount >= 0 ? task.pendingCount : "…") }
             KitButton { id: exitButton; objectName: "leaveTask"; symbol: "circle-x"; text: qsTr("Leave task mode"); onClicked: Preferences.taskMode = false }
         }
         Flow {
@@ -165,7 +165,8 @@ Popup {
             spacing: Tokens.space2
             KitLabel {
                 visible: !!task.critical
-                text: qsTr("Critical alert · %1").arg(task.workspace.points.lookup(task.critical?.point_id || "").name || "")
+                width: Math.min(implicitWidth, parent.width)
+                text: qsTr("Critical alert · %1").arg(task.workspace.points.lookupAt(task.critical?.point_id || "", task.workspace.points.version).name || "")
                 color: Tokens.danger; font.bold: true; textFormat: Text.PlainText; Accessible.role: Accessible.AlertMessage
             }
             KitButton {
@@ -178,11 +179,15 @@ Popup {
                 enabled: !candidate.busy && !candidate.retryPending && !work.busy && !work.retryPending
                 onClicked: { candidate.claiming = true; candidate.select(task.critical.id) }
             }
-            KitLabel { visible: !!candidate.cause; text: visible ? task.workspace.describeError(candidate.cause) : "" }
+            KitLabel { visible: !!candidate.cause; width: Math.min(implicitWidth, parent.width); text: visible ? task.workspace.describeError(candidate.cause) : "" }
             KitButton { visible: candidate.retryPending; enabled: !candidate.busy; text: qsTranslate("AlertCard", "Retry sending"); onClicked: candidate.retry() }
         }
-        ScrollView {
+        KitScrollView {
             id: scroll
+            objectName: "alertTaskScroll"
+            rightPadding: ScrollBar.vertical.implicitWidth
+            Layout.minimumWidth: 0
+            Layout.minimumHeight: 0
             Layout.fillWidth: true; Layout.fillHeight: true; contentWidth: availableWidth; clip: true
             GridLayout {
                 width: scroll.availableWidth
@@ -218,12 +223,12 @@ Popup {
                                 Layout.fillWidth: true; implicitHeight: Tokens.scaled(100); color: Tokens.video
                                 WallPreview {
                                     id: preview; anchors.fill: parent; objectName: "taskNeighbor-" + tile.modelData
-                                    readonly property string revision: { task.workspace.points.version; return task.workspace.points.lookup(tile.modelData).access_revision || "" }
+                                    readonly property string revision: task.workspace.points.lookupAt(tile.modelData, task.workspace.points.version).access_revision || ""
                                     function sync() { open(task.workspace, tile.modelData, "secondary") }
                                     Component.onCompleted: Qt.callLater(sync)
                                     onRevisionChanged: Qt.callLater(sync)
                                 }
-                                KitLabel { anchors.bottom: parent.bottom; width: parent.width; leftPadding: Tokens.space1; color: Tokens.textOnVideo; textFormat: Text.PlainText; text: [task.workspace.points.lookup(tile.modelData).name, preview.stale ? qsTranslate("Shell", "No connection · %1 s").arg(preview.secondsSinceFrame) : !preview.ready && qsTranslate("WallView", "Connecting…")].filter(Boolean).join(" · "); background: Rectangle { color: Tokens.video; opacity: .8 } }
+                                KitLabel { anchors.bottom: parent.bottom; width: parent.width; leftPadding: Tokens.space1; color: Tokens.textOnVideo; textFormat: Text.PlainText; text: [task.workspace.points.lookupAt(tile.modelData, task.workspace.points.version).name, preview.stale ? qsTranslate("Shell", "No connection · %1 s").arg(preview.secondsSinceFrame) : !preview.ready && qsTranslate("WallView", "Connecting…")].filter(Boolean).join(" · "); background: Rectangle { color: Tokens.video; opacity: .8 } }
                             }
                         }
                     }

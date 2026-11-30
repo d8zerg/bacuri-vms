@@ -37,11 +37,12 @@ void publish(postgresql::Database& db, const RequestData& q)
                              "DO UPDATE SET position=h.position+1 RETURNING position",
                              {q.site_id()})
                          .get(0);
+    const auto& point = q.binding().point_id();
+    const auto policy = inventory::alert_policy(db, q.site_id(), point);
     db.exec(
         "INSERT INTO bacuri_events.alerts(site_id,position,source_id,observation_id,point_id,priority,procedure) "
-        "SELECT $1,$2,$3,$4,$5,coalesce(p.priority,'normal'),coalesce(p.procedure,'') FROM (SELECT 1) seed "
-        "LEFT JOIN bacuri_events.alert_policies p ON p.site_id=$1 AND p.point_id=$5",
-        {q.site_id(), pos, q.source_id(), q.observation_id(), q.binding().point_id()});
+        "VALUES ($1,$2,$3,$4,$5,$6,$7)",
+        {q.site_id(), pos, q.source_id(), q.observation_id(), point, policy.priority, policy.procedure});
     db.exec("INSERT INTO bacuri_events.alert_outbox VALUES ($1,$2)", {q.site_id(), pos});
     db.exec("DELETE FROM bacuri_events.alert_outbox WHERE site_id=$1 AND position<=$2::bigint-1024",
             {q.site_id(), pos});

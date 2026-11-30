@@ -1,5 +1,7 @@
 # Desktop client screens
 
+[Русская версия](ru/desktop-ui.md)
+
 ## Linux workstation
 
 Run `task desktop:run` from a Linux graphical session. Discovery uses Avahi on the workstation. With one site, select **Sign in** below its name. With several sites, select one by name. With an empty list, use **Enter address manually**. After a successful sign-in the client remembers the site and offers it on the next launch. Confirm sign-in in the system browser. The workstation OS and browser must trust the site CA. The client also accepts a separate trust file with `--ca`.
@@ -60,9 +62,23 @@ Open **Camera setup** from the window menu as a site administrator. Select **Add
 - To retain a point and its archive across a device change, select its camera and choose **Replace camera**. If another administrator changes the configuration, reload the current version and review the changes before saving.
 - The form shows the desired revision, applied revision and recorder state. Stream diagnostics report each stream separately. Once the configuration is applied, **Check new recording** waits for a complete new block. Confirmation becomes available after the player decodes a frame. **Open previous recording** opens an archive block from the earlier device at the same point.
 
+On a map, press Tab to focus the map surface. Arrow keys pan the map. Plus and minus change the zoom. In a long form, Tab and Shift+Tab scroll the focused control into view. The sign-in page accepts a manually entered HTTPS site address even when discovery already lists a server.
+
+## Investigations and evidence release
+
+Select the cameras and interval in Synchronized archive. In the case editor, choose the assignee, enter the protection reason and expiry, then save the case. Select a material to view its bookmarks and add a UTC time mark. The fields stack in a narrow window. Tab and Shift+Tab scroll the focused field or button into view.
+
+To release the case, select an available export mode and enter the release reason and destination file. Follow the job in Export jobs. The recipient can open the TAR and trusted public key in the offline viewer without signing in to the site. [Investigation cases](ui.md#desktop-investigation-cases) · [Package verification](archive-format.md)
+
+## Site administration
+
+Under Node acceleration, Hardware check shows the measurement state and progress. Applied assignments shows the device used for each task. Configure opens the mode settings. The action rows line up when the cards are side by side. In a narrow window the cards stack.
+
+Open a video rule from the camera card. Set the geometry, actions and schedule, test the draft against an archive interval and publish the reviewed revision. [Video rules](ui.md#video-rules)
+
 ## Screen mockups
 
-Mockups of the operator workstation of the desktop client. The screens use the [common color tokens](../design/bacuri/tokens.css) in the dark theme. The interface is in English by default, the EN and RU buttons in the header of each screen switch it to Russian and back, the choice is kept, and `?lang=ru` opens a screen in Russian. Each file is a Design Component source for the design canvas: an HTML page with `<x-dc>` markup and a `DCLogic` class. The local [support.js](desktop-ui/support.js) renders the files without network access: open [index.html](desktop-ui/index.html) in a browser. Links between screens and the command line work, fonts come from the design kit. Video frames are drawn as placeholder scenes. [Русская версия](ru/desktop-ui.md)
+Mockups of the operator workstation of the desktop client. The screens use the [common color tokens](../design/bacuri/tokens.css) in the dark theme. The interface is in English by default, the EN and RU buttons in the header of each screen switch it to Russian and back, the choice is kept, and `?lang=ru` opens a screen in Russian. Each file is a Design Component source for the design canvas: an HTML page with `<x-dc>` markup and a `DCLogic` class. The local [support.js](desktop-ui/support.js) renders the files without network access: open [index.html](desktop-ui/index.html) in a browser. Links between screens and the command line work, fonts come from the design kit. Video frames are drawn as placeholder scenes.
 
 | Screen | Content | Source |
 | --- | --- | --- |

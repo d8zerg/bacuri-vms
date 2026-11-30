@@ -28,9 +28,10 @@ LiveCommands::~LiveCommands()
 
 void LiveCommands::cancelCommands()
 {
-    const auto jobs = jobs_;
-    for (auto* reply : jobs)
-        reply->abort();
+    const auto jobs = std::exchange(jobs_, {});
+    for (const auto& reply : jobs)
+        if (reply)
+            reply->abort();
 }
 
 bool LiveCommands::canMove(const QString& direction) const

@@ -4,6 +4,12 @@ import QtQuick.Controls.Basic
 TextField {
     id: field
     required property string label
+    property int characterLimit: 0
+    validator: characterLimit > 0 ? lengthValidator : null
+    RegularExpressionValidator {
+        id: lengthValidator
+        regularExpression: new RegExp("[\\s\\S]{0," + field.characterLimit + "}", "u")
+    }
     font.pixelSize: Tokens.scaled(Tokens.textBody)
     color: Tokens.ink
     placeholderTextColor: Tokens.muted

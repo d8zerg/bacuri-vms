@@ -352,8 +352,11 @@ Popup {
                 onClicked: panel.selectResult(list.currentIndex)
             }
         }
-        ScrollView {
+        KitScrollView {
             id: scroll
+            objectName: "commandScroll"
+            rightPadding: ScrollBar.vertical.implicitWidth
+            Layout.minimumWidth: 0
             visible: !panel.searching
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop

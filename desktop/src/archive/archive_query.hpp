@@ -1,4 +1,5 @@
 #pragma once
+#include "site/pending_reply.hpp"
 
 #include "site/site_access.hpp"
 #include <QDateTime>
@@ -21,7 +22,7 @@ class ArchiveQuery final : public QObject
   private:
     void page();
     QPointer<SiteAccess> site_;
-    QPointer<QNetworkReply> reply_;
+    PendingReply reply_;
     QString point_, cursor_;
     qint64 nextUs_{};
     QDateTime start_, end_, pageEnd_;

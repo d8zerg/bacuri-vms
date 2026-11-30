@@ -75,6 +75,10 @@ For each change `task check:report` runs the mandatory checks on Linux in Docker
 
 In the TSan run the `RecordingPolicy.ArchiveDecodesNumberedSamplesAcrossTheRepeatedHour` scenario passes real buffers between the recorder and the GStreamer, GLib and FFmpeg system libraries. For this scenario `ignore_noninstrumented_modules=1` limits the interception of calls from distribution libraries built without TSan. The recorder, the queue and the test code are instrumented. The other CTest scenarios use the standard TSan mode.
 
+### Guides and built-in help
+
+`task docs:check` validates links inside the repository, translation pairs, the scenario matrix and the ADR register. `task ui-kit:check` opens the built help portal in Chromium and Firefox and checks access before sign-in, search by code or symptom, language switching and locally served illustrations. Changes to a public error code also require checking its destination article. [Error reference](errors.md) · [Guide index](index.md)
+
 ## Technical code review
 
 ### Web client and UI Kit

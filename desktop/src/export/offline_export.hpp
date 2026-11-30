@@ -8,8 +8,10 @@
 #include <QUrl>
 #include <QVariantList>
 #include <memory>
+#include <stop_token>
 
 class QQuickItem;
+class QQuickWindow;
 
 namespace bacuri::vms::client
 {
@@ -38,6 +40,10 @@ class OfflineExport : public QObject
   public:
     explicit OfflineExport(QObject* parent = nullptr);
     ~OfflineExport() override;
+    Q_INVOKABLE QString localPath(const QUrl& file) const
+    {
+        return file.toLocalFile();
+    }
     Q_INVOKABLE void open(const QUrl& bundle, const QUrl& key);
     Q_INVOKABLE void attach(QQuickItem* surface);
     Q_INVOKABLE void seek(double utcMs);
@@ -73,14 +79,17 @@ class OfflineExport : public QObject
   private:
     struct Package;
     struct Verification;
-    static Verification verify(const QString& bundle, const QString& key);
+    static Verification verify(const QString& bundle, const QString& key, std::stop_token stop);
+    void bindWindow(QQuickWindow* window);
     void showAt(qint64 time);
     void update();
     void playbackFailed();
     std::shared_ptr<Package> package_;
     QPointer<QQuickItem> surface_;
+    QMetaObject::Connection firstFrame_;
     std::unique_ptr<VideoStream> stream_;
     QFutureWatcher<Verification>* pending_{};
+    std::stop_source verificationStop_;
     QTimer timer_;
     QElapsedTimer loading_;
     QString status_, error_;

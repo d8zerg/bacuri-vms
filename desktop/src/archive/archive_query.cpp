@@ -7,8 +7,7 @@ namespace bacuri::vms::client
 {
 void ArchiveQuery::cancel()
 {
-    if (auto* reply = std::exchange(reply_, {}).data())
-        reply->abort();
+    reply_.cancel();
     rows_.clear();
     cursor_.clear();
     nextUs_ = 0;
@@ -41,19 +40,14 @@ void ArchiveQuery::page()
         emit failed(site_->describeError("dependency_unavailable"));
         return;
     }
-    reply_ = reply;
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        if (reply_ != reply)
-            return;
-        reply_.clear();
+    reply_.track(reply, this, [this](QNetworkReply* completed) {
         if (!site_ || !site_->ready() || site_->point(point_).value("access_revision") != revision_)
             return;
-        if (reply->error() != QNetworkReply::NoError) {
-            emit failed(site_->actionFailure(reply));
+        if (completed->error() != QNetworkReply::NoError) {
+            emit failed(site_->actionFailure(completed));
             return;
         }
-        const auto body = QJsonDocument::fromJson(reply->readAll()).object();
+        const auto body = QJsonDocument::fromJson(completed->readAll()).object();
         const auto items = body.value("items");
         const auto next = body.value("next_cursor").toString();
         const auto entries = items.toArray();
@@ -62,7 +56,13 @@ void ArchiveQuery::page()
                 ? 0
                 : micros(entries.last().toObject().value("interval").toObject().value("end").toString())
                       .value_or(0);
-        if (!items.isArray() ||
+        const bool validIntervals = std::ranges::all_of(entries, [](const QJsonValue& entry) {
+            const auto span = entry.toObject().value("interval").toObject();
+            const auto start = micros(span.value("start").toString());
+            const auto end = micros(span.value("end").toString());
+            return start && end && *start < *end;
+        });
+        if (!items.isArray() || !validIntervals ||
             (!next.isEmpty() && (boundary <= std::max(nextUs_, start_.toMSecsSinceEpoch() * 1000) ||
                                  boundary >= pageEnd_.toMSecsSinceEpoch() * 1000))) {
             emit failed(site_->describeError("invalid_request"));
@@ -92,8 +92,9 @@ QVariantList ArchiveQuery::playable(const QVariantList& rows)
         if (row.value("state") == "recorded" && !result.isEmpty()) {
             auto previous = result.last().toMap();
             auto range = previous.value("interval").toMap();
-            if (previous.value("state") == "recorded" &&
-                micros(range.value("end").toString()) == micros(interval.value("start").toString())) {
+            const auto previousEnd = micros(range.value("end").toString());
+            if (previous.value("state") == "recorded" && previousEnd &&
+                previousEnd == micros(interval.value("start").toString())) {
                 range["end"] = interval.value("end");
                 previous["interval"] = range;
                 if (previous.value("time_basis") != row.value("time_basis") ||

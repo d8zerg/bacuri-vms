@@ -245,30 +245,7 @@ def check_acceleration_costs():
                     raise ValueError(f"{path}: invalid {engine} time for {row['input']}/{workload}")
 
 
-def check():
-    docs = Path("docs")
-    # The concept and the development plans are working notes of the author outside the published documentation.
-    notes = {"concept.md", "devplan.md", "devplan-desktop.md", "devplan-manager.md", "review-plan.md"}
-    files = [path for path in [*sorted(Path(".").glob("*.md")), *sorted(docs.rglob("*.md"))]
-             if not (path.parent == docs and path.name in notes)]
-    # Every document with a Russian version under docs/ru/ is checked as a pair.
-    check_translations([Path("README.md"),
-                        *(docs / russian.relative_to(docs / "ru") for russian in sorted((docs / "ru").rglob("*.md")))])
-    check_acceleration_costs()
-    count = 0
-    for path in files:
-        for number, line in lines(path):
-            for raw in re.findall(r"\[[^\]]*\]\(([^)]+)\)", line):
-                url = urlsplit(raw)
-                if url.scheme or url.netloc:
-                    continue
-                target = path.parent / unquote(url.path) if url.path else path
-                if not target.exists() or (
-                    url.fragment and target.suffix == ".md" and unquote(url.fragment) not in anchors(target)
-                ):
-                    raise ValueError(f"{path}:{number}: unresolved link {raw}")
-                count += 1
-
+def check_release_documents(docs):
     profile = docs / "test-profile.md"
     names = labels(profile)
     scenarios = table(profile, names["scenarios"], names["scenario_columns"])
@@ -295,10 +272,36 @@ def check():
     requirements = check_release_coverage(register, profiles)
     # Maps and maintenance have source operations without a release function of their own.
     rest = check_release_operations(register, requirements | {"maps", "operations"})
+    return requirements, rest, profiles, devices, len(scenarios), len(decisions)
+
+
+def check():
+    docs = Path("docs")
+    files = sorted(Path(".").glob("*.md")) + sorted(docs.rglob("*.md")) + sorted(Path("design").rglob("*.md"))
+    check_translations([Path("README.md"), *(p for p in docs.rglob("*.md") if docs / "ru" not in p.parents)])
+    check_acceleration_costs()
+    count = 0
+    for path in files:
+        for number, line in lines(path):
+            for raw in re.findall(r"\[[^\]]*\]\(([^)]+)\)", line):
+                url = urlsplit(raw)
+                if url.scheme or url.netloc:
+                    continue
+                target = path.parent / unquote(url.path) if url.path else path
+                if not target.resolve().is_relative_to(Path.cwd().resolve()) or not target.exists() or (
+                    url.fragment and target.suffix == ".md" and unquote(url.fragment) not in anchors(target)
+                ):
+                    raise ValueError(f"{path}:{number}: unresolved link {raw}")
+                count += 1
+
+    summary = check_release_documents(docs)
+    if check_release_documents(docs / "ru") != summary:
+        raise ValueError("The language editions disagree on release coverage")
+    requirements, rest, profiles, devices, scenario_count, decision_count = summary
     print(f"VMS: {len(requirements)} release requirements and test vectors, "
           f"{rest} REST operations, {len(profiles)} profiles and {devices} reference devices checked")
     print(f"{len(files)} documents, {count} local links, "
-          f"{len(scenarios)} scenarios and {len(decisions)} decisions checked")
+          f"{scenario_count} scenarios and {decision_count} decisions checked in both languages")
 
 
 if __name__ == "__main__":

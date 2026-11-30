@@ -7,7 +7,7 @@ reference:
   # Revision of the public contracts the register was reconciled with.
   api_version: 1.15.0
   contracts:
-    contracts/v1/openapi.yaml: ac7df46eb1983b7e8a0bd64cc0e984d3d444cd7268a5e236f86118aa549e930e
+    contracts/v1/openapi.yaml: a0a3f9446d65b78e112ee0ee62ffac2c741917a380a67cb597963825ccaa369b
     contracts/v1/alerts.schema.yaml: 02cfa6ca964a90f60bc6e4c282981010bf7dc09d07c3d009c641af83d82870b7
     contracts/v1/errors.yaml: 53c1575bb6d61d6c91e149c594f7eb0c70052fec3cfb918e61e93e83c25550a2
 
@@ -31,115 +31,114 @@ areas:
   help: User help
   workstation: Desktop workstation
 
-# Functions of the requirement register. The owner is the client step that delivers the function,
-# the criterion defines parity with the web client of the same delivery.
+# Each function names its owning client feature and the observable parity criterion.
 functions:
   identity:
-    owner: "1.2"
+    owner: sign-in
     criterion: The same sign-in methods, factor checks, session lifetime and revocation as the web client, applied to the windows connected to that site
   access:
-    owner: "3.3"
+    owner: site-administration
     criterion: Users, point groups, grants, privacy policies and the access audit give the same effect and the same audit records from the web and the desktop
   inventory:
-    owner: "3.1"
+    owner: camera-setup
     criterion: Discovery, manual entry, replacement, batches and templates give the same desired and applied revisions as the web client
   ptz:
-    owner: "3.2"
+    owner: camera-control-and-playback
     criterion: The same commands within the camera capabilities, the same owner and outcome states, and a stop on release, focus loss and revocation
   audio:
-    owner: "3.2"
+    owner: camera-control-and-playback
     criterion: Listening, recording and speech follow separate permissions, speech stops on release, focus loss and revocation
   media:
-    owner: "2.2"
+    owner: media-sessions
     criterion: Live video and archive open through the same media sessions, quotas and masks, and the displayed frame belongs to the selected point and request generation
   layouts:
-    owner: "5.2"
+    owner: video-wall
     criterion: Personal and shared layouts saved in one client open in the other with the same cameras, owner and edit rights
   recording:
-    owner: "3.4"
+    owner: batch-and-recording-policy
     criterion: Recording policies, manual recording, retention and the volume reserve give the same applied state and audit as the web client
   backfill:
-    owner: "5.3"
+    owner: synchronized-archive
     criterion: The download state and the remaining gap on the timeline match the server catalog
   search:
-    owner: "5.3"
+    owner: synchronized-archive
     criterion: Search by time, area and metadata returns the same episodes and frames as the web client within the same index coverage
   holds:
-    owner: "5.6"
+    owner: investigation-cases
     criterion: Protected intervals have the same owner, reason, term and cleanup effect as from the web client
   rules:
-    owner: "4.5"
+    owner: video-rules
     criterion: A rule edited and tested on a recording in one client gives the same version and the same triggers in the other
   evidence:
-    owner: "5.6"
+    owner: investigation-cases
     criterion: Cases, recipients and exports of the original and the derivative match the web client, and offline verification gives the same verdict as the console tool
   alerts:
-    owner: "4.1"
+    owner: alerts
     criterion: The feed, handling with version checks, delegation, the archive transition and the journal give one owner and one action record for both clients
   maps:
-    owner: "4.2"
+    owner: maps
     criterion: Regions, plans, placement, georeference and calibration changed in one client are visible in the other, and the map works without external network
   help:
-    owner: "2.3"
+    owner: help
     criterion: The system browser opens the public site help portal before or after sign-in with the client language and theme, including on an isolated LAN
   operations:
-    owner: "6.1"
+    owner: diagnostics
     criterion: Node procedures stay on the node, the workstation shows their effect, such as a required repeated sign-in after a restore
 
-# Changes of the public contracts the desktop client needs. They are handed over to the owners of the platform steps.
+# Site capabilities required by desktop features.
 contract_requests:
   snapshot-audit:
     provided: recordSnapshotCapture
     need: An authenticated idempotent snapshot receipt linking actor, site, point, access revision, decoded frame PTS, native dimensions and SHA-256 to a server audit event
-    platform: ["9.1", "10.5"]
+    site_features: [access-control, case-export]
   command-search:
     need: Permission-filtered paginated server search across alerts and investigation cases with incremental updates, stable identifiers and a resumable change cursor
-    platform: ["7.2", "10.3"]
+    site_features: [alerts-and-audit, archive-replication-and-holds]
   site-keymap:
     provided: publishKeyboardProfile and site keyboard defaults in the session
     need: An administrator-managed revisioned site keymap delivered to authenticated operators, with scope validation, per-user overrides and audited publication
-    platform: ["9.1"]
+    site_features: [access-control]
   desktop-session:
     need: Sign-in through the system browser with a one-time short-lived code bound to the application instance and exchanged with PKCE S256 for a client session that is not a browser cookie
-    platform: ["8.3", "9.1"]
+    site_features: [api-capabilities, access-control]
     provided: API 1.7.0, issueDesktopCode and createDesktopSession
   site-capabilities:
     need: The site API version and the list of optional capabilities in the session response, so that the client hides an unavailable function and keeps the rest working
-    platform: ["8.3"]
+    site_features: [api-capabilities]
   ptz-continuous:
     need: Continuous PTZ movement with a velocity vector limited in time and pointing to an area of the frame
-    platform: ["9.3"]
+    site_features: [camera-controls-and-audio]
   keyframes:
     need: Delivery of separate keyframes of a point for fast scrubbing across all cameras of a layout
-    platform: ["10.4"]
+    site_features: [archive-search]
   analytics-metadata:
     need: Reading of analysis metadata for an interval and a live subscription for overlays and the activity strip
-    platform: ["analytics 1.2"]
+    site_features: [analytics-metadata]
   camera-neighbors:
     need: Storage of manually adjusted neighbor links between cameras of a plan
-    platform: ["7.1"]
+    site_features: [maps]
   shift-handover:
     provided: sendShiftHandover and acceptShiftHandover with a scoped journal snapshot
     need: Storage of shift handover records with the summary, the note of the outgoing operator and the acknowledgement of the incoming one in the site journal
-    platform: ["7.2"]
+    site_features: [alerts-and-audit]
   building-model:
     need: Floors of a building with heights and the calibrated position of each camera for projecting video onto the floor plane
-    platform: ["7.1", "analytics 4.5"]
+    site_features: [maps, spatial-calibration]
   path-prediction:
     need: Predicted next cameras with the expected appearance time in the live analysis metadata
-    platform: ["analytics 4.4"]
+    site_features: [camera-prediction]
   video-synopsis:
     need: Synopsis of an interval with objects, their time marks and links to the exact archive frames
-    platform: ["analytics 5.3"]
+    site_features: [video-synopsis]
   federation:
     need: Site registry, delegation and shared policies of Bacuri Manager
-    platform: ["manager 1.1", "manager 1.2"]
+    site_features: [node-failover, site-federation]
   site-endpoints:
     need: The client addresses of every node of the installation in the session response and a session that is valid on each node
-    platform: ["manager 1.1"]
+    site_features: [node-failover]
   emergency-live-grant:
     need: A grant signed by the site and bound to the post key with the cameras, live profiles, privacy masks and sound right of the user, the credentials of a view-only camera account encrypted to the post key, and the acceptance of the hash-chained view journal into the site audit
-    platform: ["9.1", "9.2", "9.4"]
+    site_features: [access-control, camera-configuration, live-profiles]
 
 # Functions that the web client does not have. Each one names the contract it needs, how the client
 # detects that the site provides it and what the client does with an older server.
@@ -205,7 +204,7 @@ extensions:
     capability: The site capability list contains the emergency live grant and the site enabled it for the post
     older_server: The emergency mode is not offered, the post shows the outage and waits for the site
   next-camera:
-    scenarios: [workstation-next-camera]
+    scenarios: [workstation-next-camera, workstation-topology-strip]
     requires: [path-prediction, site-capabilities]
     capability: The site capability list contains path prediction
     older_server: The strip shows the topology neighbors of the camera
@@ -253,8 +252,7 @@ console:
     scrape: Metrics collection of the node
     sample: Sample observation of the node
 
-# Scenarios. Fields: function, area, role, precondition, action, result, failure, client steps,
-# platform steps, operations, the web route of the same function, the planned test and the acceptance material.
+# Scenarios link client and site features to public operations, expected outcomes and acceptance evidence.
 scenarios:
   node-acceleration-probe:
     status: ready
@@ -265,8 +263,8 @@ scenarios:
     action: Leave CPU-only mode, inspect stage progress, cancel or retry with the keyboard
     result: The last completed device budget and its freshness are visible
     failure: Cancelling preserves the last measurement and the applied mode
-    steps: ["3.3"]
-    platform: ["6.1", "9.1"]
+    client_features: [site-administration]
+    site_features: [camera-qualification, access-control]
     web: /node
     operations: [getNodeAccelerationProbe, startNodeAccelerationProbe, cancelNodeAccelerationProbe]
     test: desktop/administration/node-acceleration-probe
@@ -280,8 +278,8 @@ scenarios:
     action: Select tasks with checkboxes, inspect remaining capacity or review automatic assignments, then apply the revision
     result: Measured costs, expected paths and actual running assignments show the device and reason including CPU fallback
     failure: Stale measurements, concurrent edits and excess manual selections preserve the saved settings
-    steps: ["3.3"]
-    platform: ["6.1", "9.1"]
+    client_features: [site-administration]
+    site_features: [camera-qualification, access-control]
     web: /node
     operations: [getNodeAccelerationSettings, previewNodeAccelerationSettings, setNodeAccelerationSettings]
     test: desktop/administration/node-acceleration-settings
@@ -295,8 +293,8 @@ scenarios:
     action: Sign in through the system browser with a name and a password, confirm the desktop sign-in, open the permitted point in two windows
     result: Windows on the same site share its session, the point list contains only the permitted point
     failure: A wrong password, an expired session and an untrusted certificate show the cause from the error catalog without opening the workspace
-    steps: ["1.2", "2.2"]
-    platform: ["1.2"]
+    client_features: [sign-in, media-sessions]
+    site_features: [sessions]
     operations: [createSession, getSession, listPoints, issueDesktopCode, createDesktopSession]
     web: /monitor
     install: [compact, site]
@@ -310,8 +308,8 @@ scenarios:
     action: Sign in as the administrator and confirm the factor through the system browser
     result: The administrator workspace opens with the administrator roles of the site
     failure: Cancellation, a repeated code, a wrong recipient, a lost key and an untrusted certificate are refused with a catalog code
-    steps: ["1.2", "2.2"]
-    platform: ["1.2", "8.3"]
+    client_features: [sign-in, media-sessions]
+    site_features: [sessions, api-capabilities]
     operations: [createSession, verifyAdminFactor]
     web: /access
     install: [compact, site]
@@ -325,8 +323,8 @@ scenarios:
     action: Choose corporate sign-in, finish it on the provider page in the system browser
     result: The client receives its own session for the same Bacuri user without a second password entry when the provider session is active
     failure: A wrong PKCE verifier, a return to another instance and an unavailable provider keep the local administrator sign-in available
-    steps: ["1.2", "2.2", "7.2"]
-    platform: ["8.3", "9.1"]
+    client_features: [sign-in, media-sessions, release-qualification]
+    site_features: [api-capabilities, access-control]
     operations: [getLoginMethods, beginCorporateLogin, completeCorporateLogin, issueDesktopCode, createDesktopSession]
     web: /monitor
     test: desktop/session/corporate-sign-in
@@ -339,8 +337,8 @@ scenarios:
     action: Sign out in one window, revoke the session from another client
     result: Windows connected to the affected site close its media sessions and return to sign-in within the server budget
     failure: A lost network during sign-out still clears local state and the next sign-in starts a new session
-    steps: ["2.2", "6.2"]
-    platform: ["1.2"]
+    client_features: [media-sessions, access-recovery]
+    site_features: [sessions]
     operations: [revokeSession]
     web: /monitor
     test: desktop/session/sign-out
@@ -354,8 +352,8 @@ scenarios:
     action: Configure the OpenID Connect provider of the site
     result: The provider is offered at sign-in in both clients
     failure: An invalid issuer or an unreachable provider is refused with a catalog code and the previous configuration stays
-    steps: ["3.3"]
-    platform: ["9.1"]
+    client_features: [site-administration]
+    site_features: [access-control]
     operations: [getIdentityProvider, setIdentityProvider]
     web: /access
     test: desktop/access/identity-provider
@@ -369,8 +367,8 @@ scenarios:
     action: Bind and unbind a corporate account
     result: The binding is visible in the web client and in the audit
     failure: A binding already used by another user is refused
-    steps: ["3.3"]
-    platform: ["9.1"]
+    client_features: [site-administration]
+    site_features: [access-control]
     operations: [bindExternalIdentity, unbindExternalIdentity]
     web: /access
     test: desktop/access/external-binding
@@ -386,8 +384,8 @@ scenarios:
     action: Create a user, change the roles, disable the account
     result: The change is visible in another session and in the audit
     failure: A conflicting change of another administrator is detected by the version check
-    steps: ["3.3"]
-    platform: ["9.1"]
+    client_features: [site-administration]
+    site_features: [access-control]
     operations: [listSiteUsers, createSiteUser, updateSiteUser]
     web: /access
     test: desktop/access/users
@@ -401,8 +399,8 @@ scenarios:
     action: Create a point group and change its members
     result: Grants on the group apply to its points in both clients
     failure: A version conflict and an unknown point are refused with a catalog code
-    steps: ["3.3"]
-    platform: ["9.1"]
+    client_features: [site-administration]
+    site_features: [access-control]
     operations: [listResourceGroups, createResourceGroup, updateResourceGroup]
     web: /access
     test: desktop/access/resource-groups
@@ -416,8 +414,8 @@ scenarios:
     action: Grant and revoke live video, sound, PTZ, protection and export permissions
     result: A revoked permission stops the media in the operator windows on the affected site within the server budget
     failure: An operator receives a refusal for administrative operations
-    steps: ["3.3", "6.2"]
-    platform: ["9.1"]
+    client_features: [site-administration, access-recovery]
+    site_features: [access-control]
     operations: [listGrants, setGrant, deleteGrant]
     web: /access
     test: desktop/access/grants
@@ -431,8 +429,8 @@ scenarios:
     action: Draw a privacy mask and save the policy
     result: The mask applies to live video, thumbnails, the archive and the derivative export in both clients
     failure: A version conflict keeps the previous policy
-    steps: ["3.3"]
-    platform: ["9.1"]
+    client_features: [site-administration]
+    site_features: [access-control]
     operations: [listPrivacyPolicies, setPrivacyPolicy]
     web: /access
     test: desktop/access/privacy
@@ -446,8 +444,8 @@ scenarios:
     action: Search the access audit by user and period
     result: The same records as in the web client with the actor and the client
     failure: An operator receives a refusal
-    steps: ["3.3"]
-    platform: ["9.1"]
+    client_features: [site-administration]
+    site_features: [access-control]
     operations: [searchAccessAudit]
     web: /access
     test: desktop/access/audit
@@ -463,8 +461,8 @@ scenarios:
     action: Discover the camera, read its profiles and choose the main and secondary streams
     result: The profiles, codecs and resolutions match the web client
     failure: Wrong credentials and an untrusted camera certificate are shown with a catalog code and a help article
-    steps: ["3.1"]
-    platform: ["6.2"]
+    client_features: [camera-setup]
+    site_features: [camera-discovery]
     operations: [discoverCameras, inspectCamera]
     web: /cameras
     test: desktop/fleet/discovery
@@ -478,8 +476,8 @@ scenarios:
     action: Enter the camera manually, create it with an idempotency key
     result: The camera is listed with its desired and applied configuration, confirmation waits for the first frame of a new block
     failure: A repeated request creates one camera, a stream error is diagnosed
-    steps: ["3.1"]
-    platform: ["6.2"]
+    client_features: [camera-setup]
+    site_features: [camera-discovery]
     operations: [registerCamera, listCameras, getCamera]
     web: /cameras
     test: desktop/fleet/manual-entry
@@ -493,8 +491,8 @@ scenarios:
     action: Change the stream addresses, read the stream issues
     result: The applied revision is shown after the recorder confirms it
     failure: A conflicting change of another administrator is refused by the version check
-    steps: ["3.1"]
-    platform: ["6.2"]
+    client_features: [camera-setup]
+    site_features: [camera-discovery]
     operations: [updateCamera, getCameraStreamIssues]
     web: /cameras
     test: desktop/fleet/edit
@@ -508,8 +506,8 @@ scenarios:
     action: Replace the camera of the point
     result: The point keeps its identifier and the previous interval stays accessible
     failure: A replacement camera without a first frame is not confirmed
-    steps: ["3.1"]
-    platform: ["9.2"]
+    client_features: [camera-setup]
+    site_features: [camera-configuration]
     operations: [registerCamera, getCamera, previousRecording, createMediaSession, getPlaybackManifest]
     web: /cameras
     test: desktop/fleet/replacement
@@ -523,8 +521,8 @@ scenarios:
     action: Prepare a batch, compare the channels with the template, apply, repeat and roll back
     result: The applied versions match the web client
     failure: A camera disconnected during the batch and a change from the web client are reported as conflicts
-    steps: ["3.4"]
-    platform: ["9.2"]
+    client_features: [batch-and-recording-policy]
+    site_features: [camera-configuration]
     operations: [listCameraBatches, getCameraBatch, previewCameraBatchItem, changeCameraBatchItem]
     web: /cameras
     test: desktop/fleet/batches
@@ -538,8 +536,8 @@ scenarios:
     action: Save a camera template of the site
     result: The template is offered for batches in both clients
     failure: A version conflict keeps the previous template
-    steps: ["3.4"]
-    platform: ["9.2"]
+    client_features: [batch-and-recording-policy]
+    site_features: [camera-configuration]
     operations: [listCameraTemplates, saveCameraTemplate]
     web: /cameras
     test: desktop/fleet/templates
@@ -553,8 +551,8 @@ scenarios:
     action: Create, change and delete a recording policy with a schedule, pre-event and post-event intervals and sound
     result: The applied mode and the time zone of the site are shown, the archive follows the schedule
     failure: An overlapping policy and a version conflict are refused with a catalog code
-    steps: ["3.4"]
-    platform: ["9.5"]
+    client_features: [batch-and-recording-policy]
+    site_features: [recording-policies]
     operations: [listRecordingPolicies, getRecordingPolicy, saveRecordingPolicy, deleteRecordingPolicy]
     web: /cameras
     test: desktop/fleet/recording-policies
@@ -568,8 +566,8 @@ scenarios:
     action: Change the retention and the reserve
     result: The consequence for the available interval is shown before saving, the applied volume state follows
     failure: Lack of space, an unavailable recorder and missing forecast data are distinguished
-    steps: ["3.3"]
-    platform: ["9.5"]
+    client_features: [site-administration]
+    site_features: [recording-policies]
     operations: [getRecordingStorage, setRecordingStorage]
     web: /cameras
     test: desktop/administration/storage
@@ -582,8 +580,8 @@ scenarios:
     action: Start and stop manual recording from the live view
     result: The recording state and the reason for a stop are visible
     failure: An operator without the permission does not see the command
-    steps: ["3.2"]
-    platform: ["9.5"]
+    client_features: [camera-control-and-playback]
+    site_features: [recording-policies]
     operations: [getManualRecording, setManualRecording]
     web: /monitor
     test: desktop/live/manual-recording
@@ -598,8 +596,8 @@ scenarios:
     action: Open live video, switch the point quickly, close the window
     result: The cell always shows a frame of the selected point or an explicit unavailable state, closing releases the media session
     failure: A late answer of a previous request does not change the cell, a network break shows the cause
-    steps: ["2.2"]
-    platform: ["6.3"]
+    client_features: [media-sessions]
+    site_features: [camera-events-and-ptz]
     operations: [createMediaSession, negotiateLiveMedia, revokeMediaSession]
     web: /monitor
     test: desktop/live/open
@@ -612,8 +610,8 @@ scenarios:
     action: Open the archive, seek across a block boundary and a gap
     result: The first correct frame after the seek matches the reference
     failure: An expired permission on pause closes the playback
-    steps: ["2.2", "3.2"]
-    platform: ["10.4"]
+    client_features: [media-sessions, camera-control-and-playback]
+    site_features: [archive-search]
     operations: [createMediaSession, getPlaybackManifest, readPlaybackPart, revokeMediaSession]
     web: /monitor
     test: desktop/archive/playback
@@ -626,8 +624,8 @@ scenarios:
     action: Expand a cell to show the main stream
     result: The actual profile, the camera codec and the delivered codec are shown
     failure: An unavailable main stream or quota shows the chosen profile and the reason
-    steps: ["5.1"]
-    platform: ["9.4"]
+    client_features: [focused-camera]
+    site_features: [live-profiles]
     operations: [createMediaSession, negotiateLiveMedia]
     web: /monitor
     test: desktop/live/main-profile
@@ -640,8 +638,8 @@ scenarios:
     action: Limit the workstation network, drop packets, disconnect a camera
     result: The client switches profiles and frame rate without a black frame, the last frame stays with the offline time
     failure: A profile change never moves a cell
-    steps: ["5.1", "6.1"]
-    platform: ["9.4"]
+    client_features: [focused-camera, diagnostics]
+    site_features: [live-profiles]
     operations: [createMediaSession, negotiateLiveMedia]
     web: /monitor
     test: desktop/live/degradation
@@ -654,8 +652,8 @@ scenarios:
     action: Pan, zoom, focus, call presets and patrols, switch the illuminator, the wiper and the outputs
     result: The owner, the acknowledgement and the observed outcome are shown
     failure: An unknown outcome, a busy camera and an owner change are shown with a catalog code and a help article
-    steps: ["3.2"]
-    platform: ["9.3"]
+    client_features: [camera-control-and-playback]
+    site_features: [camera-controls-and-audio]
     operations: [getCameraControls, controlPointPtz]
     web: /monitor
     test: desktop/live/ptz
@@ -668,8 +666,8 @@ scenarios:
     action: Drag in the frame, select an area with Shift
     result: The camera turns with a speed following the drag and stops on release, the area moves to the center
     failure: Focus loss and a network break stop the movement within the command limit
-    steps: ["3.2"]
-    platform: ["9.3"]
+    client_features: [camera-control-and-playback]
+    site_features: [camera-controls-and-audio]
     operations: [getCameraControls, controlPointPtz]
     web: /monitor
     test: desktop/live/ptz-direct
@@ -682,8 +680,8 @@ scenarios:
     action: Calibrate the axes, turn and zoom the camera, call a preset from a key
     result: Releasing an axis stops the camera
     failure: Unplugging the joystick and changing the camera stop the movement
-    steps: ["5.5"]
-    platform: ["9.3"]
+    client_features: [hardware-controls]
+    site_features: [camera-controls-and-audio]
     operations: [getCameraControls, controlPointPtz]
     web: /monitor
     test: desktop/workstation/joystick
@@ -696,8 +694,8 @@ scenarios:
     action: Listen, hold the talk key and release it
     result: Each direction shows its state, speech stops on release
     failure: Focus loss and a revoked permission stop speech
-    steps: ["3.2"]
-    platform: ["9.3"]
+    client_features: [camera-control-and-playback]
+    site_features: [camera-controls-and-audio]
     operations: [exchangeCameraAudio]
     web: /monitor
     test: desktop/live/audio
@@ -713,8 +711,8 @@ scenarios:
     action: Search the archive of a point by time and open an interval
     result: The timeline shows the recording, gaps, waiting for the catalog, uncertain time and unavailable media separately
     failure: An unavailable recorder is shown as such and not as a gap
-    steps: ["3.2"]
-    platform: ["10.4"]
+    client_features: [camera-control-and-playback]
+    site_features: [archive-search]
     operations: [searchArchive, searchArchiveFrames, listArchiveHolds]
     web: /investigations
     test: desktop/archive/timeline
@@ -727,8 +725,8 @@ scenarios:
     action: Search by area, camera and metadata and play the result synchronously
     result: Frames of all points match the common UTC position within one frame period of the slowest stream
     failure: A slow point lags visibly without stopping the others
-    steps: ["5.3"]
-    platform: ["10.4"]
+    client_features: [synchronized-archive]
+    site_features: [archive-search]
     operations: [searchArchiveFrames]
     web: /investigations
     test: desktop/archive/synchronized
@@ -741,8 +739,8 @@ scenarios:
     action: Scrub the common timeline back and forth
     result: No cell shows a black frame, the exact frame appears after the stop
     failure: A lack of video memory reduces the cache and is shown in the diagnostics
-    steps: ["5.3"]
-    platform: ["10.4"]
+    client_features: [synchronized-archive]
+    site_features: [archive-search]
     operations: [getPlaybackManifest, readPlaybackPart]
     web: /investigations
     test: desktop/archive/scrubbing
@@ -755,8 +753,8 @@ scenarios:
     action: List the device recordings and download the gap
     result: The timeline shows the original recording, the downloaded part and the remaining gap
     failure: An interrupted download leaves the remainder as a gap
-    steps: ["5.3"]
-    platform: ["10.1"]
+    client_features: [synchronized-archive]
+    site_features: [archive-backfill]
     operations: [listEdgeRecordings, recoverEdgeGap]
     web: /cameras
     test: desktop/archive/backfill
@@ -769,8 +767,8 @@ scenarios:
     action: Protect an interval with a reason and a term
     result: The hold is listed with the owner and protects the interval from cleanup
     failure: Removing a hold of one case keeps the other holds of the interval
-    steps: ["5.6"]
-    platform: ["10.3"]
+    client_features: [investigation-cases]
+    site_features: [archive-replication-and-holds]
     operations: [listArchiveHolds, createArchiveHold]
     web: /investigations
     test: desktop/archive/holds
@@ -783,8 +781,8 @@ scenarios:
     action: Save a case with notes, a responsible person and recipients, open it on another workstation
     result: The case keeps the exact intervals, the hold state and the copy availability
     failure: A recipient without permission is refused
-    steps: ["5.6"]
-    platform: ["10.5"]
+    client_features: [investigation-cases]
+    site_features: [case-export]
     operations: [listInvestigations, getInvestigation, saveInvestigation, listCaseRecipients, getInvestigationExportOptions]
     web: /investigations
     test: desktop/archive/case
@@ -800,8 +798,8 @@ scenarios:
     action: Open the feed, break the connection, restore it
     result: The feed resumes from the cursor or reloads the snapshot and keeps the selected alarm
     failure: An expired cursor loads a new snapshot without duplicates
-    steps: ["4.1"]
-    platform: ["7.2"]
+    client_features: [alerts]
+    site_features: [alerts-and-audit]
     operations: [getAlertSnapshot, openAlertStream]
     web: /monitor
     test: desktop/alerts/feed
@@ -815,8 +813,8 @@ scenarios:
     action: Both accept the alarm, one closes it with a note
     result: One owner, one action record, the other operator sees the state
     failure: A stale version is refused with a catalog code
-    steps: ["4.1"]
-    platform: ["7.2"]
+    client_features: [alerts]
+    site_features: [alerts-and-audit]
     operations: [getAlertWork, applyAlertCommand]
     web: /monitor
     test: desktop/alerts/handling
@@ -830,8 +828,8 @@ scenarios:
     action: Open the archive of the alarm and return
     result: The archive opens at the alarm frame, return restores the card and the focus
     failure: A missing recording is shown as a gap
-    steps: ["4.1"]
-    platform: ["7.2"]
+    client_features: [alerts]
+    site_features: [alerts-and-audit]
     operations: [resolveAlertArchive]
     web: /monitor
     test: desktop/alerts/archive
@@ -845,8 +843,8 @@ scenarios:
     action: Issue and revoke a limited delegation
     result: A revoked delegation is refused by the server
     failure: A delegation outside the operator scope is refused
-    steps: ["4.1"]
-    platform: ["7.2"]
+    client_features: [alerts]
+    site_features: [alerts-and-audit]
     operations: [issueAlertDelegation, revokeAlertDelegation]
     web: /monitor
     test: desktop/alerts/delegation
@@ -860,13 +858,14 @@ scenarios:
     action: Search the journal with filters and return to the result
     result: Filters and the position are kept
     failure: Records outside the operator scope are not returned
-    steps: ["4.1"]
-    platform: ["7.2"]
+    client_features: [alerts]
+    site_features: [alerts-and-audit]
     operations: [searchAlertAudit]
     web: /audit
     test: desktop/alerts/journal
     material: Search results from both clients
   rules-editor:
+    status: ready
     function: rules
     area: alerts
     role: administrator
@@ -874,8 +873,8 @@ scenarios:
     action: Draw a zone, a line and exclusions, test the rule on the recording, publish it
     result: The test leaves the camera and the live queue unchanged, after publishing a repeated event creates one alarm
     failure: A version conflict keeps the published rule
-    steps: ["4.5"]
-    platform: ["10.2"]
+    client_features: [video-rules]
+    site_features: [video-rules]
     operations: [getVideoRule, setVideoRule, simulateVideoRule]
     web: /cameras
     test: desktop/alerts/rules
@@ -891,8 +890,8 @@ scenarios:
     action: Go from the plan to an event and back
     result: The surface, scale, point, event and focus are kept
     failure: A missing region, an unavailable plan and a stale measurement are distinguished
-    steps: ["4.2"]
-    platform: ["7.1"]
+    client_features: [maps]
+    site_features: [maps]
     operations: [getMapScene, getRegionStyle, getRegionTile, getFloorPlan]
     web: /maps
     test: desktop/maps/view
@@ -906,8 +905,8 @@ scenarios:
     action: Import the package by parts, pause, resume and install a region
     result: The server queue survives closing the client, an update error keeps the working map
     failure: A version conflict of the preview requires a repeated check
-    steps: ["4.3"]
-    platform: ["7.1"]
+    client_features: [map-management]
+    site_features: [maps]
     operations: [getMapManagement, createMapSource, getMapSource, uploadMapChunk, queueMapRegions, setMapDownloadPaused]
     web: /maps
     test: desktop/maps/packages
@@ -921,8 +920,8 @@ scenarios:
     action: Upload the plan and place the points
     result: The placement is visible in the web client
     failure: Access to the plan images is closed after a revoked permission
-    steps: ["4.3"]
-    platform: ["7.1"]
+    client_features: [map-management]
+    site_features: [maps]
     operations: [addFloorPlan, placePoint]
     web: /maps
     test: desktop/maps/plans
@@ -936,8 +935,8 @@ scenarios:
     action: Georeference the plan by landmarks with a preview
     result: The plan aligns with the region in both clients
     failure: A stale preview is refused
-    steps: ["4.3"]
-    platform: ["7.1"]
+    client_features: [map-management]
+    site_features: [maps]
     operations: [previewPlanGeoreference, setPlanGeoreference]
     web: /maps
     test: desktop/maps/georeference
@@ -951,8 +950,8 @@ scenarios:
     action: Calibrate the direction and the field of view
     result: The view sector matches the frame in both clients
     failure: A version conflict keeps the previous calibration
-    steps: ["4.3"]
-    platform: ["7.1"]
+    client_features: [map-management]
+    site_features: [maps]
     operations: [calibrateCameraView]
     web: /maps
     test: desktop/maps/calibration
@@ -967,8 +966,8 @@ scenarios:
     action: Save a frame from the camera menu
     result: The PNG retains the native dimensions, point, site, PTS, access revision, pixel digest and audit receipt
     failure: Revoked rights, a stale revision or an absent receipt prevent publication
-    steps: ["2.4"]
-    platform: ["9.1", "10.5"]
+    client_features: [commands]
+    site_features: [access-control, case-export]
     operations: [recordSnapshotCapture, searchAccessAudit]
     web: /monitor
     test: desktop/workstation/snapshot
@@ -982,8 +981,8 @@ scenarios:
     action: Export an interval from the archive or an alarm
     result: The bundle is written to a temporary file and published after completion with the actual bounds
     failure: Size and duration limits, a revoked permission, a full disk and an existing file leave no ready bundle
-    steps: ["4.4"]
-    platform: ["7.4"]
+    client_features: [fragment-export]
+    site_features: [fragment-export]
     operations: [exportFragment, listPoints]
     web: /monitor
     test: desktop/export/fragment
@@ -996,8 +995,8 @@ scenarios:
     action: Queue the case export of the original or the masked derivative
     result: The queue survives a restart without duplicate files, the derivative describes masks and sound tracks
     failure: Releasing the original without permission is refused and audited
-    steps: ["5.4", "5.6"]
-    platform: ["10.5"]
+    client_features: [export-queue-and-viewer, investigation-cases]
+    site_features: [case-export]
     operations: [exportInvestigation]
     web: /investigations
     test: desktop/export/case
@@ -1010,8 +1009,8 @@ scenarios:
     action: Open and verify the bundle offline, play H.264 and H.265 with a gap
     result: The verdict matches the console tool
     failure: A replaced signature, media, key or file set is refused explicitly
-    steps: ["5.4"]
-    platform: ["10.5"]
+    client_features: [export-queue-and-viewer]
+    site_features: [case-export]
     operations: []
     test: desktop/export/offline-verification
     material: Verdicts of the client and the console tool
@@ -1025,8 +1024,8 @@ scenarios:
     action: Open help in the system browser from the sign-in screen and search by symptom and by error code
     result: The public article and illustrations from the installed server release open with the desktop language and theme even if the system browser has other preferences
     failure: An unknown code opens search. If the site is unreachable the workstation explains how to retry
-    steps: ["2.3"]
-    platform: ["11.5"]
+    client_features: [help]
+    site_features: [site-help]
     operations: []
     install: [compact, site]
     web: /help
@@ -1040,8 +1039,8 @@ scenarios:
     action: Open the article from the error and return
     result: The same camera, layout and focus after the return
     failure: An unknown article or code opens search. The link excludes session, camera and alarm data
-    steps: ["2.3"]
-    platform: ["11.5"]
+    client_features: [help]
+    site_features: [site-help]
     operations: []
     test: desktop/help/from-error
     material: Article identifier and the restored layout
@@ -1053,8 +1052,8 @@ scenarios:
     action: Switch Russian -> English -> Russian
     result: Texts and accessible names change in all client windows. Input, focus and the archive position are kept. Opening help passes the desktop language and theme. Both settings can be changed on the portal while keeping the article
     failure: The choice is kept after a restart and an update
-    steps: ["2.1", "7.2"]
-    platform: ["11.5"]
+    client_features: [shell, release-qualification]
+    site_features: [site-help]
     operations: []
     install: [compact, site]
     test: desktop/workstation/language
@@ -1069,8 +1068,8 @@ scenarios:
     action: Publish a revisioned site keymap and remap one binding for one operator
     result: Both operators receive the site defaults and only the first uses the personal override
     failure: An unauthorized publication or stale revision leaves the active profile unchanged
-    steps: ["2.4", "5.5"]
-    platform: ["9.1"]
+    client_features: [commands, hardware-controls]
+    site_features: [access-control]
     operations: [publishKeyboardProfile, getSession]
     web: /access
     test: desktop/workstation/site-keymap
@@ -1083,8 +1082,8 @@ scenarios:
     action: Open the command line, find a camera, a layout and an action, open the archive at a time
     result: Only permitted objects are found, the command runs without the mouse
     failure: A query in the wrong keyboard layout is corrected
-    steps: ["2.4"]
-    platform: []
+    client_features: [commands]
+    site_features: []
     operations: [listPoints, listMonitorLayouts]
     test: desktop/workstation/command-line
     material: Command timing and result
@@ -1096,8 +1095,8 @@ scenarios:
     action: Move windows between monitors, disconnect a monitor, restart
     result: Windows return to available monitors and controls stay reachable
     failure: A different scale of the monitors keeps lines and text sharp
-    steps: ["5.2"]
-    platform: []
+    client_features: [video-wall]
+    site_features: []
     operations: [listMonitorLayouts, saveMonitorLayout, deleteMonitorLayout]
     web: /monitor
     test: desktop/workstation/multi-monitor
@@ -1110,8 +1109,8 @@ scenarios:
     action: Open the shared layout full screen on another monitor
     result: The cameras, edit rights and one subscription per camera match the layout
     failure: A revoked channel on a running wall closes only that cell
-    steps: ["5.2"]
-    platform: ["9.4"]
+    client_features: [video-wall]
+    site_features: [live-profiles]
     operations: [listMonitorLayouts, createMediaSession]
     web: /monitor
     test: desktop/workstation/video-wall
@@ -1124,8 +1123,8 @@ scenarios:
     action: Follow a person on a reference recording only by frame edge transitions
     result: The transition keeps the archive moment and the layout
     failure: A camera without placement offers no neighbors
-    steps: ["5.7"]
-    platform: ["7.1"]
+    client_features: [camera-neighbors]
+    site_features: [maps]
     operations: [getMapScene, setCameraNeighbor]
     test: desktop/workstation/spatial-navigation
     material: Transition path and frame times
@@ -1138,8 +1137,8 @@ scenarios:
     action: Collect the client diagnostics
     result: The decoding path, the actual profile, the request identifiers and the frame times are available without frames and secrets
     failure: A restored site configuration asks the user to sign in again
-    steps: ["6.1"]
-    platform: []
+    client_features: [diagnostics]
+    site_features: []
     operations: []
     test: desktop/workstation/diagnostics
     material: Diagnostics bundle
@@ -1151,8 +1150,8 @@ scenarios:
     action: Show track overlays and the activity strip in live video and the archive
     result: Overlays follow the object frame by frame, the analysis gap is shown separately from the recording gap
     failure: A site without the capability hides the overlays
-    steps: ["3.2", "4.5"]
-    platform: ["analytics 1.2"]
+    client_features: [camera-control-and-playback, video-rules]
+    site_features: [analytics-metadata]
     operations: []
     test: desktop/archive/analytics-overlays
     material: Overlay positions against the frames
@@ -1164,8 +1163,8 @@ scenarios:
     action: Test a line rule with a direction and an object class on the recording
     result: Triggers and tracks are shown on the timeline and on each event frame
     failure: A site without the capability uses the current rule simulation
-    steps: ["4.5"]
-    platform: ["analytics 1.3"]
+    client_features: [video-rules]
+    site_features: [archive-analysis-jobs]
     operations: [simulateVideoRule]
     web: /cameras
     test: desktop/alerts/analytics-rule-test
@@ -1178,8 +1177,8 @@ scenarios:
     action: Apply a shared policy, switch the recording node, search video across sites
     result: Each result shows the site, the time zone and the update time
     failure: A lost connection to the center keeps local sign-in, live video and archive of the site
-    steps: ["4.6"]
-    platform: ["10.3"]
+    client_features: [federation]
+    site_features: [archive-replication-and-holds]
     operations: []
     test: desktop/cluster/federation
     material: Policy versions per site, frames before and after the switch
@@ -1191,8 +1190,8 @@ scenarios:
     action: Stop the active node, then return it
     result: The post moves to the other node, restores the layout, the alarm and the archive position with the rights checked again and names the node in use
     failure: Objects the user may no longer access after the move are neither restored nor shown
-    steps: ["5.14"]
-    platform: ["manager 1.1"]
+    client_features: [site-failover]
+    site_features: [node-failover]
     operations: [getSession, createMediaSession]
     test: desktop/workstation/site-failover
     material: Time from the stop to the restored post, node names, rights check log
@@ -1204,8 +1203,8 @@ scenarios:
     action: Stop the site, confirm the emergency mode after 30 s, watch the cameras, then return the site
     result: Granted cameras show live video with masks under a banner stating that the site is unreachable and nothing is recorded, the site accepts the view journal after it returns and the post returns to the site path
     failure: An expired grant, a revoked post, a camera without a view-only account and a mask the client cannot apply leave the camera hidden, archive, PTZ, export and alarms stay unavailable
-    steps: ["5.14"]
-    platform: ["9.1", "9.2", "9.4"]
+    client_features: [site-failover]
+    site_features: [access-control, camera-configuration, live-profiles]
     operations: [getSession, searchAccessAudit]
     test: desktop/workstation/emergency-live
     material: Frames with masks, the view journal and its record in the site audit
@@ -1218,8 +1217,8 @@ scenarios:
     action: Kill the client and restart it, then hand the shift over to another operator with a note
     result: The post returns to the same layouts, alarm card and archive position, the incoming operator sees open alarms, offline cameras and the note and acknowledges them
     failure: Objects the incoming operator may not access are neither restored nor shown in the summary
-    steps: ["5.8"]
-    platform: ["7.2"]
+    client_features: [shift-handover]
+    site_features: [alerts-and-audit]
     operations: [getAlertSnapshot, searchAlertAudit, listMonitorLayouts, getStationHandover, sendShiftHandover, previewShiftHandover, getShiftHandover, acceptShiftHandover]
     web: /audit
     test: desktop/workstation/shift-handover
@@ -1232,8 +1231,8 @@ scenarios:
     action: Leave the wall to handle an alert, return to the wall and open a missed event
     result: The summary shows the authorized missed events and opens the corresponding archive frame
     failure: Confirmed visible live video is excluded and an access change clears the old result
-    steps: ["5.9"]
-    platform: ["7.2", "10.3"]
+    client_features: [missed-events]
+    site_features: [alerts-and-audit, archive-replication-and-holds]
     operations: [searchArchiveFrames, searchArchive]
     test: desktop/workstation/missed-camera-events
     material: Hourly search time, visible and covered tiles, expected event IDs and archive time
@@ -1246,8 +1245,8 @@ scenarios:
     action: Work on an alarm for a set time and return to the wall
     result: The summary lists every episode of the cameras that were not on screen and opens the exact frame
     failure: A site without analytics builds the summary from alarms and camera events
-    steps: ["5.9"]
-    platform: ["analytics 2.1", "analytics 5.2"]
+    client_features: [missed-events]
+    site_features: [background-motion, interval-summary]
     operations: [getAlertSnapshot, searchArchiveFrames]
     test: desktop/workstation/missed-summary
     material: Episodes found against the reference, summary build time
@@ -1260,8 +1259,8 @@ scenarios:
     action: Handle the alarm in the task mode and close it
     result: Input focus stays in the task, the queue counter grows, the higher priority alarm asks for a decision, closing restores the layout and focus
     failure: The wall on other monitors keeps running and never loses its layout
-    steps: ["5.10"]
-    platform: ["7.2"]
+    client_features: [single-task-alerts]
+    site_features: [alerts-and-audit]
     operations: [getAlertWork, applyAlertCommand, openAlertStream, getAlertPolicy, setAlertPolicy, readAlertTaskQueue]
     web: /monitor
     test: desktop/alerts/task-mode
@@ -1274,8 +1273,8 @@ scenarios:
     action: Fly over the floor, follow a person across two cameras, open a camera from the scene
     result: Projected frames match the plan at control points, the person is visible continuously at the seam, the transition keeps the archive moment
     failure: A camera without calibration is shown as a marker with its sector
-    steps: ["5.11"]
-    platform: ["7.1", "analytics 4.5"]
+    client_features: [spatial-video-wall]
+    site_features: [maps, spatial-calibration]
     operations: [getMapScene, getFloorPlan, createMediaSession]
     web: /maps
     test: desktop/workstation/spatial-wall
@@ -1288,11 +1287,25 @@ scenarios:
     action: Open the synopsis of the interval, filter by class and zone, open an object
     result: Every known episode is present and opens the exact archive frame, the view is labeled as a synopsis
     failure: Objects inside a privacy mask stay masked
-    steps: ["5.12"]
-    platform: ["analytics 5.3"]
+    client_features: [video-synopsis]
+    site_features: [video-synopsis]
     operations: [searchArchiveFrames]
     test: desktop/archive/synopsis
     material: Search time with the synopsis and with normal scrubbing
+  workstation-topology-strip:
+    function: maps
+    area: workstation
+    role: operator
+    precondition: A site with placed cameras and no path predictions
+    action: Select a topology neighbor from the player or the expanded wall cell
+    result: Live video opens on selection and archive navigation preserves the selected UTC
+    failure: Revoked and unplaced cameras are omitted and listing neighbors uses no additional media sessions
+    client_features: [next-camera-preview]
+    site_features: [maps]
+    operations: [getMapScene, createMediaSession, revokeMediaSession, searchArchive]
+    test: desktop/workstation/topology-strip
+    material: Live session count, selection to first frame with and without an existing wall stream, shared session identity, archive UTC, focus and wall layout
+    status: ready
   workstation-next-camera:
     function: maps
     area: workstation
@@ -1301,8 +1314,8 @@ scenarios:
     action: Follow the person until they leave the frame
     result: The predicted next camera is already streaming when the person appears on it
     failure: A cancelled prediction releases its stream and the post quota is never exceeded
-    steps: ["5.13"]
-    platform: ["analytics 4.4"]
+    client_features: [next-camera-preview]
+    site_features: [camera-prediction]
     operations: [getMapScene, createMediaSession, revokeMediaSession]
     test: desktop/workstation/next-camera
     material: Time from leaving the frame to the frame on the next camera with and without prediction

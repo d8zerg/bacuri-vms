@@ -101,6 +101,15 @@ void checkFourCameraArchive()
     auto* clock = window->findChild<InvestigationClock*>();
     QVERIFY(clock);
     auto* page = clock->parent();
+    auto* menu = page->findChild<QObject*>("investigationCameraMenu");
+    QVERIFY(menu);
+    QTRY_COMPARE(menu->property("count").toInt(), points.size());
+    for (int i = 0; i < points.size(); ++i) {
+        QQuickItem* option{};
+        QVERIFY(QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, option), Q_ARG(int, i)));
+        QVERIFY(option && option->property("checked").toBool());
+        QVERIFY(!option->property("text").toString().isEmpty());
+    }
     const auto cell = [&](const Camera& camera) { return find("investigationCell-" + camera.id); };
     const auto label = [&](const Camera& camera, const QString& name) {
         auto* target = visual(cell(camera), name);
@@ -218,7 +227,9 @@ void checkFourCameraArchive()
     QElapsedTimer recovery;
     recovery.start();
     QVERIFY(QFile(shared.filePath("release-delay")).open(QIODevice::WriteOnly));
-    QTRY_VERIFY(cameras[3].player->playbackState() == ArchivePlayer::Playing);
+    QTRY_VERIFY2(cameras[3].player->playbackState() == ArchivePlayer::Playing,
+                 qPrintable(QString("Released at %1 ms, clock at %2 ms, waited %3 ms. %4")
+                     .arg(releaseAt).arg(clock->position() - base).arg(recovery.elapsed()).arg(detail())));
     QVERIFY(QTest::qWaitFor([&] {
         const auto visible = frames(4);
         const auto [low, high] = std::minmax_element(visible.begin(), visible.end());
@@ -288,6 +299,34 @@ void checkFourCameraArchive()
     for (const auto& point : points)
         expected.insert(workspace->point(point).value("name").toString());
     QCOMPARE(submitted, expected);
+    auto* pauseQueue = find("exportQueuePause");
+    QVERIFY(pauseQueue && pauseQueue->isVisible());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!pauseQueue->isVisible());
+    clock->seek(base + 4560);
+    QVERIFY2(at(4560), qPrintable(detail()));
+
+    window->showNormal();
+    window->resize(480, 600);
+    const auto onScreen = [&](const QString& name) {
+        auto* control = find(name);
+        return control && control->isVisible() &&
+               QRectF(QPointF{}, window->size()).contains(control->mapRectToScene(control->boundingRect()));
+    };
+    QTRY_VERIFY(onScreen("investigationToggleFilters"));
+    auto* toggle = find("investigationToggleFilters");
+    const auto toggleAt = [&] {
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          toggle->mapToScene(toggle->boundingRect().center()).toPoint());
+    };
+    if (page->property("filtersExpanded").toBool())
+        toggleAt();
+    QTRY_VERIFY(!find("investigationStart")->isVisible());
+    QTRY_VERIFY(onScreen("investigationExportGroup") && onScreen("investigationCasesButton") &&
+                onScreen("investigationTimeline"));
+    QVERIFY(window->grabWindow().save(report.filePath("four-camera-compact.png")));
+    toggleAt();
+    QTRY_VERIFY(find("investigationStart")->isVisible() && onScreen("investigationExportGroup"));
     window->close();
     group.finish();
 }

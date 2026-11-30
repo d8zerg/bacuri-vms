@@ -23,32 +23,22 @@ bool strongRevision(const QByteArray& tag)
     return pattern.match(QString::fromLatin1(tag)).hasMatch();
 }
 } // namespace
-CameraSetup::~CameraSetup()
-{
-    if (pending_) {
-        pending_->disconnect(this);
-        pending_->abort();
-    }
-}
-
 void CameraSetup::attach(QObject* source, const QString& site)
 {
-    disconnect(access_);
-    if (pending_) {
-        auto* reply = pending_.data();
-        pending_.clear();
-        reply->abort();
-    }
+    if (workspace_)
+        disconnect(workspace_, nullptr, this, nullptr);
+    pending_.cancel();
     workspace_ = qobject_cast<SiteAccess*>(source);
     site_ = site;
     clearCamera();
     cameras_.clear();
     emit camerasChanged();
-    if (workspace_ && workspace_->ready() && !site.isEmpty()) {
-        access_ = connect(workspace_, &SiteAccess::accessChanged, this, [this] {
-            if (!workspace_->ready())
+    if (workspace_ && workspace_->adminSites().contains(site)) {
+        connect(workspace_, &SiteAccess::accessChanged, this, [this] {
+            if (!workspace_->adminSites().contains(site_))
                 attach(nullptr, {});
         });
+        connect(workspace_, &QObject::destroyed, this, [this] { attach(nullptr, {}); });
         poll_.setSingleShot(true);
         loadCameras();
     }
@@ -82,16 +72,11 @@ void CameraSetup::send(const QString& path, const QByteArray& method, const QJso
         fail("forbidden");
         return;
     }
-    pending_ = reply;
     cause_.clear();
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, result = std::move(result), method] {
-        if (pending_ != reply)
-            return;
-        pending_.clear();
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const auto data = QJsonDocument::fromJson(reply->readAll());
-        if (reply->error() != QNetworkReply::NoError || status < 200 || status >= 300 || data.isNull()) {
+    pending_.track(reply, this, [this, result = std::move(result), method](QNetworkReply* completed) {
+        const int status = completed->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const auto data = QJsonDocument::fromJson(completed->readAll());
+        if (completed->error() != QNetworkReply::NoError || status < 200 || status >= 300 || data.isNull()) {
             if (status >= 400 && status < 500 && method == "POST" && retryPending()) {
                 operationKey_.clear();
                 registration_ = {};
@@ -102,13 +87,13 @@ void CameraSetup::send(const QString& path, const QByteArray& method, const QJso
                 conflict_ = true;
                 emit invalidatePlayback();
             }
-            fail(data.object().value("code").toString(status == 412 ? "revision_conflict"
-                                                      : reply->error() == QNetworkReply::SslHandshakeFailedError
-                                                          ? "certificate_untrusted"
-                                                          : "site_unreachable"));
+            fail(data.object().value("code").toString(
+                status == 412                                                  ? "revision_conflict"
+                : completed->error() == QNetworkReply::SslHandshakeFailedError ? "certificate_untrusted"
+                                                                               : "site_unreachable"));
             return;
         }
-        result(data, reply->rawHeader("ETag"));
+        result(data, completed->rawHeader("ETag"));
         emit changed();
     });
     emit changed();
@@ -256,7 +241,7 @@ void CameraSetup::save(const QString& name, const QString& mainUrl, const QStrin
 {
     if (busy() || retryPending() || conflict_)
         return;
-    if (name.trimmed().isEmpty() || name.size() > 256 || !streamAddress(mainUrl) || !streamAddress(secondaryUrl) ||
+    if (name.trimmed().isEmpty() || !fitsText(name, 256) || !streamAddress(mainUrl) || !streamAddress(secondaryUrl) ||
         (user.isEmpty() && !password.isEmpty()))
         return fail("invalid_request");
     QJsonObject draft{{"name", name.trimmed()}, {"main_url", mainUrl}, {"secondary_url", secondaryUrl}};

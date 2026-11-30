@@ -9,13 +9,6 @@ namespace bacuri::vms::client
 {
 namespace
 {
-void cancel(QPointer<QNetworkReply>& pending)
-{
-    const auto reply = pending;
-    pending.clear();
-    if (reply)
-        reply->abort();
-}
 QString errorCode(const QNetworkReply& reply, const QJsonObject& data)
 {
     return data.value("code").toString(reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 403
@@ -31,19 +24,14 @@ MapManagement::MapManagement(QObject* parent) : QObject(parent)
     connect(&poll_, &QTimer::timeout, this, &MapManagement::refresh);
     connect(&inspect_, &QTimer::timeout, this, &MapManagement::inspectSource);
 }
-MapManagement::~MapManagement()
-{
-    cancel(action_);
-    cancel(listing_);
-}
 void MapManagement::attach(QObject* object, const QString& scope)
 {
     if (site_)
         disconnect(site_, nullptr, this, nullptr);
     poll_.stop();
     inspect_.stop();
-    cancel(action_);
-    cancel(listing_);
+    action_.cancel();
+    listing_.cancel();
     file_.close();
     site_ = qobject_cast<SiteAccess*>(object);
     scope_ = scope;
@@ -58,32 +46,28 @@ void MapManagement::attach(QObject* object, const QString& scope)
     if (!site_ || scope_.isEmpty())
         return;
     connect(site_, &SiteAccess::accessChanged, this, [this] {
-        if (!site_->ready())
+        if (!site_->adminSites().contains(scope_))
             attach(nullptr, {});
     });
+    connect(site_, &QObject::destroyed, this, [this] { attach(nullptr, {}); });
     poll_.start();
     refresh();
 }
 void MapManagement::refresh()
 {
-    if (listing_ || !site_)
+    if (listing_.active() || !site_)
         return;
     auto* reply = site_->inventoryRequest(scope_, "maps/management", "GET");
     if (!reply) {
         attach(nullptr, {});
         return;
     }
-    listing_ = reply;
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        if (listing_ != reply)
-            return;
-        listing_.clear();
-        const auto data = QJsonDocument::fromJson(reply->isOpen() ? reply->readAll() : QByteArray{}).object();
-        if (reply->error()) {
-            if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 403)
+    listing_.track(reply, this, [this](QNetworkReply* completed) {
+        const auto data = QJsonDocument::fromJson(completed->isOpen() ? completed->readAll() : QByteArray{}).object();
+        if (completed->error()) {
+            if (completed->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 403)
                 attach(nullptr, {});
-            notice_ = errorCode(*reply, data);
+            notice_ = errorCode(*completed, data);
             emit changed();
         } else if (management_ != data.toVariantMap()) {
             management_ = data.toVariantMap();
@@ -117,20 +101,15 @@ void MapManagement::track(QNetworkReply* reply, Completion done, bool chunk)
         finish("forbidden");
         return;
     }
-    action_ = reply;
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, done = std::move(done), chunk] {
-        if (action_ != reply)
-            return;
-        action_.clear();
-        const auto data = QJsonDocument::fromJson(reply->isOpen() ? reply->readAll() : QByteArray{}).object();
-        if (reply->error()) {
-            const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    action_.track(reply, this, [this, done = std::move(done), chunk](QNetworkReply* completed) {
+        const auto data = QJsonDocument::fromJson(completed->isOpen() ? completed->readAll() : QByteArray{}).object();
+        if (completed->error()) {
+            const auto status = completed->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (chunk && (status == 0 || status == 409 || status >= 500) && ++retries_ <= 3) {
                 inspect_.start();
                 return;
             }
-            finish(errorCode(*reply, data));
+            finish(errorCode(*completed, data));
             return;
         }
         done(data);

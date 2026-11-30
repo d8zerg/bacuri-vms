@@ -4,11 +4,13 @@
 
 ### Added
 
+- The Linux workstation can edit and simulate a camera rule on recorded data, reopen its match in the archive and publish a revision. The synchronized archive also supports protected cases, material bookmarks and signed offline case playback. [Workstation guide](docs/desktop-ui.md) · [Evidence format](docs/archive-format.md)
+
 - The server acceleration cost registry includes reproducible CPU and NVIDIA measurements for live video, export, archive previews and motion analysis at 1080p and 2K. [Server task costs](docs/server-acceleration-costs.md)
 
 - ADR-025 defines the acceleration of server tasks per node in the CPU only, manual and automatic modes. A node computes on the CPU only after deployment, and leaving this mode starts a background check of the decoders, encoders and inference backends with a measured budget. In the manual mode the administrator selects the tasks that use the GPU, in the automatic mode the node selects them with live video and masks ahead of live analysis and background jobs and shows its choice read only. A failed device or an exceeded budget moves the tasks to the CPU with a warning. Observations record the backend, and models are stated per measured backend. [ADR-025](docs/adr/025-server-acceleration.md)
 
-- ADR-024 defines the desktop post when the site is unreachable: the client reconnects to another node of the installation and restores the post with the rights checked again, and an optional emergency mode, off by default, shows live video of granted cameras directly with masks, no recording and a view journal for the site audit. The desktop plan adds step 5.14 and the parity register adds the site failover and emergency live scenarios. [ADR-024](docs/adr/024-post-without-site.md)
+- ADR-024 defines the desktop post when the site is unreachable: the client reconnects to another node of the installation and restores the post with the rights checked again, and an optional emergency mode, off by default, shows live video of granted cameras directly with masks, no recording and a view journal for the site audit. The parity register records the server capabilities required for site failover and emergency live video. [ADR-024](docs/adr/024-post-without-site.md)
 
 - The video cells of a Bacuri VMS desktop grid play recorded video on a common timeline: one clock and one base time, a grid start and seek on worker threads four cells at a time, and a cell that fell back to software decoding rejoins the timeline. The pipelines share the CUDA, VA and GL display contexts, the hardware decoder is NVDEC, then VA-API. A station without a GPU is detected by its software OpenGL renderer and decodes in software with cells limited to 640x360 at 15 frames per second. 16 cells start in 1.6 s instead of 2.9 s, seek in 0.9 s with the longest interface frame within 40 ms instead of 0.55 s, and stay within 2 frames of each other instead of 11. The bench reports the grid start and seek, the spread between cells and the longest frame. [ADR-022](docs/adr/022-desktop-video-path.md)
 
@@ -22,7 +24,7 @@
 
 - The desktop workstation passport names the build image, the stand hardware, the media sources and the server profile. `task desktop:passport` compares it with the stand and the desktop image with the GPU, and `task desktop:reference` writes and verifies H.264 and H.265 reference recordings with a frame number in every frame. [Workstation passport](desktop/workstation.yaml)
 
-- The desktop client has a parity register that maps every public operation, web client section and console action to desktop scenarios with roles, failures, steps, tests and acceptance material. Extensions beyond the web client name the contract they need, how the client detects it and the behavior with an older server. `task desktop:parity` checks the coverage and the reconciled contract revision. [Parity register](desktop/parity.yaml)
+- The desktop client has a parity register that maps every public operation, web client section and console action to desktop scenarios with roles, failure outcomes, tests and acceptance material. Extensions beyond the web client name the contract they need, how the client detects it and the behavior with an older server. `task desktop:parity` checks the coverage and the reconciled contract revision. [Parity register](desktop/parity.yaml)
 
 - An error catalog names every cause of a failure with its category, HTTP status, gRPC status code, retry class and audience. The server, the API contract, the service gRPC and the web client take their codes from it, and the client shows each cause in the interface language. [Error reference](docs/errors.md) · [ADR-020. Error catalog](docs/adr/020-error-catalog.md)
 

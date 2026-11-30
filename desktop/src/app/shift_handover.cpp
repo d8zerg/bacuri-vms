@@ -79,8 +79,13 @@ QString ShiftHandover::accessRevision() const
 }
 void ShiftHandover::refreshAccess()
 {
-    if (!workspace_->ready() || !workspace_->supportsCapability(site_, "shift_handover") || busy() || record_.isEmpty() ||
-        revision_ == accessRevision())
+    if (!workspace_ || !workspace_->ready() || site_.isEmpty())
+        return;
+    if (!workspace_->supportsCapability(site_, "shift_handover")) {
+        emit changed();
+        return;
+    }
+    if (busy() || record_.isEmpty() || revision_ == accessRevision())
         return;
     const auto id = record_.value("id").toString();
     record_["items"] = QVariantList{};

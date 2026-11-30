@@ -66,6 +66,20 @@ In the Compose network the RTSP addresses are `rtsp://rtsp-camera:8554/main` and
 
 The content of the test fill volume is removed when the development container ends.
 
+## Desktop client and documentation
+
+| Command | Result |
+| --- | --- |
+| `task desktop:run` | Build the application and open it on the Linux display. Enter the HTTPS site address to sign in |
+| `task desktop:test` | Check the client modules, windows and keyboard controls |
+| `task desktop:administration` | Exercise shared administration operations from the workstation, browser and console |
+| `task desktop:sync-archive`, `task desktop:export`, `task desktop:video-rules` | Check synchronized playback, fragment release and publishing a rule tested on the archive |
+| `task desktop:parity` | Compare workstation scenarios with API operations, web client sections and console commands |
+| `task docs:check`, `task web:build` | Validate guides and local links, then build the web workspace and help portal |
+| `task ui-kit:check` | Run interface checks and browser scenarios for help translations, search, direct links and accessibility |
+
+Both help locales live in the [article catalog](../web/client/src/i18n/help-articles.ts). After changing the error catalog, regenerate both error references with `python3 tools/errors.py docs` inside the development container.
+
 ## Product version and release
 
 The Bacuri VMS version is set by an annotated Git tag of the form `vMAJOR.MINOR.PATCH`. Pre-releases add `-alpha.N`, `-beta.N` or `-rc.N`. A published tag always points to the same commit. The public contract of the product includes the documented APIs, administration commands and exchange formats. [Semantic Versioning](https://semver.org/)

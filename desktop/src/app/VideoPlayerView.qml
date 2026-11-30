@@ -9,7 +9,7 @@ Item {
     required property WindowCommands registry
     required property Workspace workspace
     required property var pointData
-    property Item frameNavigation
+    required property FrameNeighbors frameNavigation
     required property bool searchingArchive
     property real searchStart: 0
     property real searchEnd: 0
@@ -27,7 +27,7 @@ Item {
     required property bool fullScreenAvailable
     signal helpRequested()
     signal toggleFullScreen()
-    readonly property real transportHeight: showPanel ? bar.height : 0
+    readonly property real transportHeight: (showPanel ? bar.height : 0) + neighbors.height
     signal openRecords()
     readonly property alias archiveScale: timeline
     readonly property alias surface: media
@@ -54,7 +54,7 @@ Item {
         readonly property string watchPoint: view.liveStream?.point || ""
         property string commandScope: "video"
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: Math.max(0, view.height - (view.showPanel ? bar.height : 0))
+        height: Math.max(0, view.height - view.transportHeight)
         clip: true
         Keys.forwardTo: view.frameNavigation ? [view.frameNavigation] : []
     }
@@ -155,6 +155,13 @@ Item {
             border.width: control.visualFocus ? Tokens.lineFocus : 0
             border.color: Tokens.textOnVideo
         }
+    }
+    NeighborStrip {
+        id: neighbors
+        objectName: "pointNeighborStrip"
+        navigation: view.frameNavigation
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: view.showPanel ? bar.height : 0 }
+        height: visible ? implicitHeight : 0
     }
     Rectangle {
         id: bar

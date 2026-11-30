@@ -82,6 +82,9 @@ QUrl SignIn::confirmation_url() const
 
 void SignIn::start()
 {
+    if (phase_ != Phase::Idle)
+        return;
+    phase_ = Phase::Probing;
     if (!server_.listen(QHostAddress::LocalHost, 0)) {
         finish_with(QStringLiteral("browser_unavailable"));
         return;
@@ -92,11 +95,12 @@ void SignIn::start()
     auto* probe = network_.head(site_request(options_.site.resolved(QUrl("/desktop-sign-in")), options_.ca_file));
     connect(probe, &QNetworkReply::finished, this, [this, probe] {
         probe->deleteLater();
-        if (done_) return;
+        if (phase_ != Phase::Probing) return;
         if (probe->error() == QNetworkReply::SslHandshakeFailedError)
             return finish_with(QStringLiteral("certificate_untrusted"));
         if (!probe->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid())
             return finish_with(QStringLiteral("site_unreachable"));
+        phase_ = Phase::WaitingForCallback;
         const auto url = confirmation_url();
         if (!open_browser(url, options_.browser)) finish_with(QStringLiteral("browser_unavailable"));
     });
@@ -114,21 +118,24 @@ void SignIn::accept()
             }
             const auto callback =
                 read_callback(socket->readLine(), QString::fromLatin1(callback_path), pkce_.state);
-            if (!callback || done_) {
+            if (!callback || phase_ != Phase::WaitingForCallback) {
                 // A stray request does not end the sign-in.
                 socket->write(answer(400, tr("This address belongs to the sign-in of Bacuri VMS.")));
                 socket->disconnectFromHost();
                 return;
             }
-            socket->write(answer(200, tr("Bacuri VMS received the sign-in. You can close this tab.")));
-            // The browser gets the page before the sign-in may end the application.
-            socket->waitForBytesWritten(2000);
-            socket->disconnectFromHost();
+            phase_ = Phase::Completing;
             server_.close();
-            if (!callback->error.isEmpty())
-                finish_with(QStringLiteral("access_denied"));
-            else
-                exchange(callback->code);
+            connect(socket, &QTcpSocket::disconnected, this, [this, result = *callback] {
+                if (phase_ != Phase::Completing)
+                    return;
+                if (!result.error.isEmpty())
+                    finish_with(QStringLiteral("access_denied"));
+                else
+                    exchange(result.code);
+            });
+            socket->write(answer(200, tr("Bacuri VMS received the sign-in. You can close this tab.")));
+            socket->disconnectFromHost();
         });
     }
 }
@@ -145,7 +152,7 @@ void SignIn::exchange(const QString& code)
         reply->deleteLater();
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto json = QJsonDocument::fromJson(reply->readAll()).object();
-        if (done_)
+        if (phase_ == Phase::Finished)
             return;
         static const QRegularExpression tokenFormat(QStringLiteral("^d1\\.[0-9a-f]{64}$"));
         if (status == 201 && json.contains("api_major") && json.value("api_major") != 1) {
@@ -156,7 +163,7 @@ void SignIn::exchange(const QString& code)
         if (reply->error() == QNetworkReply::NoError && status == 201 && tokenFormat.match(json.value("token").toString()).hasMatch() &&
             !json.value("user_id").toString().isEmpty() && json.value("site_roles").isArray() &&
             expires.isValid() && expires > QDateTime::currentDateTimeUtc()) {
-            done_ = true;
+            phase_ = Phase::Finished;
             timeout_.stop();
             emit signed_in({json.value("token").toString(), json.value("user_id").toString(),
                             json.value("username").toString(), json.value("site_roles").toArray(),
@@ -174,9 +181,9 @@ void SignIn::exchange(const QString& code)
 
 void SignIn::finish_with(const QString& cause)
 {
-    if (done_)
+    if (phase_ == Phase::Finished)
         return;
-    done_ = true;
+    phase_ = Phase::Finished;
     timeout_.stop();
     server_.close();
     emit failed(cause);

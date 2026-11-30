@@ -203,13 +203,23 @@ paths:
       - {$ref: '#/components/parameters/Site'}
     get:
       operationId: listInvestigations
+      parameters:
+        - in: query
+          name: view
+          description: Sites advertising investigation_summaries can return only the identifiers and numbers of visible cases.
+          schema: {type: string, enum: [full, summary], default: full}
       responses:
         default: { $ref: '#/components/responses/RequestFailure' }
         '200':
           description: Successful operation.
           content:
             application/json:
-              schema: {type: array, items: {$ref: '#/components/schemas/Investigation'}}
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - {$ref: '#/components/schemas/Investigation'}
+                    - {$ref: '#/components/schemas/InvestigationSummary'}
         '400': {$ref: '#/components/responses/InvalidRequest'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -3867,6 +3877,13 @@ components:
         interval: {$ref: '#/components/schemas/UtcInterval'}
         bookmarks: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/InvestigationBookmark'}}
         hold_id: {$ref: '#/components/schemas/Id'}
+    InvestigationSummary:
+      type: object
+      additionalProperties: false
+      required: [id, number]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        number: {type: string, maxLength: 64}
     InvestigationDraft:
       type: object
       additionalProperties: false

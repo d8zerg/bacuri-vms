@@ -10,6 +10,8 @@ void site_configuration(postgresql::ConfigurationSnapshot& snapshot)
 void camera_configuration(postgresql::ConfigurationSnapshot& snapshot)
 {
     snapshot.section("bacuri_inventory.observation_points");
+    snapshot.section("bacuri_inventory.camera_neighbors");
+    snapshot.section("bacuri_inventory.alert_policies");
     snapshot.section("bacuri_inventory.devices");
     snapshot.section("bacuri_inventory.channels");
     snapshot.section("bacuri_inventory.stream_profiles");

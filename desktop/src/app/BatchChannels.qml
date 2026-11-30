@@ -71,7 +71,7 @@ ColumnLayout {
             Flow {
                 visible: options.checked; Layout.fillWidth: true; spacing: Tokens.space2
                 KitField {
-                    label: qsTr("Camera name"); maximumLength: 256
+                    label: qsTr("Camera name"); characterLimit: 256
                     text: form.edits[entry.modelData.id]?.name ?? entry.modelData.name
                     onTextEdited: form.edit(entry.modelData.id,"name",text)
                 }

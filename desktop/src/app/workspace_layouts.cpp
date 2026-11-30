@@ -58,12 +58,8 @@ void Workspace::loadLayouts(const QString& site, bool refresh)
         layoutReads_.remove(site);
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto list = QJsonDocument::fromJson(reply->readAll());
-        if (status == 401) {
-            session_ = {};
-            points_.apply({});
-            update(Failed, "unauthenticated");
+        if (status == 401)
             return;
-        }
         if ((!list.isArray() || reply->error() != QNetworkReply::NoError) && status != 403 && status != 404) {
             loaded_.remove(slot);
             emit commandIndexFailed(describeError("dependency_unavailable"));

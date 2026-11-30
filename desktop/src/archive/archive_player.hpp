@@ -93,6 +93,7 @@ class ArchivePlayer : public QQuickItem
                       bool fresh);
     void requestSession(const QString& binding, bool fresh);
     void watchPoint();
+    [[nodiscard]] std::optional<qint64> presentedTimeUs() const;
     QElapsedTimer recordingWait_;
     void manifest(bool recheck);
     void loadPart(bool initialization);
@@ -104,10 +105,10 @@ class ArchivePlayer : public QQuickItem
     void prefetchNext();
 
     QPointer<SiteAccess> site_;
-    QQuickItem* surface_{};
-    QQuickItem* standbySurface_{};
-    QQuickItem* presented_{};
-    QQuickItem* receiving_{};
+    QPointer<QQuickItem> surface_;
+    QPointer<QQuickItem> standbySurface_;
+    QPointer<QQuickItem> presented_;
+    QPointer<QQuickItem> receiving_;
     QString point_, session_, codec_, failure_, binding_;
     QVariant revision_;
     QJsonObject interval_;
@@ -118,10 +119,11 @@ class ArchivePlayer : public QQuickItem
     qsizetype cachedBytes_{};
     QPointer<QNetworkReply> read_, check_;
     QPointer<QNetworkReply> prefetch_;
-    QMetaObject::Connection rights_, access_;
+    QMetaObject::Connection rights_, access_, siteDestroyed_;
     QTimer expiry_, watch_, playback_;
     QElapsedTimer startup_;
     QElapsedTimer synchronizedAt_;
+    QElapsedTimer drift_;
     std::optional<qint64> pendingSeekUs_;
     bool pauseAfterSeek_{};
     bool synchronized_{};

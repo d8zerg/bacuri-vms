@@ -2,7 +2,7 @@
 #include "site/utc_time.hpp"
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <cmath>
+#include <optional>
 
 namespace bacuri::vms::client
 {
@@ -12,9 +12,9 @@ QString stamp(qint64 ms)
 {
     return QDateTime::fromMSecsSinceEpoch(ms, QTimeZone::UTC).toString(Qt::ISODateWithMs);
 }
-double millis(const QString& stamp)
+std::optional<double> millis(const QString& stamp)
 {
-    return static_cast<double>(micros(stamp).value_or(0)) / 1000.0;
+    return micros(stamp).transform([](qint64 value) { return static_cast<double>(value) / 1000.0; });
 }
 } // namespace
 ArchiveTimeline::ArchiveTimeline(QObject* parent) : QObject(parent)
@@ -37,15 +37,27 @@ ArchiveTimeline::ArchiveTimeline(QObject* parent) : QObject(parent)
         emit changed();
     });
 }
-void ArchiveTimeline::clear()
+ArchiveTimeline::~ArchiveTimeline()
 {
+    cancelReads();
+}
+
+void ArchiveTimeline::cancelReads()
+{
+    disconnect(siteDestroyed_);
     disconnect(rights_);
     disconnect(points_);
     coverage_.cancel();
     const auto requests = std::exchange(requests_, {});
-    for (auto* reply : requests)
-        reply->abort();
+    for (const auto& reply : requests)
+        if (reply)
+            reply->abort();
     publish_.stop();
+}
+
+void ArchiveTimeline::clear()
+{
+    cancelReads();
     lastBand_.clear();
     bands_.clear();
     occupied_.clear();
@@ -67,6 +79,7 @@ void ArchiveTimeline::load(QObject* source, const QString& point, qint64 from, q
             site_->point(point_).value("access_revision") != revision)
             clear();
     };
+    siteDestroyed_ = connect(site_, &QObject::destroyed, this, &ArchiveTimeline::clear);
     rights_ = connect(site_, &SiteAccess::accessChanged, this, verify);
     points_ = connect(site_, &SiteAccess::pointsChanged, this, verify);
     coverage_.start(*site_, point_, QDateTime::fromMSecsSinceEpoch(from, QTimeZone::utc()),
@@ -84,18 +97,22 @@ void ArchiveTimeline::read(const QString& action, const QJsonObject& body,
     auto* reply = site_->pointRequest(point_, action, {}, body);
     if (!reply)
         return;
-    requests_.insert(reply);
+    requests_.append(reply);
     connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
     connect(reply, &QNetworkReply::finished, this, [this, reply, accept = std::move(accept)] {
-        if (requests_.remove(reply) && reply->error() == QNetworkReply::NoError)
+        if (requests_.removeOne(reply) && reply->error() == QNetworkReply::NoError)
             accept(QJsonDocument::fromJson(reply->readAll()));
     });
 }
 void ArchiveTimeline::addRange(const QVariantMap& row, const QString& kind)
 {
     const auto range = row.value("interval").toMap();
-    const auto start = std::max(double(from_), millis(range.value("start").toString()));
-    const auto end = std::min(double(until_), millis(range.value("end").toString()));
+    const auto lower = millis(range.value("start").toString());
+    const auto upper = millis(range.value("end").toString());
+    if (!lower || !upper)
+        return;
+    const auto start = std::max(double(from_), *lower);
+    const auto end = std::min(double(until_), *upper);
     if (end <= start)
         return;
     const auto previous = lastBand_.value(kind, -1);
@@ -126,10 +143,11 @@ void ArchiveTimeline::indexPage(QString at, qint64 pageEnd)
                      if (lane == "frames" && until_ - from_ > 2000)
                          continue;
                      for (const auto& item : track.value(lane).toArray()) {
-                         const double t =
+                         const auto instant =
                              millis(lane == "frames" ? item.toString() : item.toObject().value("at").toString());
-                         if (t < double(from_) || t >= double(until_))
+                         if (!instant || *instant < double(from_) || *instant >= double(until_))
                              continue;
+                         const double t = *instant;
                          const auto bin = int(1024 * (t - double(from_)) / double(until_ - from_));
                          if (occupied_[lane].contains(bin))
                              continue;
@@ -143,7 +161,9 @@ void ArchiveTimeline::indexPage(QString at, qint64 pageEnd)
                  if (!publish_.isActive())
                      publish_.start();
                  const auto next = track.value("next").toString();
-                 if (!next.isEmpty() && millis(next) > millis(at) && millis(next) < double(pageEnd))
+                 const auto cursor = millis(next);
+                 const auto current = millis(at);
+                 if (cursor && current && *cursor > *current && *cursor < double(pageEnd))
                      indexPage(next, pageEnd);
                  else if (pageEnd < until_)
                      indexPage(stamp(pageEnd), std::min(until_, pageEnd + 3600000));

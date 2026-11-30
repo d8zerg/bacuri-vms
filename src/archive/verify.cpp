@@ -1,5 +1,6 @@
 #include "archive/manifest_json.hpp"
 #include "archive/verify.hpp"
+#include <system_error>
 #include "archive/mp4.hpp"
 #include "platform/identifiers.hpp"
 #include "platform/scope_exit.hpp"
@@ -59,7 +60,7 @@ void verify_wave(const std::filesystem::path& path, std::int64_t size)
             little(34, 2) == 16 && tag(36, "data") && little(40, 4) == size - 44);
 }
 } // namespace
-MediaDigest file_digest(const std::filesystem::path& path)
+MediaDigest file_digest(const std::filesystem::path& path, std::stop_token stop)
 {
     const int fd = open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0)
@@ -67,12 +68,12 @@ MediaDigest file_digest(const std::filesystem::path& path)
     platform::ScopeExit close_media{[fd] { close(fd); }};
     struct stat s{};
     require(fstat(fd, &s) == 0 && S_ISREG(s.st_mode) && s.st_size > 0 && s.st_size <= evidence_limit);
-    return digest_media(fd);
+    return digest_media(fd, stop);
 }
 namespace
 {
 VerifiedEvidence verify_directory(const std::filesystem::path& dir, const TrustedExportKey& trusted,
-                                  bool allow_case)
+                                  bool allow_case, std::stop_token stop)
 {
     const auto description = read_text(dir / "manifest.json", 4uz * 1024 * 1024);
     const auto sig = unhex<crypto_sign_BYTES>(read_text(dir / "manifest.sig", 2uz * crypto_sign_BYTES));
@@ -96,8 +97,8 @@ VerifiedEvidence verify_directory(const std::filesystem::path& dir, const Truste
             const auto& item = c.at("materials").at(i);
             require(part.at("directory") == name && part.at("point_id") == item.at("point_id") &&
                     std::filesystem::is_directory(std::filesystem::symlink_status(dir / name)) &&
-                    part.at("manifest_sha256") == file_digest(dir / name / "manifest.json").sha256);
-            const auto inner = verify_directory(dir / name, trusted, false);
+                    part.at("manifest_sha256") == file_digest(dir / name / "manifest.json", stop).sha256);
+            const auto inner = verify_directory(dir / name, trusted, false, stop);
             require(inner.fragment && mode == inner.mode && part.at("point_id") == inner.fragment->point_id &&
                     part.at("begin_utc_us") == inner.fragment->begin_us &&
                     part.at("end_utc_us") == inner.fragment->end_us);
@@ -118,6 +119,8 @@ VerifiedEvidence verify_directory(const std::filesystem::path& dir, const Truste
     require(cursor < end && m.at("periods").is_array());
     int clips = 0;
     for (const auto& span : m.at("periods")) {
+        if (stop.stop_requested())
+            throw std::system_error(std::make_error_code(std::errc::operation_canceled));
         const auto a = span.at("begin_utc_us").get<std::int64_t>(), b = span.at("end_utc_us").get<std::int64_t>();
         require(a == cursor && a < b && b <= end);
         cursor = b;
@@ -131,7 +134,7 @@ VerifiedEvidence verify_directory(const std::filesystem::path& dir, const Truste
         require(source.recording.binding().point.to_string() == m.at("point_id").get_ref<const std::string&>() &&
                 source.recording.block().site.to_string() == m.at("site_id").get_ref<const std::string&>() &&
                 source.begin_us() <= a && b <= source.end_us());
-        const auto digest = file_digest(dir / file);
+        const auto digest = file_digest(dir / file, stop);
         require(span.at("sha256") == digest.sha256 && digest.bytes == span.at("size_bytes"));
         if (span.at("transform") == "original") {
             require(archive::digest_hex(source.sha256) == digest.sha256 && source.begin_us() == a &&
@@ -158,7 +161,7 @@ VerifiedEvidence verify_directory(const std::filesystem::path& dir, const Truste
                            ae = audio.at("end_utc_us").get<std::int64_t>();
                 using Pcm = domain::ArchiveSound;
                 require(a <= ab && ab < ae && ae <= b && (ae - ab) % Pcm::sample_period_us == 0);
-                const auto d = file_digest(dir / name);
+                const auto d = file_digest(dir / name, stop);
                 require(audio.at("sha256") == d.sha256 && audio.at("size_bytes") == d.bytes &&
                         d.bytes == 44 + Pcm::bytes_per_sample * ((ae - ab) / Pcm::sample_period_us));
                 verify_wave(dir / name, d.bytes);
@@ -175,8 +178,9 @@ VerifiedEvidence verify_directory(const std::filesystem::path& dir, const Truste
             VerifiedFragment{m.at("point_id"), m.at("begin_utc_us"), m.at("end_utc_us")}};
 }
 } // namespace
-VerifiedEvidence verify_evidence(const std::filesystem::path& dir, const TrustedExportKey& trusted)
+VerifiedEvidence verify_evidence(const std::filesystem::path& dir, const TrustedExportKey& trusted,
+                                 std::stop_token stop)
 {
-    return verify_directory(dir, trusted, true);
+    return verify_directory(dir, trusted, true, stop);
 }
 } // namespace bacuri::vms::archive

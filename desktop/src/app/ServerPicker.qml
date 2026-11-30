@@ -100,7 +100,7 @@ KitPanel {
             spacing: Tokens.space2
             KitButton {
                 objectName: picker.settings ? "" : "manualAddress"
-                visible: !picker.settings && !picker.manual && !picker.waiting && !picker.sites.length
+                visible: !picker.settings && !picker.manual && !picker.waiting
                 text: qsTr("Enter address manually")
                 onClicked: { picker.manual = true; field.forceActiveFocus(Qt.TabFocusReason) }
             }
@@ -122,7 +122,7 @@ KitPanel {
             KitButton {
                 visible: !picker.waiting && picker.manual && picker.sites.length > 0
                 text: qsTr("Select site")
-                onClicked: { picker.manual = false; picker.enteringHelpAddress = false }
+                onClicked: { picker.manual = false; picker.enteringHelpAddress = false; picker.invalid = false }
             }
             KitButton {
                 objectName: "signInHelp"

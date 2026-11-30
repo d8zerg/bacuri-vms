@@ -45,6 +45,15 @@ class PointModel : public QAbstractListModel
     QHash<int, QByteArray> roleNames() const override;
     Q_INVOKABLE QVariantMap lookup(const QString& id) const;
     Q_INVOKABLE QVariantList forSite(const QString& site) const;
+    // Bind QML reads to the revision of the published snapshot.
+    Q_INVOKABLE QVariantMap lookupAt(const QString& id, quint64 revision) const
+    {
+        return revision == version_ ? lookup(id) : QVariantMap{};
+    }
+    Q_INVOKABLE QVariantList forSiteAt(const QString& site, quint64 revision) const
+    {
+        return revision == version_ ? forSite(site) : QVariantList{};
+    }
     int rowFor(const QString& id) const
     {
         return rows_.value(id, -1);

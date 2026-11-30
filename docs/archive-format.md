@@ -51,6 +51,8 @@ Format `bacuri.vms.export.v2` adds the export mode, the reason, the codec, the m
 
 A case package holds a signed root manifest and one signed export per material in the directories `material-1`, `material-2` and so on. The root manifest records the SHA-256 of each material manifest. [Schema](../storage/archive/case-manifest-v1.schema.json)
 
+The desktop viewer takes the TAR itself and the independently obtained site public key. The command-line verifier takes a copy extracted into a separate empty directory. Case verification includes every nested material. During playback, a gap remains a separate period on the UTC timeline. When a period contains audio, the audio has its own signed time bounds. [Offline viewer](ui.md#offline-verification)
+
 ## Trusted key
 
 The recipient obtains the public key of the site through a trusted channel, for example from the site administrator in person. [Schema](../storage/archive/trusted-key.schema.json)
@@ -65,7 +67,7 @@ The recipient obtains the public key of the site through a trusted channel, for 
 2. For a case: check that each material directory exists, that the SHA-256 of its `manifest.json` equals `manifest_sha256`, and verify the material as an export. Its point, interval and mode equal the case part.
 3. For an export: check that the periods start at `begin_utc_us`, follow each other without holes and end at `end_utc_us`.
 4. For each recorded period: the SHA-256 and size of the clip equal the manifest, the period lies inside its source block, and an `original` clip equals the source block byte for byte.
-5. For each exported sound: the WAV header is 44 bytes, the size equals 44 plus two bytes per 125 microseconds of the period, and the SHA-256 equals the manifest.
+5. For each exported sound: the WAV header is 44 bytes, the size equals 44 plus two bytes per 125 microseconds between `audio.begin_utc_us` and `audio.end_utc_us`, and the SHA-256 equals the manifest.
 6. The directory contains no files other than those named by the manifest.
 
 A package that fails any step is rejected as a whole.

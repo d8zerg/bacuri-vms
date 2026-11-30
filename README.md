@@ -4,9 +4,20 @@
 
 **An open video management system that runs autonomously on site.**
 
-Bacuri VMS records cameras on the site's own servers, shows live video and the archive in a browser and keeps working without internet access or a cloud service. An operator finds a camera on a floor plan, goes from an alarm to the exact frame and keeps an episode as signed evidence. An administrator connects cameras, assigns recording and grants access to exactly the points a person needs.
+Bacuri VMS records cameras on the site's own servers, shows live video and the archive in a browser and on the Linux workstation and keeps working without internet access or a cloud service. An operator finds a camera on a floor plan, goes from an alarm to the exact frame and keeps an episode as signed evidence. An administrator connects cameras, assigns recording and grants access to exactly the points a person needs.
 
 The project is free software under the [MIT license](LICENSE): no per-camera licenses, no cloud dependency and no lock-in to a camera vendor.
+
+![Browser monitoring with live video, recording status and the alarm queue on a demonstration site](docs/images/monitor-en.webp)
+
+## Start here
+
+| Task | Where to start |
+| --- | --- |
+| Install a site and enroll the first administrator | [Installation and first sign-in](docs/install.md) |
+| Find a recording, handle an alarm or release evidence | Open `/help` on the site. The repository includes the [interface guide](docs/ui.md) and [Linux workstation guide](docs/desktop-ui.md) |
+| Verify a recording away from the site | [Package format, trusted keys and signature verification](docs/archive-format.md) |
+| Build a stand, change the API or investigate storage | [Local development](docs/local-development.md) and the [documentation index](docs/index.md) |
 
 ## Principles
 
@@ -28,11 +39,11 @@ The project is free software under the [MIT license](LICENSE): no per-camera lic
 - **Investigations.** Search by motion in an area of the frame and by events, synchronized playback of four cameras, bookmarks, cases with holds that protect intervals from cleanup, export of the original or a masked derivative with an offline signature check.
 - **Maps and plans.** Offline region maps, floor plans with georeference, camera placement and calibrated view sectors.
 - **Access.** Local accounts, administrator sign-in with a WebAuthn key, optional corporate sign-in through OpenID Connect, point groups, privacy masks and an access audit.
-- **Workspace.** One web client for operators and administrators with light and dark themes and an English and Russian interface.
+- **Linux workstation.** Multiple windows and layouts, a video wall, missed-event review and shift handover. Operators can review up to four cameras on a shared archive timeline and play verified packages offline.
 
 ## Architecture
 
-A site runs a modular control core and separate processes for recording, video delivery and observation intake. The processes share contracts and can be placed on one node or distributed across a cluster.
+An autonomous site runs a modular control core and separate processes for recording, media delivery and observation intake. They communicate through versioned contracts.
 
 | Component | Technology | Responsibility |
 | --- | --- | --- |
@@ -41,6 +52,7 @@ A site runs a modular control core and separate processes for recording, video d
 | Media delivery | C++23, GStreamer WebRTC | Live video and archive playback within a permission granted by the core |
 | Observation source | C++23, gRPC | Motion and camera events to the core |
 | Web client | TypeScript, React, Vite, MapLibre GL JS | Operator and administrator workspace |
+| Linux desktop client | C++23, Qt Quick, GStreamer, MapLibre Native | Monitoring, archive investigations, site administration and offline playback |
 
 Services talk over gRPC inside the site. Clients use the public HTTPS API. [Architecture](docs/architecture.md) · [Domain model](docs/domain-model.md) · [Archive and export format](docs/archive-format.md) · [Architecture decisions](docs/adr/)
 
@@ -50,6 +62,16 @@ A signed offline kit installs the system on Debian Bookworm or Trixie on amd64. 
 
 [Installation and first sign-in](docs/install.md) · [Maintenance and upgrade](docs/maintenance.md) · [Recovery](docs/recovery.md) · [Web interface guide](docs/ui.md)
 
+### Open a signed recording offline
+
+The recipient needs the Linux workstation, the issued TAR and the site's public key obtained through a trusted channel. This command opens the offline viewer. For a multi-camera case, select the material and interval on the UTC timeline after verification.
+
+```sh
+bacuri-vms-client --export episode.tar --export-key trusted-key.json
+```
+
+A command-line verifier is also available for unpacked packages. [Format and signature verification](docs/archive-format.md)
+
 ## Development
 
 The development environment needs Linux x86-64, the native Docker Engine with the Compose plugin and [Go Task](https://taskfile.dev/docs/installation/). All builds and checks run in containers.
@@ -57,11 +79,12 @@ The development environment needs Linux x86-64, the native Docker Engine with th
 ```sh
 task stand:up       # PostgreSQL and a synthetic RTSP camera
 task control:up     # core, recorder and media delivery with the migrations applied
+task desktop:run    # open the workstation on the Linux display
 task test           # build and run the C++ tests
 task check          # the full quality gate: builds, sanitizers, static analysis, contracts and stand scenarios
 ```
 
-Every product module keeps at least 75% line coverage, and the contracts, documentation links and error catalog are checked automatically. [Local stand and commands](docs/local-development.md) · [Code quality](docs/quality.md) · [Test profile](docs/test-profile.md)
+The quality checks require at least 75% line coverage per product module and validate the contracts, documentation and error catalog. [Local stand and commands](docs/local-development.md) · [Code quality](docs/quality.md) · [Test profile](docs/test-profile.md)
 
 ### Contracts
 
@@ -72,11 +95,9 @@ Every product module keeps at least 75% line coverage, and the contracts, docume
 | Service gRPC | [control.proto](contracts/v1/control.proto) |
 | Error codes | [errors.yaml](contracts/v1/errors.yaml) · [Error reference](docs/errors.md) |
 
-## In development
+## Analytics and multiple sites
 
-- **Desktop workstation.** A Qt client for multi-monitor posts, a video wall, a physical PTZ console and offline export verification. [Screen mockups](docs/desktop-ui.md)
-- **Server video analytics.** A separate OpenCV service for object tracking, lines and zones, camera tampering checks and automatic anonymization of exports. [ADR-021](docs/adr/021-video-analytics.md)
-- **Bacuri Manager.** Management of several sites with shared policies and search. [Federation](docs/architecture.md#8-federation-and-external-integrations)
+The recorder detects motion. The site applies published video rules and can test a draft against the archive index. The separate advanced analytics service, model execution and Bacuri Manager federation are architectural designs. The site's API, session capabilities and user permissions determine which operations are available. [Video analytics](docs/adr/021-video-analytics.md) · [Site and federation architecture](docs/architecture.md)
 
 ## Contributing and security
 

@@ -1,5 +1,6 @@
 // Request parsing and response helpers shared by the HTTP handlers of all modules.
 #include "application/control_api/http_json.hpp"
+#include "domain/text.hpp"
 
 #include <algorithm>
 
@@ -76,8 +77,7 @@ std::string string_field(const Json& object, std::string_view field, std::size_t
         throw Failure{ErrorCode::invalid_request};
     }
     const auto& value = it->get_ref<const std::string&>();
-    const auto characters = std::ranges::count_if(value, [](unsigned char ch) { return (ch & 0xc0) != 0x80; });
-    if ((!allow_empty && value.empty()) || static_cast<std::size_t>(characters) > limit || value.contains('\0')) {
+    if ((!allow_empty && value.empty()) || !domain::fits_text(std::string_view{value}, limit)) {
         throw Failure{ErrorCode::invalid_request};
     }
     return value;

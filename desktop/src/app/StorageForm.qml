@@ -112,8 +112,10 @@ ColumnLayout {
                     text: qsTr("Affected points (%1)").arg(draft.affected.length)
                 }
                 Line { visible: days.acceptableInput && form.storage.days != null && Number(days.text) > form.storage.days; text: qsTr("Future recordings can be kept longer. Previously removed recordings stay unavailable.") }
-                KitButton {
+                KitWrappingButton {
                     objectName: "saveRetention"; primary: true
+                    Layout.maximumWidth: draft.width
+                    Layout.minimumWidth: 0
                     text: draft.shortening ? qsTr("Apply shorter retention") : qsTr("Save storage settings")
                     enabled: form.controller.editable && draft.valid && draft.changedPolicy
                     onClicked: form.controller.save("storage","",{days:Number(days.text),reserve_percent:Number(reserve.text)})

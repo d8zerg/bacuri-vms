@@ -1,4 +1,5 @@
 #pragma once
+#include "site/pending_reply.hpp"
 #include "site/site_access.hpp"
 #include "site/site_proxy.hpp"
 #include <QPointer>
@@ -85,7 +86,7 @@ class MapScene : public QObject
     QVariantList links_;
     QSet<QString> placed_;
     QVariantMap current_;
-    QPointer<QNetworkReply> request_, resource_;
+    PendingReply request_, resource_;
     std::unique_ptr<SiteProxy> tiles_;
     QTimer poll_;
     bool loadAssets_{true};

@@ -24,6 +24,22 @@ bool has_binding(postgresql::Database&, const std::string& site, const std::stri
 bool lock_camera_revision(postgresql::Database&, const std::string& site, const std::string& point,
                           const std::string& device, const std::string& revision);
 
+struct CameraNeighbor {
+    std::string point, direction, target;
+};
+std::vector<CameraNeighbor> camera_neighbors(postgresql::QuerySession&, const std::string& site,
+                                             const std::vector<std::string>& visible, bool all);
+void set_camera_neighbor(postgresql::QuerySession&, const std::string& site, const CameraNeighbor& link);
+void remove_camera_neighbor(postgresql::QuerySession&, const std::string& site, const std::string& point,
+                            const std::string& direction);
+
+struct AlertPolicy {
+    std::string priority{"normal"}, procedure;
+};
+AlertPolicy alert_policy(postgresql::QuerySession&, const std::string& site, const std::string& point);
+void set_alert_policy(postgresql::QuerySession&, const std::string& site, const std::string& point,
+                      const AlertPolicy& policy);
+
 struct SitePreferences {
     std::string time_zone, keymap, revision;
 };

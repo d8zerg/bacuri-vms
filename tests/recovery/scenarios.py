@@ -239,6 +239,9 @@ def run():
         grants_sql = "SELECT user_id,site_id,point_id,begin_us,end_us,grant_id FROM bacuri_access.export_grants"
         original_grant = c.query(grants_sql)
         assert original_grant and point in original_grant
+        policy_route = f"sites/{c.SITE}/alert-policies/{point}"
+        policy = {"priority": "critical", "procedure": "Confirm gate status"}
+        assert c.http("PUT", policy_route, policy, admin)[0] == 204
         backup = op("backup-config")
         assert b"Recovery camera" not in backup and config["credentials"]["password"].encode() not in backup
         op("create-user", "after-backup", "operator", input=(c.PASSWORD + "\n").encode())
@@ -276,6 +279,7 @@ def run():
         assert c.http("GET", "session", headers=viewer)[0] == 401
         viewer = c.login("viewer")
         admin = c.login("admin")
+        assert c.http("GET", policy_route, headers=admin)[2] == policy
         restored, = c.http("GET", CAMERAS, headers=admin)[2]
         assert restored["id"] == camera["id"] and restored["has_credentials"]
         assert [p["id"] for p in c.http("GET", POINTS, headers=viewer)[2]] == [point]

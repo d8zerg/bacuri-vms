@@ -180,11 +180,19 @@ void investigation(const Request& req, Response& res, const Sessions& sessions, 
     const auto role = access::site_role(db, site, user, access::RoleLock::shared);
     if (write)
         recordings::lock_archive(db, site);
+    const std::string_view target{req.target()};
+    const auto query = target.find('?');
+    const bool summary = id.empty() && query != target.npos && target.substr(query + 1) == "view=summary";
+    if (id.empty() && query != target.npos && !summary)
+        require(target.substr(query + 1).empty() || target.substr(query + 1) == "view=full");
     const auto rows = db.exec(
-        "SELECT id,number,owner_id,notes,materials,expires_us,revision FROM bacuri_investigations.investigations "
-        "WHERE site_id=$1 "
-        "AND ($2='' OR id=nullif($2,'')::uuid) AND (owner_id=$3 OR $4='administrator') ORDER BY number,id",
-        {site, id, user, role});
+        R"sql(SELECT id,number,owner_id,CASE WHEN $5::boolean THEN '' ELSE notes END,
+            CASE WHEN $5::boolean THEN (SELECT coalesce(jsonb_agg(m || '{"bookmarks":[]}'::jsonb),'[]'::jsonb)
+                FROM jsonb_array_elements(materials) AS m) ELSE materials END,expires_us,revision
+            FROM bacuri_investigations.investigations
+            WHERE site_id=$1 AND ($2='' OR id=nullif($2,'')::uuid) AND (owner_id=$3 OR $4='administrator')
+            ORDER BY number,id)sql",
+        {site, id, user, role, summary ? "true" : "false"});
     std::vector<StoredCase> visible_cases;
     for (int i = 0; i < rows.size(); ++i) {
         auto materials = Json::parse(rows.get(i, 4)).get<std::vector<CaseMaterial>>();
@@ -199,6 +207,10 @@ void investigation(const Request& req, Response& res, const Sessions& sessions, 
             throw Failure{ErrorCode::not_found};
         Json list = Json::array();
         for (const auto& entry : visible_cases) {
+            if (summary) {
+                list.push_back({{"id", entry.file.id}, {"number", entry.file.number}});
+                continue;
+            }
             Json item = entry.file;
             item["expires_at"] = entry.expires_at;
             list.push_back(std::move(item));

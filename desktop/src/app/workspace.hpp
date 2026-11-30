@@ -121,7 +121,7 @@ class Workspace : public SiteAccess
     {
         return &registry_;
     }
-    QStringList adminSites() const;
+    QStringList adminSites() const override;
     QStringList alertSites() const;
     Q_INVOKABLE QString alertTime(const QString& site, const QString& instant) const;
     Q_INVOKABLE QVariantList alertFeed(const QString& site) const;
@@ -158,7 +158,7 @@ class Workspace : public SiteAccess
     QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) override;
     QNetworkReply* listPoints(const QString& site) override;
     QNetworkReply* pointRequest(const QString& pointId, const QString& action, const QUrlQuery& query,
-                                const QJsonObject& body = {}) override;
+                                const QJsonObject& body = {}, const QByteArray& requestKey = {}) override;
 
   signals:
     void authenticated(QString origin);
@@ -203,6 +203,7 @@ class Workspace : public SiteAccess
 
     QSet<QNetworkReply*> index_requests_;
     QNetworkRequest request(const QString& path) const;
+    void observeAccess(QNetworkReply* reply);
     SignInOptions options_;
     State state_{Disconnected};
     QString cause_;

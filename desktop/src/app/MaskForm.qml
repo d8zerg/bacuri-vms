@@ -43,8 +43,7 @@ ColumnLayout {
             objectName: "maskReference"
             anchors.fill: parent
             readonly property var camera: {
-                form.workspace.points.version
-                return form.workspace.points.lookup(point.currentValue || "")
+                return form.workspace.points.lookupAt(point.currentValue || "", form.workspace.points.version)
             }
             readonly property string available: form.visible && camera?.connection === "online" &&
                 (camera.can_live ?? camera.can_preview) ? camera.id : ""
@@ -104,7 +103,13 @@ ColumnLayout {
                 form.controller.save("privacy",point.currentValue,body)
             }
         }
-        KitButton { text: qsTr("Enter mask coordinates"); symbol: "pencil"; display: AbstractButton.TextBesideIcon; enabled: !!point.currentValue; onClicked: coordinates.showFrom(this) }
+        KitButton {
+            text: qsTr("Enter mask coordinates")
+            symbol: "pencil"
+            display: form.width < Tokens.scaled(340) ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+            enabled: !!point.currentValue
+            onClicked: coordinates.showFrom(this)
+        }
         AdminDisclosure { id: regions; text: qsTr("Regions (%1)").arg(form.boxes.length); visible: form.boxes.length > 0 }
     }
     Repeater {

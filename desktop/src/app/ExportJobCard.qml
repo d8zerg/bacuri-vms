@@ -37,12 +37,14 @@ Rectangle {
                 visible: card.running || (card.job.canRetry && ["failed", "cancelled"].includes(card.job.state))
                 text: card.running ? qsTranslate("CommandPanel", "Cancel") : qsTranslate("CommandPanel", "Retry")
                 symbol: card.running ? "circle-x" : "rotate-cw"
+                Accessible.description: card.job.point + " · " + card.job.path
                 onClicked: card.running ? card.cancel() : card.retry()
             }
             KitButton {
                 visible: card.job.state === "complete"
                 text: qsTr("Open package")
                 symbol: "archive"
+                Accessible.description: card.job.point + " · " + card.job.path
                 onClicked: card.openPackage()
             }
         }

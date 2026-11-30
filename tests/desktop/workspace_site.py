@@ -167,6 +167,12 @@ class Site(BaseHTTPRequestHandler):
                     return self.respond(429, {"code": "rate_limited"})
                 if body.get("quality") == "main" and (files / "main-bandwidth-limit").exists():
                     return self.respond(409, {"code": "video_bandwidth_limit"})
+                key = self.headers["Idempotency-Key"]
+                pending = getattr(self.server, "lost_allocation", None)
+                if pending and key == pending[0]:
+                    assert (target, body) == pending[1:3]
+                    (files / "allocation-replayed").touch()
+                    return self.respond(201, pending[3])
                 sid = str(uuid.uuid4())
                 if body.get("mode") == "archive":
                     if (files / "delay-archive").exists():
@@ -183,8 +189,19 @@ class Site(BaseHTTPRequestHandler):
                 if body.get("mode") == "live" and (files / "wall-layouts").exists():
                     with (files / "wall-sessions").open("a") as log:
                         print(target, profile, file=log)
-                return self.respond(201, {"id": sid, "point_id": target, "selection": body, "video": video, "expires_at":
-                                    (datetime.now(UTC) + timedelta(minutes=1)).isoformat()})
+                allocation = {"id": sid, "point_id": target, "selection": body, "video": video,
+                              "expires_at": (datetime.now(UTC) + timedelta(minutes=1)).isoformat()}
+                if body.get("mode") == "archive" and (files / "lose-allocation").exists():
+                    (files / "lose-allocation").unlink()
+                    self.server.lost_allocation = (key, target, body, allocation)
+                    self.send_response(201)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", "20")
+                    self.end_headers()
+                    self.wfile.write(b"{")
+                    self.close_connection = True
+                    return
+                return self.respond(201, allocation)
             if self.path == point_path + "/snapshot-receipts" and body.get("access_revision") == "1":
                 if body.get("width") == 320 and body.get("height") == 180 and len(body.get("sha256_rgba8","")) == 64:
                     return self.respond(200, {"receipt": "e8af2570-ef06-42f4-a70a-5831317a9e7b"})
@@ -204,7 +221,10 @@ class Site(BaseHTTPRequestHandler):
                 indexed = (files / "comparison").exists()
                 frames = ([datetime.fromisoformat(span["start"]) + timedelta(milliseconds=40*i)
                            for i in range(150)] if indexed else [datetime.fromisoformat(span["start"])])
-                return self.respond(200, [{"point_id": body["points"][0], "coverage": [{"interval": span, "indexed": indexed}],
+                coverage = [{"interval": span, "indexed": indexed}]
+                if (files / "incomplete-index-interval").exists():
+                    coverage.append({"interval": {"end": span["end"]}, "indexed": True})
+                return self.respond(200, [{"point_id": body["points"][0], "coverage": coverage,
                     "hits": [], "events": [{"at": span["start"]}, {"at": span["end"]}],
                     "frames": [t.isoformat().replace("+00:00", "Z") for t in frames
                                if t < datetime.fromisoformat(span["end"])], "next": None}])
@@ -272,6 +292,14 @@ class Site(BaseHTTPRequestHandler):
             return self.send_body(200, "text/html", b"<title>Bacuri VMS</title>")
         if not self.authorized():
             return self.respond(401, {})
+        if (files / "session-responses").exists():
+            if self.path == point_path + "/holds":
+                return self.respond(403, {"code": "forbidden"})
+            if self.path == f"/api/v1/sites/{site_id}/maps":
+                return self.respond(401, {"code": "unauthenticated"})
+            if self.path == "/api/v1/session":
+                (files / "session-rechecked").touch()
+
         if self.path == "/api/v1/session":
             if (files / "session-expired").exists():
                 return self.respond(401, {"code": "unauthenticated"})

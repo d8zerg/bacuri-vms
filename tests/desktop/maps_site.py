@@ -20,6 +20,15 @@ def place(admin, point, plan, x, y):
     assert status == 204, body
 
 
+def wall_sessions(expected):
+    def matching():
+        rows = c.query("SELECT point_id, presentation->>'profile', id FROM bacuri_media_sessions.media_sessions "
+                       "WHERE begin_us IS NULL AND NOT closed").splitlines()
+        sessions = {(point, profile): session for point, profile, session in (row.split("|") for row in rows)}
+        return sessions if len(rows) == len(expected) and sessions.keys() == expected else None
+    return c.wait_for(matching, "active wall camera profiles")
+
+
 def add_scene(admin, cam, ptz, hall, exit_camera, hidden):
     install("current")
     image = base64.b64encode(Path("web/client/stories/floor.png").read_bytes()).decode()
@@ -89,6 +98,9 @@ def run():
         lock = None
         plan = None
         hover_session = None
+        strip_sessions = []
+        exit_profile = (exit_camera["point_id"], "secondary")
+        shared_session = None
         deadline = time.monotonic() + 240
         while time.monotonic() < deadline:
             approve(operator)
@@ -109,6 +121,27 @@ def run():
                                            f"WHERE id='{hover_session}' AND NOT closed") == "",
                            "map hover session released")
                 put("hover-released")
+            if (shared / "revoke-strip-camera").exists() and not (shared / "strip-camera-revoked").exists():
+                strip_sessions = c.query("SELECT point_id FROM bacuri_media_sessions.media_sessions "
+                                        "WHERE begin_us IS NULL AND NOT closed").splitlines()
+                assert strip_sessions == [point], strip_sessions
+                subprocess.run([c.CORE, "revoke-point", "desk", ptz["point_id"]], check=True)
+                put("strip-camera-revoked")
+            if (shared / "restore-strip-camera").exists() and not (shared / "strip-camera-restored").exists():
+                subprocess.run([c.CORE, "grant-point", "desk", ptz["point_id"]], check=True)
+                put("strip-camera-restored")
+            if (shared / "wall-cold-switch").exists() and not (shared / "wall-session-cold").exists():
+                wall_sessions({(point, "main"), (hall["point_id"], "secondary")})
+                put("wall-session-cold")
+            if (shared / "wall-before-switch").exists() and not shared_session:
+                shared_session = wall_sessions({(point, "main"), exit_profile})[exit_profile]
+                put("wall-session-saved")
+            if (shared / "wall-after-switch").exists() and not (shared / "wall-session-shared").exists():
+                assert wall_sessions({(exit_camera["point_id"], "main"), exit_profile})[exit_profile] == shared_session
+                put("wall-session-shared")
+            if (shared / "wall-left-shared").exists() and not (shared / "wall-session-released").exists():
+                assert wall_sessions({(ptz["point_id"], "main"), exit_profile})[exit_profile] == shared_session
+                put("wall-session-released")
             if (shared / "override").exists() and not (shared / "override-ready").exists():
                 endpoint = BASE + "/neighbor"
                 link = {"point_id": point, "direction": "right", "target_point_id": exit_camera["point_id"]}
@@ -156,7 +189,11 @@ def run():
                                 "pendingCatalog": result["state"], "catalogReleased": (shared / "released").exists(),
                                 "hoverSessionReleased": (shared / "hover-released").exists(),
                                 "sharedManualNeighbor": (shared / "override-ready").exists(),
-                                "automaticNeighborRestored": (shared / "override-cleared").exists()}
+                                "automaticNeighborRestored": (shared / "override-cleared").exists(),
+                                "liveSessionsWithNeighborStrip": len(strip_sessions),
+                                "wallSecondarySessionReused": (shared / "wall-session-shared").exists(),
+                                "wallPreviousMainReleased": (shared / "wall-session-released").exists(),
+                                "neighborAccessRestored": (shared / "strip-camera-restored").exists()}
                     (report / "map-site.json").write_text(json.dumps(evidence, indent=2))
                 return
             time.sleep(.04)

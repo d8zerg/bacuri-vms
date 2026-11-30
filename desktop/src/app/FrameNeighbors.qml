@@ -20,6 +20,13 @@ Item {
     function refresh() {
         candidates = visible && topology ? topology.neighbors(camera, archive) : ({})
     }
+    function choose(direction) {
+        const target = candidates[direction]
+        if (visible && target) {
+            switchCamera(target)
+            focusTarget.forceActiveFocus(Qt.OtherFocusReason)
+        }
+    }
     onCameraChanged: refresh()
     onArchiveChanged: refresh()
     onVisibleChanged: refresh()
@@ -68,10 +75,7 @@ Item {
                 opacity: pointer.hovered || hovered || activeFocus ? 1 : 0
                 enabled: edge.visible
                 Keys.forwardTo: [navigation]
-                onClicked: {
-                    navigation.switchCamera(edge.target)
-                    navigation.focusTarget.forceActiveFocus(Qt.MouseFocusReason)
-                }
+                onClicked: navigation.choose(edge.direction)
             }
         }
     }

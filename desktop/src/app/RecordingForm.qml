@@ -52,6 +52,8 @@ ColumnLayout {
     Flow {
         Layout.fillWidth: true; spacing: Tokens.space2
         KitSegmentedControl {
+            vertical: form.width < Tokens.scaled(240)
+            width: Math.min(parent.width, implicitWidth)
             objectName: "recordingScope"; label: qsTr("Policy scope"); labels: [qsTr("Camera"),qsTr("Group")]
             compact: true; currentIndex: form.groupMode ? 1 : 0
             onSelected: i => { form.selectedId = ""; form.groupMode = i === 1 }

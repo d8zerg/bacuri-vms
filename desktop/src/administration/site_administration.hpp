@@ -1,4 +1,5 @@
 #pragma once
+#include "site/pending_reply.hpp"
 #include "site/site_access.hpp"
 #include <QJsonDocument>
 #include <QPointer>
@@ -15,7 +16,6 @@ class SiteAdministration : public QObject
     Q_PROPERTY(bool editable READ editable NOTIFY changed FINAL)
   public:
     using QObject::QObject;
-    ~SiteAdministration() override;
     QVariantMap data() const
     {
         return data_;
@@ -26,7 +26,7 @@ class SiteAdministration : public QObject
     }
     bool busy() const
     {
-        return !reply_.isNull();
+        return reply_.active();
     }
     bool editable() const
     {
@@ -62,7 +62,6 @@ class SiteAdministration : public QObject
     void saved(const QString& operation, const QString& id);
 
   private:
-    void cancel();
     void fail(const QString& cause);
     void readNext();
     void request(const QString& path, const QByteArray& method, const QJsonObject& body,
@@ -83,7 +82,7 @@ class SiteAdministration : public QObject
     QList<Operation> operations_;
     QString batchId_;
     QPointer<SiteAccess> workspace_;
-    QPointer<QNetworkReply> reply_;
+    PendingReply reply_;
     QString site_, section_, nodePath_, cause_, revision_;
     QVariantMap data_, staged_, nodeSelection_;
     QStringList reads_;

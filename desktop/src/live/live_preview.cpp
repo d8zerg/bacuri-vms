@@ -35,6 +35,7 @@ LivePreview::~LivePreview()
 }
 void LivePreview::close()
 {
+    disconnect(siteDestroyed_);
     disconnect(rights_);
     disconnect(state_);
     retry_.stop();
@@ -165,6 +166,7 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
             else if (row.value("connection") != "online")
                 reconnect(false);
         };
+        siteDestroyed_ = connect(workspace, &QObject::destroyed, this, &LivePreview::close);
         rights_ = connect(workspace, &SiteAccess::pointsChanged, this, verify);
         state_ = connect(workspace, &SiteAccess::accessChanged, this, verify);
         retry_.setInterval(1000);
@@ -188,51 +190,44 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
                         {"hevc", true},
                         {"accept_masked", true},
                         {"cell_width", pixels}};
-    auto* reply = workspace->pointRequest(pointId, "media-sessions", {}, request);
-    if (!reply) {
-        reconnect(false);
-        return;
-    }
-    QTimer::singleShot(10000, reply, [reply] {
-        if (reply->isRunning())
-            reply->abort();
-    });
-    connect(reply, &QNetworkReply::finished, workspace,
-            [guard = QPointer<LivePreview>(this), workspace, reply, generation = generation_] {
-                reply->deleteLater();
-                const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
-                const auto session = obj.value("id").toString();
-                if (!guard || guard->generation_ != generation) {
-                    if (validMediaId(session))
-                        workspace->releaseMedia(session);
-                    return;
-                }
-                const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                if (status != 201 || reply->error() != QNetworkReply::NoError || !validMediaId(session) ||
-                    obj.value("point_id").toString() != guard->point_ ||
-                    obj.value("selection").toObject().value("mode") != "live") {
-                    if (validMediaId(session))
-                        workspace->releaseMedia(session);
-                    if (status == 401 || status == 403 || status == 404)
-                        guard->close();
-                    else
-                        guard->reconnect(guard->requested_ == "main");
-                    return;
-                }
-                guard->session_ = session;
-                const auto remaining = QDateTime::currentDateTimeUtc().msecsTo(
-                    QDateTime::fromString(obj.value("expires_at").toString(), Qt::ISODateWithMs));
-                if (remaining <= 0) {
+    const bool started = workspace->openMediaSession(
+        pointId, request,
+        [guard = QPointer<LivePreview>(this), workspace, generation = generation_](QNetworkReply* reply) {
+            const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+            const auto session = obj.value("id").toString();
+            if (!guard || guard->generation_ != generation) {
+                if (validMediaId(session))
+                    workspace->releaseMedia(session);
+                return;
+            }
+            const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (status != 201 || reply->error() != QNetworkReply::NoError || !validMediaId(session) ||
+                obj.value("point_id").toString() != guard->point_ ||
+                obj.value("selection").toObject().value("mode") != "live") {
+                if (validMediaId(session))
+                    workspace->releaseMedia(session);
+                if (status == 401 || status == 403 || status == 404)
                     guard->close();
-                    return;
-                }
-                guard->expiry_.setSingleShot(true);
-                connect(&guard->expiry_, &QTimer::timeout, guard, [guard] { guard->reconnect(false); });
-                guard->expiry_.start(int(std::min<qint64>(remaining, INT_MAX)));
-                const auto video = obj.value("video").toObject();
-                guard->incomingVideo_ = video.toVariantMap();
-                guard->negotiate(video.value("codec").toString());
-            });
+                else
+                    guard->reconnect(guard->requested_ == "main");
+                return;
+            }
+            guard->session_ = session;
+            const auto remaining = QDateTime::currentDateTimeUtc().msecsTo(
+                QDateTime::fromString(obj.value("expires_at").toString(), Qt::ISODateWithMs));
+            if (remaining <= 0) {
+                guard->close();
+                return;
+            }
+            guard->expiry_.setSingleShot(true);
+            connect(&guard->expiry_, &QTimer::timeout, guard, [guard] { guard->reconnect(false); });
+            guard->expiry_.start(int(std::min<qint64>(remaining, INT_MAX)));
+            const auto video = obj.value("video").toObject();
+            guard->incomingVideo_ = video.toVariantMap();
+            guard->negotiate(video.value("codec").toString());
+        });
+    if (!started)
+        return reconnect(false);
     emit changed();
 }
 void LivePreview::negotiate(const QString& codec)

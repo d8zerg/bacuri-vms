@@ -9,7 +9,6 @@ AdminDrawer {
     objectName: "shiftPanel"
     title: qsTr("Shift handover")
     preferredWidth: 500
-    property int feedRevision: 0
     property bool historical: false
     signal alertRequested(string site, string id)
     function check() { if (!visible) handover.check() }
@@ -32,7 +31,7 @@ AdminDrawer {
     Connections {
         target: drawer.workspace
         function onPointsChanged() { if (drawer.visible) handover.refreshAccess() }
-        function onCommandObjectsChanged() { ++drawer.feedRevision }
+        function onCommandObjectsChanged() { if (drawer.visible) handover.refreshAccess() }
         function onChanged() {
             if (drawer.workspace.state !== Workspace.Ready) {
                 handover.clear()
@@ -43,11 +42,7 @@ AdminDrawer {
     body: Component {
         ColumnLayout {
             id: form
-            readonly property var record: {
-                drawer.workspace.points.version
-                drawer.feedRevision
-                return handover.record
-            }
+            readonly property var record: handover.record
             readonly property bool pending: !!record.id && !record.accepted_at
             spacing: Tokens.space2
             KitChoice {
@@ -83,7 +78,7 @@ AdminDrawer {
                 objectName: "shiftNote"
                 Layout.fillWidth: true
                 visible: !form.record.local && !form.record.id && !drawer.historical
-                maximumLength: 2048
+                characterLimit: 2048
                 label: qsTr("Shift note")
                 placeholderText: label
                 Connections { target: drawer; function onClosed() { note.clear() } }
@@ -94,7 +89,9 @@ AdminDrawer {
                 text: handover.error
                 wrapMode: Text.Wrap
             }
-            RowLayout {
+            Flow {
+                Layout.fillWidth: true
+                spacing: Tokens.space2
                 KitButton {
                     objectName: "sendShift"
                     visible: !form.record.local && !form.record.id && !drawer.historical
@@ -139,6 +136,8 @@ AdminDrawer {
                     spacing: Tokens.space1
                     AdminDisclosure {
                         id: details
+                        Layout.maximumWidth: form.width
+                        display: form.width < Tokens.scaled(280) ? AbstractButton.TextOnly : AbstractButton.TextBesideIcon
                         text: drawer.label(section.modelData) + " (" + section.entries.length + ")"
                         checked: section.modelData === "open" || section.modelData === "offline"
                     }
@@ -152,7 +151,7 @@ AdminDrawer {
                                 Layout.fillWidth: true
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
-                                text: [drawer.workspace.points.lookup(line.modelData.point_id).name,
+                                text: [drawer.workspace.points.lookupAt(line.modelData.point_id, drawer.workspace.points.version).name,
                                     line.modelData.kind === "delegate" ? line.modelData.object :
                                     line.modelData.kind === "bookmark" ? drawer.workspace.alertTime(handover.site, line.modelData.object) : "",
                                     line.modelData.count > 1 ? "×" + line.modelData.count : ""].filter(Boolean).join(" · ")

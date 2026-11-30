@@ -50,6 +50,8 @@ The user creation command reads the password from standard input. The point iden
 
 After setup, open `/help` at the site's HTTPS address in a browser without a session. Check that an article and its translation open and that search works with external internet access disabled. The help materials are part of the installed server kit. [Using the help portal](ui.md#help-portal)
 
+On a Linux workstation, select the discovered site or enter its HTTPS address. Confirm the account in the system browser and return to the application. To open a delivered package away from the site, use the offline viewer and a trusted export public key. The export key verifies evidence signatures. The site CA certificate establishes trust in the HTTPS connection. [Linux workstation](desktop-ui.md) · [Trusted key](archive-format.md#trusted-key)
+
 ## Maintenance of an installed node
 
 A full backup includes the configuration, the history, the catalog, TLS and the site keys. Use it for upgrades, rollbacks and the replacement of the system disk. [Maintenance and recovery commands](maintenance.md)

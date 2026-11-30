@@ -27,6 +27,33 @@ def summarize():
     (report / "four-camera-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 
+def check_frame_pages(point, blocks, operator):
+    index = {"frames": list(range(3000)), "samples": [{"at": 0, "cells": "A" * 256, "image": "A" * 4096}]}
+    block_ids = ",".join(f"'{uuid.UUID(block)}'" for block in blocks)
+    # Both disposable blocks are pending, and the recorder starts after this check.
+    changed = c.query(f"UPDATE bacuri_archive.motion_indexes SET samples='{json.dumps(index)}' "
+                      f"WHERE block_id IN ({block_ids}) AND samples IS NULL RETURNING block_id")
+    assert set(changed.splitlines()) == set(blocks)
+    try:
+        interval = {"start": playback.utc(0), "end": playback.utc(8)}
+        path = f"sites/{c.SITE}/archive-search"
+
+        def page():
+            status, _, rows = c.http("POST", path, {"points": [point], "interval": interval}, operator)
+            assert status == 200 and len(rows) == 1
+            return rows[0]
+
+        first = page()
+        assert len(first["frames"]) == 4096 and first["coverage"][-1]["interval"]["end"] == first["next"]
+        interval["start"] = first["next"]
+        second = page()
+        assert second["frames"][0] == first["next"] and second["next"] is None
+        frames = first["frames"] + second["frames"]
+        assert len(frames) == len(set(frames)) == 6000
+    finally:
+        c.query(f"UPDATE bacuri_archive.motion_indexes SET samples=NULL WHERE block_id IN ({block_ids})")
+
+
 def run():
     for name, role in (("installer", "administrator"), ("desk", "operator")):
         subprocess.run([c.CORE, "create-user", name, role], input=c.PASSWORD + "\n", text=True, check=True)
@@ -36,6 +63,7 @@ def run():
         c.wait_for(lambda: c.http("GET", "session")[0] == 401, "site")
         admin, desk = c.login("installer"), c.login("desk")
         points = []
+        page_blocks = []
         epoch = str(uuid.uuid4())
         for index, color in enumerate(("#ff0000", "#00ff00", "#0000ff", "#ffff00")):
             cam = camera(f"Archive {index + 1}", admin)
@@ -55,9 +83,12 @@ def run():
                     continue
                 seconds = 8 if index != 3 and offset == 12 else 4
                 changed = index == 2 and offset >= 4
-                playback.fixture(cam, offset, 320, [rgb, rgb], seconds=seconds, frame_bits=10, first_frame=25 * offset,
-                                 source_offset=5_000_000 if changed else 0, clock_epoch=epoch if changed else None,
-                                 reception=index == 2 and offset >= 8)
+                block = playback.fixture(cam, offset, 320, [rgb, rgb], seconds=seconds, frame_bits=10, first_frame=25 * offset,
+                                         source_offset=5_000_000 if changed else 0, clock_epoch=epoch if changed else None,
+                                         reception=index == 2 and offset >= 8)
+                if index == 0 and offset in (0, 4):
+                    page_blocks.append(block["block_id"])
+        check_frame_pages(points[0]["id"], page_blocks, desk)
         stack.callback(c.stop, subprocess.Popen([c.RECORDER], env={**os.environ, "BACURI_KEY_FILE": str(c.ROOT / "recorder.key")}))
         shutil.copyfile(os.environ["BACURI_TLS_CERT"], shared / "site.crt")
         put("references", json.dumps({"origin": playback.utc(0), "points": points}))

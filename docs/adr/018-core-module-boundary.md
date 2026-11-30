@@ -31,7 +31,7 @@ The boundary of a domain (a bounded context in DDD) is defined by the meaning of
 
 | Owner | PostgreSQL schema | Data and operations |
 | --- | --- | --- |
-| [Equipment registry](../../src/modules/inventory/operations.hpp) | `bacuri_inventory` | Site, points, devices, configuration and binding history. Confirms the source revision when an observation is accepted. |
+| [Equipment registry](../../src/modules/inventory/operations.hpp) | `bacuri_inventory` | Site, points, devices, configuration and binding history. Confirms the source revision when an observation is accepted. Inventory owns camera neighbor links and each point’s alarm priority and operator instructions. Maps and events read them through inventory operations. |
 | [Identity and access](../../src/modules/access/operations.hpp) | `bacuri_access` | Accounts, browser sessions, roles, permissions for points and export intervals. Decides access at the time of the operation. |
 | [Recording catalog](../../src/modules/recordings/operations.hpp) | `bacuri_archive` | Intervals, breaks, retention policy, recovery and the mapping of playback parts to specific blocks. Returns intervals and part descriptions. |
 | [Media sessions](../../src/modules/media_sessions/operations.hpp) | `bacuri_media_sessions` | Opening, term, state and closing of a delivery session. On recovery the catalog closes the active archive sessions through the owner. |

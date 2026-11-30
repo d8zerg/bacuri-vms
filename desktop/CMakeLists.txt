@@ -33,7 +33,7 @@ target_include_directories(bacuri-vms-client-diagnostics PUBLIC src)
 add_library(bacuri-vms-client-site STATIC src/site/help.cpp src/site/pkce.cpp src/site/sign_in.cpp src/site/site_proxy.cpp src/site/site_access.cpp)
 set_target_properties(bacuri-vms-client-site PROPERTIES AUTOMOC ON)
 qt_extract_metatypes(bacuri-vms-client-site)
-target_include_directories(bacuri-vms-client-site PUBLIC src)
+target_include_directories(bacuri-vms-client-site PUBLIC src PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
 target_link_libraries(bacuri-vms-client-site PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
 
 # Media: video streams from the decoder into Qt Quick on a common timeline, the choice of the hardware
@@ -100,17 +100,19 @@ add_subdirectory(src/maps)
 add_subdirectory(src/administration)
 add_subdirectory(src/app)
 
-set(feature_modules live archive export administration alerts maps)
+include(check_features.cmake)
+string(JOIN "|" feature_names ${feature_modules} investigations)
 add_custom_target(desktop-architecture
     COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check_features.cmake
     VERBATIM)
-foreach(feature IN LISTS feature_modules)
-    set(target bacuri-vms-client-${feature})
+foreach(module IN LISTS feature_modules core_modules)
+    set(target bacuri-vms-client-${module})
     add_dependencies(${target} desktop-architecture)
     get_target_property(dependencies ${target} LINK_LIBRARIES)
-    foreach(dependency IN LISTS dependencies)
-        if(dependency MATCHES "^bacuri-vms-client-(app|live|archive|export|alerts|maps|investigations|administration)(-|$)")
+    get_target_property(interface ${target} INTERFACE_LINK_LIBRARIES)
+    foreach(dependency IN LISTS dependencies interface)
+        if(dependency MATCHES "(^|[^A-Za-z0-9_-])bacuri-vms-client-(app|${feature_names})(plugin)?([^A-Za-z0-9_]|$)")
             message(FATAL_ERROR "${target} cannot link ${dependency}")
         endif()
     endforeach()
@@ -147,7 +149,7 @@ if(BUILD_TESTING)
     set_tests_properties(workstation.shell.export-queue PROPERTIES TIMEOUT 60
         ENVIRONMENT BACURI_SHELL_TEST_CASE=exportQueue)
     find_package(GTest REQUIRED)
-    add_executable(bacuri-vms-client-tests tests/frame_stats_test.cpp tests/sign_in_test.cpp)
+    add_executable(bacuri-vms-client-tests tests/frame_stats_test.cpp tests/sign_in_test.cpp tests/pending_reply_test.cpp)
     target_link_libraries(bacuri-vms-client-tests PRIVATE
         bacuri-vms-client-diagnostics bacuri-vms-client-site GTest::gtest_main)
     include(GoogleTest)

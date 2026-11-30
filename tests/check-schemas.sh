@@ -93,6 +93,8 @@ for migration in storage/postgresql/migrations/*.sql; do
         set -- "$@" -f tests/schema/investigation-owner.sql
     elif [ "$name" = 0037_shared_oidc_grants.sql ]; then
         set -- "$@" -f tests/schema/shared-oidc-grants.sql
+    elif [ "$name" = 0042_operator_references.sql ]; then
+        set -- "$@" -f tests/schema/operator-references.sql
     elif [ "${name%%_*}" -gt 17 ]; then
         set -- "$@" -f "$migration"
     fi

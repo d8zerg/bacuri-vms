@@ -39,6 +39,7 @@ class WallPreview : public QQuickItem
     QSGNode* updatePaintNode(QSGNode* node, UpdatePaintNodeData*) override;
 
   private:
+    void present(std::shared_ptr<LivePreview> source);
     void feedChanged();
     void publish();
     QString id_, quality_;

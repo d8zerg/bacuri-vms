@@ -8,13 +8,6 @@ namespace bacuri::vms::client
 {
 namespace
 {
-void cancel(QPointer<QNetworkReply>& pending)
-{
-    if (auto* reply = pending.data()) {
-        pending.clear();
-        reply->abort();
-    }
-}
 QString failure(QNetworkReply* reply, const QJsonDocument& doc)
 {
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -27,14 +20,9 @@ bool validAction(const QString& action)
     return action == "claim" || action == "record_result" || action == "close";
 }
 } // namespace
-AlertWork::~AlertWork()
-{
-    cancel(job_);
-    cancel(search_);
-}
 void AlertWork::dismiss()
 {
-    cancel(job_);
+    job_.cancel();
     refreshNeeded_ = false;
     card_.clear();
     alert_.clear();
@@ -45,7 +33,7 @@ void AlertWork::dismiss()
 void AlertWork::clear()
 {
     dismiss();
-    cancel(search_);
+    search_.cancel();
     pending_.clear();
     journal_.clear();
     query_.clear();
@@ -64,6 +52,7 @@ void AlertWork::attach(QObject* workspace, const QString& site)
     scope_ = site;
     if (!site_)
         return;
+    connect(site_, &QObject::destroyed, this, &AlertWork::clear);
     connect(site_, &SiteAccess::accessChanged, this, [this] {
         if (!site_->ready())
             clear();
@@ -99,15 +88,10 @@ void AlertWork::request(const QString& path, const QByteArray& method, const QJs
         emit changed();
         return;
     }
-    job_ = reply;
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, done = std::move(done), key, method, path] {
-        if (job_ != reply)
-            return;
-        job_.clear();
-        const auto doc = QJsonDocument::fromJson(reply->isOpen() ? reply->readAll() : QByteArray{});
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const auto error = failure(reply, doc);
+    job_.track(reply, this, [this, done = std::move(done), key, method, path](QNetworkReply* completed) {
+        const auto doc = QJsonDocument::fromJson(completed->isOpen() ? completed->readAll() : QByteArray{});
+        const int status = completed->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const auto error = failure(completed, doc);
         if (error.isEmpty()) {
             done(doc.object());
         } else {
@@ -164,7 +148,7 @@ void AlertWork::loadCard()
 void AlertWork::apply(const QString& action, const QString& reason, int version, const QString& recipient)
 {
     const auto note = reason.trimmed();
-    if (busy() || card_.isEmpty() || retryPending() || note.isEmpty() || note.size() > 1024 ||
+    if (busy() || card_.isEmpty() || retryPending() || note.isEmpty() || !fitsText(note, 1024) ||
         (!validAction(action) && action != "transfer" && action != "defer") ||
         (action == "transfer" && !validMediaId(recipient)) ||
         !card_.value("actions").toStringList().contains(action))
@@ -217,7 +201,7 @@ void AlertWork::command()
 }
 void AlertWork::issue(const QString& service, const QString& action, int seconds)
 {
-    if (busy() || card_.isEmpty() || service.trimmed().isEmpty() || service.size() > 128 || !validAction(action) ||
+    if (busy() || card_.isEmpty() || service.trimmed().isEmpty() || !fitsText(service, 128) || !validAction(action) ||
         seconds < 1 || seconds > 86400)
         return;
     cause_.clear();
@@ -283,12 +267,12 @@ void AlertWork::loadArchive(const QString& id, const QString& expectedPoint, boo
 }
 void AlertWork::find(const QString& query, const QString& alertId)
 {
-    cancel(search_);
+    search_.cancel();
     journal_.clear();
     cursor_.clear();
     query_ = query.trimmed();
     filter_ = alertId;
-    if (query_.size() > 256 || (!filter_.isEmpty() && !validMediaId(filter_))) {
+    if (!fitsText(query_, 256) || (!filter_.isEmpty() && !validMediaId(filter_))) {
         journalError_ = "invalid_request";
         emit journalChanged();
         return;
@@ -297,7 +281,7 @@ void AlertWork::find(const QString& query, const QString& alertId)
 }
 void AlertWork::next()
 {
-    if (!search_ && more())
+    if (!search_.active() && more())
         searchPage();
 }
 void AlertWork::searchPage()
@@ -317,21 +301,16 @@ void AlertWork::searchPage()
         emit journalChanged();
         return;
     }
-    search_ = reply;
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        if (search_ != reply)
-            return;
-        search_.clear();
-        const auto doc = QJsonDocument::fromJson(reply->isOpen() ? reply->readAll() : QByteArray{});
-        journalError_ = failure(reply, doc);
+    search_.track(reply, this, [this](QNetworkReply* completed) {
+        const auto doc = QJsonDocument::fromJson(completed->isOpen() ? completed->readAll() : QByteArray{});
+        journalError_ = failure(completed, doc);
         if (journalError_.isEmpty() && doc.object().value("items").isArray()) {
             journal_.append(doc.object().value("items").toArray().toVariantList());
             cursor_ = doc.object().value("next_cursor").toString();
         } else {
             if (journalError_.isEmpty())
                 journalError_ = "invalid_request";
-            const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const auto status = completed->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (status == 401 || status == 403 || status == 404) {
                 journal_.clear();
                 cursor_.clear();

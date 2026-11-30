@@ -2,6 +2,7 @@
 #include "services/control/transport/alert_socket.hpp"
 #include "application/control_api/api.hpp"
 #include "observability/metrics.hpp"
+#include "platform/identifiers.hpp"
 
 #include <boost/asio/as_tuple.hpp>
 #include <boost/asio/awaitable.hpp>
@@ -120,6 +121,34 @@ net::awaitable<void> send_media(TlsStream& stream, net::thread_pool& workers, Re
     }
 }
 
+constexpr unsigned max_body_bytes = 6 * 1024 * 1024;
+
+bool take_resource(std::string_view& path, std::string_view prefix)
+{
+    if (!path.starts_with(prefix) || !platform::canonical_id(path.substr(prefix.size(), 36)))
+        return false;
+    path.remove_prefix(prefix.size() + 36);
+    return true;
+}
+
+unsigned request_body_limit(http::verb method, std::string_view target)
+{
+    auto path = target.substr(0, target.find('?'));
+    if (take_resource(path, "/api/v1/sites/")) {
+        if (method == http::verb::post && path == "/maps/plans")
+            return max_body_bytes;
+        // A case may carry 32 materials with 64 bookmarks each, including JSON-escaped Unicode.
+        if ((method == http::verb::post && path == "/investigation-assignees") ||
+            (method == http::verb::put && take_resource(path, "/investigations/") && path.empty()))
+            return 4 * 1024 * 1024;
+        if (method == http::verb::put && take_resource(path, "/maps/sources/") && path == "/chunks")
+            return 1024 * 1024;
+    } else if (method == http::verb::post && take_resource(path, "/api/v1/media-sessions/") && path == "/offer") {
+        return 65536;
+    }
+    return 32768;
+}
+
 net::awaitable<void> exchange(std::shared_ptr<TlsStream> connection, Workers& workers, const HttpHandler& handler,
                               const WorkloadClassifier& classify)
 {
@@ -132,8 +161,7 @@ net::awaitable<void> exchange(std::shared_ptr<TlsStream> connection, Workers& wo
     for (unsigned sequence = 1; sequence <= max_requests_per_connection; ++sequence) {
         http::request_parser<http::string_body> parser;
         parser.header_limit(8192);
-        constexpr unsigned plan_limit = 6 * 1024 * 1024;
-        parser.body_limit(plan_limit);
+        parser.body_limit(max_body_bytes);
         transport.expires_after(io_timeout);
         auto [error, header_size] =
             co_await http::async_read_header(stream, buffer, parser, net::as_tuple(net::use_awaitable));
@@ -143,15 +171,7 @@ net::awaitable<void> exchange(std::shared_ptr<TlsStream> connection, Workers& wo
 
         const auto target = std::string_view{parser.get().target()};
         if (!error) {
-            const bool plan = parser.get().method() == http::verb::post &&
-                              target.size() == std::string_view{"/api/v1/sites/"}.size() + 36 +
-                                                   std::string_view{"/maps/plans"}.size() &&
-                              target.starts_with("/api/v1/sites/") && target.ends_with("/maps/plans");
-            const bool offer = target.starts_with("/api/v1/media-sessions/") && target.ends_with("/offer");
-            const bool map_chunk = parser.get().method() == http::verb::put &&
-                                   target.starts_with("/api/v1/sites/") &&
-                                   target.find("/maps/sources/") != target.npos && target.ends_with("/chunks");
-            const unsigned limit = map_chunk ? 1048576 : plan ? plan_limit : (offer ? 65536 : 32768);
+            const auto limit = request_body_limit(parser.get().method(), target);
             parser.body_limit(limit);
             if (parser.content_length().value_or(0) > limit) {
                 error = http::error::body_limit;

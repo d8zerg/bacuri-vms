@@ -166,8 +166,9 @@ ColumnLayout {
     }
     ColumnLayout {
         Layout.fillWidth: true; visible: form.section === "identity"
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
+            spacing: Tokens.space2
             StatusChip { text: form.provider.enabled ? qsTr("OIDC enabled") : qsTr("OIDC disabled"); symbol: "link-2"; severity: form.provider.enabled ? StatusChip.Good : StatusChip.Neutral }
             Action { text: qsTr("Configure provider"); symbol: "settings-2"; onClicked: form.edit("provider",form.provider,this) }
         }

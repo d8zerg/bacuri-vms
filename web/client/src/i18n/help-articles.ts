@@ -39,6 +39,8 @@ export const articles: Article[] = [
       summary:
         "Open a live camera, check the recording indicator and arrange several views on one screen.",
       keywords: [
+        "missed events",
+        "start break",
         "command palette",
         "keyboard shortcuts",
         "first shift",
@@ -57,6 +59,7 @@ export const articles: Article[] = [
         "To change Ctrl+K, expand Keyboard shortcuts in Settings. Select the shortcut cell in the Command palette row and press the new combination. The reset icon in that row restores the default.",
         "Use the multi-camera view to choose a layout. Expand a camera to examine it, then press Escape to return to the grid.",
         "If the site reports a capacity limit, close an unused view. If the bandwidth limit is reached, choose the secondary stream under Live quality and open the view again.",
+        "On the video wall, select Missed events after a break. Open an entry to review its recording, then return to the list. Mark it as reviewed after checking the events.",
       ],
       result:
         "Your layout shows the permitted cameras. You can identify which points have live video and which are recording.",
@@ -75,6 +78,8 @@ export const articles: Article[] = [
       summary:
         "Откройте эфир камеры, проверьте состояние записи и разместите несколько камер на одном экране.",
       keywords: [
+        "сводка пропущенного",
+        "перерыв",
         "палитра команд",
         "сочетания клавиш",
         "первое дежурство",
@@ -93,6 +98,7 @@ export const articles: Article[] = [
         "Проверьте состояние записи у точки. Если видна задержка или остановка, отметьте время и откройте «Архив», чтобы проверить последний записанный кадр.",
         "Откройте многоканальный эфир и выберите раскладку. Разверните камеру для осмотра, затем нажмите Escape для возврата к сетке.",
         "Если площадка сообщает, что соединения заняты, закройте ненужный просмотр. При исчерпании полосы в меню качества эфира выберите дополнительный поток и откройте камеру повторно.",
+        "После перерыва откройте на видеостене «Сводка пропущенного». Выберите событие, просмотрите запись и вернитесь к списку. Закончив проверку, нажмите «Отметить как просмотренное».",
       ],
       result:
         "В раскладке видны доступные камеры. Вы можете определить, у каких точек есть эфир и у каких ведётся запись.",
@@ -318,6 +324,9 @@ export const articles: Article[] = [
       summary:
         "Find an interval on several cameras, retain its recordings and hand over a verified copy.",
       keywords: [
+        "investigation case",
+        "assignee",
+        "add selected intervals",
         "case",
         "investigation",
         "bookmark",
@@ -332,6 +341,8 @@ export const articles: Article[] = [
         "Add a bookmark at the required time. In Cases enter the number, owner, reason and retention term. Save the case to protect its intervals.",
         "In Case package select the permitted original or masked copy, enter the reason for release and include audio only when permitted for every selected point. Download the signed case package. If the requested package is too large, reduce the intervals.",
         "Give the recipient the package and have them verify it offline with the site's independently trusted public key. Check the point, times, reported gaps, visible masking and permitted sound against the request.",
+        "On the Linux workstation, open Investigation cases from Synchronized archive. To extend an existing case, select it and choose Add selected intervals. Select a material to enter its bookmark name and UTC time.",
+        "Save the case number, assignee, protection reason and expiry. To release it, choose an available export mode, enter the release reason and destination, then choose Export case. Follow the job in Export jobs.",
       ],
       result:
         "The retained interval can be reopened from the case. The recipient can confirm the signature and the contents of the exported copy.",
@@ -350,6 +361,9 @@ export const articles: Article[] = [
       summary:
         "Найдите интервал на нескольких камерах, защитите запись от очистки и передайте проверенную копию.",
       keywords: [
+        "дело расследования",
+        "ответственный",
+        "добавить выбранные интервалы",
         "дело",
         "расследование",
         "закладка",
@@ -364,6 +378,8 @@ export const articles: Article[] = [
         "Добавьте закладку на нужном времени. В «Делах» укажите номер, ответственного, основание и срок защиты. Сохраните дело, чтобы защитить интервалы от очистки.",
         "В комплекте дела выберите разрешённый оригинал или копию с масками, укажите основание выдачи. Для звука нужны права на каждую точку. Скачайте подписанный комплект дела. Если запрошенный объём слишком велик, сократите интервалы.",
         "Передайте комплект получателю. Для автономной проверки он использует открытый ключ площадки, полученный по независимому доверенному каналу. Сверьте точку, время, пропуски, маски и разрешённый звук с запросом.",
+        "На рабочем месте Linux откройте дела из синхронного архива. Чтобы дополнить дело, выберите его и нажмите «Добавить выбранные интервалы». Выберите материал, укажите название закладки и время UTC.",
+        "Сохраните номер дела, ответственного, основание и срок защиты. Для выдачи выберите доступный режим экспорта, укажите причину и файл назначения, затем нажмите «Экспортировать дело». Ход выгрузки виден в очереди экспорта.",
       ],
       result:
         "Защищённый интервал открывается из дела. Получатель может подтвердить подпись и содержание выданной копии.",
@@ -539,6 +555,9 @@ export const articles: Article[] = [
       summary:
         "Choose which changes at a camera trigger a recording or an alarm and check the rule against recorded footage.",
       keywords: [
+        "desktop rule editor",
+        "partial coverage",
+        "published version",
         "video rules",
         "motion",
         "zones",
@@ -550,6 +569,8 @@ export const articles: Article[] = [
         "For local detection, set the change threshold and the zones to include or exclude. Choose Record on event or Alarm at the post as needed.",
         "Review the schedule and time zone. Under Check against the recording, choose a recorded interval and run the check. Review the matches and any notice about incomplete footage.",
         "Select Save the rule and verify the saved revision.",
+        "On the Linux workstation, open the camera and choose Video rule. In Detector, draw a region or line on the live or archive frame. Expand Coordinates (%) to edit it with the keyboard. Set the reaction and schedule under Actions.",
+        "In Test, choose a UTC interval and open a match to see its frame. Partial coverage means only part of the interval could be checked. Publish when the result is satisfactory. If someone else published first, review your draft before choosing Load published version, which replaces it.",
       ],
       result:
         "The selected point shows the saved rule revision and the configured actions.",
@@ -568,6 +589,9 @@ export const articles: Article[] = [
       summary:
         "Выберите, какие изменения в кадре запускают запись или тревогу, и проверьте правило на архивной записи.",
       keywords: [
+        "редактор видеоправил",
+        "частичное покрытие",
+        "опубликованная версия",
         "видеоправила",
         "движение",
         "зоны",
@@ -579,6 +603,8 @@ export const articles: Article[] = [
         "Для локальной детекции задайте порог изменения и зоны включения или исключения. При необходимости включите «Запись по событию» или «Тревога на посту».",
         "Сверьте расписание и часовой пояс. В разделе «Проверка на записи» выберите записанный интервал и нажмите «Проверить на записи». Просмотрите срабатывания и сообщение о неполной записи, если оно появилось.",
         "Нажмите «Сохранить правило» и проверьте номер сохранённой версии.",
+        "В настольном клиенте откройте камеру и выберите «Видеоправило». На вкладке «Детектор» задайте область или линию на кадре эфира или архива. Для ввода с клавиатуры раскройте координаты в процентах. На вкладке «Действия» задайте реакцию и расписание.",
+        "На вкладке «Проверка» задайте интервал UTC и откройте совпадение, чтобы увидеть кадр. Частичное покрытие означает, что площадка проверила только часть интервала. После проверки опубликуйте правило. Если другой администратор успел сохранить изменения, сначала сверьте свой черновик. Кнопка «Загрузить опубликованную версию» заменяет его.",
       ],
       result:
         "У выбранной точки отображается сохранённая версия правила с заданными действиями.",
@@ -1681,7 +1707,7 @@ export const articles: Article[] = [
       summary:
         "Check file integrity before viewing a fragment or a multi-camera case and compare the verified material with the request.",
       before:
-        "The recipient needs a trusted copy of the Bacuri verification utility, the signed package and the site's public key obtained independently. A site session is unnecessary.",
+        "Obtain the signed TAR package and the site public key through independent channels. Use the Linux workstation or the verification utility on the receiving machine.",
       keywords: [
         "offline verification",
         "verifier",
@@ -1692,12 +1718,12 @@ export const articles: Article[] = [
         "recipient",
       ],
       steps: [
-        "Keep the original package. Unpack it as an ordinary user into a new, empty directory on the verification workstation.",
-        "Run bacuri-vms-verify-export with the independently trusted public key file and the unpacked directory. Save the verified description after a successful result. For a case, the utility also verifies the individual materials.",
+        "In the Linux workstation, open Offline export viewer, select the TAR package and the trusted key, then choose Verify and open. For a case, select a material. The UTC timeline shows recorded periods and gaps.",
+        "For command-line verification, unpack a copy into an empty directory and run bacuri-vms-verify-export with the trusted key file followed by that directory. Save the verified description after a successful result. For a case, the utility also verifies the individual materials.",
         "Compare the point and UTC interval with the request. For a single fragment play the segments in the order listed in the verified description. Check gaps, masks and the presence of permitted sound before handing over the copy.",
       ],
       result:
-        "The utility reports a successful verification and the recipient has checked the actual material against the intended release.",
+        "Verification succeeds for the package and its materials, and the recipient can compare the recordings and signed intervals with the request.",
       diagnosis: [
         {
           symptom: "Verification fails or a file is missing.",
@@ -1711,7 +1737,7 @@ export const articles: Article[] = [
       summary:
         "Проверьте целостность фрагмента или многокамерного дела и сопоставьте подтверждённые материалы с запросом.",
       before:
-        "Получателю нужны доверенная утилита проверки Bacuri, подписанный комплект и открытый ключ площадки, полученный независимо. Сеанс на площадке не требуется.",
+        "Получите подписанный TAR и доверенный открытый ключ площадки по независимым каналам. Для проверки подойдёт настольный клиент Linux или утилита проверки на машине получателя.",
       keywords: [
         "автономная проверка",
         "утилита проверки",
@@ -1722,12 +1748,12 @@ export const articles: Article[] = [
         "получатель",
       ],
       steps: [
-        "Сохраните исходный комплект. На машине проверки распакуйте его без повышенных прав в новый пустой каталог.",
-        "Запустите bacuri-vms-verify-export, указав независимо полученный файл доверенного открытого ключа и каталог распаковки. После успешной проверки сохраните подтверждённое описание. Для дела утилита также проверяет каждый материал.",
+        "В настольном клиенте Linux откройте автономный просмотр экспорта, выберите TAR и доверенный ключ и нажмите «Проверить и открыть». Для дела выберите материал. Шкала UTC показывает записи и пропуски.",
+        "Для проверки из командной строки распакуйте копию в пустой каталог. Запустите bacuri-vms-verify-export, указав независимо полученный файл доверенного открытого ключа и каталог распаковки. После успешной проверки сохраните подтверждённое описание. Для дела утилита также проверяет каждый материал.",
         "Сверьте точку и интервал UTC с запросом. Для отдельного фрагмента открывайте сегменты в порядке, указанном в проверенном описании. Перед передачей проверьте пропуски, маски и наличие разрешённого звука.",
       ],
       result:
-        "Утилита завершила проверку успешно, получатель сверил фактические материалы с запросом на выдачу.",
+        "Проверка подтверждает подлинность комплекта и его материалов. Получатель может сверить записи и подписанные интервалы с запросом.",
       diagnosis: [
         {
           symptom: "Проверка завершилась ошибкой или файл отсутствует.",
@@ -1945,6 +1971,8 @@ export const articles: Article[] = [
       before:
         "Sign in as the site administrator and open Node. The applied mode stays visible while you edit.",
       keywords: [
+        "applied assignments",
+        "hardware check",
         "GPU",
         "CPU",
         "driver",
@@ -1957,6 +1985,7 @@ export const articles: Article[] = [
         "Select Manual or Automatic. Leaving CPU only starts a background hardware check. Follow the current stage or cancel the check and continue working.",
         "In Manual, select the tasks to run on a GPU. Compare their measured cost with the available GPU time, encoder sessions and video memory. Clear a selection if the form reports that it exceeds the budget.",
         "In Automatic, read the expected path and its reason for each task. Apply changes. The Running tasks column shows the device, reason and number of active jobs. Multiple jobs of one kind can use different paths.",
+        "In Site administration on the Linux workstation, select Node acceleration. Steps shows the hardware check progress. Details under Applied assignments shows where each task runs. Configure opens the mode settings.",
       ],
       result:
         "The applied mode confirms the saved policy. A task with no active jobs has no current assignment.",
@@ -1980,6 +2009,8 @@ export const articles: Article[] = [
       before:
         "Войдите как администратор площадки и откройте «Узел». Во время редактирования действующий режим указан вверху.",
       keywords: [
+        "применённые назначения",
+        "проверка оборудования",
         "GPU",
         "CPU",
         "драйвер",
@@ -1992,6 +2023,7 @@ export const articles: Article[] = [
         "Выберите «Вручную» или «Авто». При выходе из режима «Только CPU» запустится фоновая проверка оборудования. Следите за этапами или отмените проверку и продолжайте работу.",
         "В режиме «Вручную» отметьте задачи для GPU. Сопоставьте стоимость задач со свободным временем GPU, сессиями кодера и видеопамятью. Если выбор превышает бюджет, снимите часть флажков.",
         "В режиме «Авто» посмотрите ожидаемый путь каждой задачи и причину выбора. Нажмите «Применить изменения». В столбце «Работающие задачи» показаны устройство, причина и число активных задач. Задачи одного вида могут одновременно выполняться на разных устройствах.",
+        "В разделе «Администрирование площадки» настольного клиента выберите «Ускорение на узле». Кнопка «Ход проверки» показывает этапы измерения. В панели «Применённые назначения» откройте «Подробности», чтобы увидеть устройство для каждой задачи, или «Настроить», чтобы изменить режим.",
       ],
       result:
         "Действующий режим подтверждает сохранение настроек. Фактическое устройство появляется, когда запускается работа этого вида.",
@@ -2141,12 +2173,15 @@ export const articles: Article[] = [
     section: "operator",
     codes: [],
     en: {
-      title: "Trace the handling of an alarm",
+      title: "Review alarm history and shift handovers",
       summary:
-        "Find the recorded actions for one alarm and return to the corresponding archive frame.",
+        "Find who took or closed an alarm, reopen its recording, or pass outstanding work to the next operator on a desktop workstation.",
       before:
         "Open the alarm card in Monitoring under an account allowed to inspect its history, or open Activity journal from the main navigation.",
       keywords: [
+        "shift handover",
+        "accept shift",
+        "shift note",
         "audit",
         "activity journal",
         "alarm history",
@@ -2159,9 +2194,11 @@ export const articles: Article[] = [
         "Choose Open the log of this alarm on the card to limit the journal to that alarm. From the general journal, narrow the results by part of the result or closure reason.",
         "Start the search with Enter or the search button. Expand an entry and check its UTC time, actor, state transition and recorded result.",
         "Use the available archive link to review the frame. Compare the recorded observation with the action sequence before handing over to the next operator.",
+        "On the desktop workstation, open Shift handover and review open alerts, assignments and offline cameras. Add a note, choose Hand over shift and sign out.",
+        "The incoming operator signs in on the same workstation, reviews the note and available items, and chooses Accept shift. Open the handover entry in the journal to see the outcome.",
       ],
       result:
-        "You can identify who took the alarm, which result was recorded and when it was closed.",
+        "You can trace an alarm to its operator and recording, or confirm who accepted the handover.",
       diagnosis: [
         {
           symptom: "You can see an alarm but no handling entry.",
@@ -2171,12 +2208,15 @@ export const articles: Article[] = [
       ],
     },
     ru: {
-      title: "Проследить обработку тревоги в журнале",
+      title: "Проверить историю тревоги и передачу смены",
       summary:
-        "Найдите действия по одной тревоге и вернитесь к соответствующему архивному кадру.",
+        "Узнайте, кто взял или закрыл тревогу, откройте запись или передайте текущие задачи следующему оператору на настольном посту.",
       before:
         "Откройте карточку тревоги в «Мониторинге» под учётной записью с доступом к её истории или выберите «Журнал действий» в главном меню.",
       keywords: [
+        "передача смены",
+        "принять смену",
+        "заметка смены",
         "аудит",
         "журнал действий",
         "история тревоги",
@@ -2189,9 +2229,11 @@ export const articles: Article[] = [
         "Откройте журнал этой тревоги из карточки, чтобы увидеть записи только по ней. В общем журнале уточните поиск по части текста результата или причины закрытия.",
         "Запустите поиск клавишей Enter или кнопкой с лупой. Раскройте запись, проверьте время UTC, исполнителя, переход состояния и сохранённый результат.",
         "По доступной ссылке перейдите к архивному кадру. Сопоставьте наблюдение с последовательностью действий для передачи дежурства.",
+        "В настольном клиенте откройте «Передача смены», проверьте открытые тревоги, поручения и отключённые камеры. При необходимости добавьте заметку, нажмите «Передать смену» и выйдите.",
+        "Следующий оператор входит на этом посту под своей учётной записью, читает заметку и доступные ему события и нажимает «Принять смену». Результат можно открыть в журнале.",
       ],
       result:
-        "Вы можете определить, кто взял тревогу в работу, какой результат зафиксирован и когда она закрыта.",
+        "По журналу можно сверить действия оператора с записью тревоги или узнать, кто принял смену.",
       diagnosis: [
         {
           symptom: "Тревога видна, а записи об обработке нет.",

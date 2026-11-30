@@ -12,9 +12,11 @@ On the sign-in screen, select the question-mark button beside the language butto
 
 Choose the operator or administrator guide, or search by task, symptom or error code. The portal opens in the language and theme of the client you came from. The Settings gear opens two segmented controls for theme (system, light or dark) and language (English or Russian). Changing either keeps the article open. A direct visit uses the choices saved in this browser. Without a saved choice, Help opens in English and follows the system theme.
 
-Each of the 30 guides has a starting screen or procedure, the required permissions, instructions and a result you can verify. Use the numbered points in the illustration to identify what to check. The troubleshooting section links symptoms to actions and identifies what information to pass to an administrator. Related guides continue the task, for example from reviewing an archive gap to recovering a copy from the camera or from exporting a fragment to verifying it offline.
+Each guide has a starting screen or procedure, the required permissions, instructions and a result you can verify. Use the numbered points in the illustration to identify what to check. The troubleshooting section links symptoms to actions and identifies what information to pass to an administrator. Related guides continue the task, for example from reviewing an archive gap to recovering a copy from the camera or from exporting a fragment to verifying it offline.
 
 The article opens in a separate tab. A Help link on an error message opens the article for that error. Return to the original tab to resume work with the same camera or alarm. The portal provides general instructions from the installed release. Search runs in the browser and works on an isolated site with no external internet connection.
+
+Press F1 on the Linux workstation. Search for “shift handover”, “video rule”, “investigation case” or “offline verification” to find the corresponding procedure. To verify an already issued package away from the site, open the [offline viewer](#offline-verification).
 
 ## Catalog and camera connection
 
@@ -473,11 +475,19 @@ Open the catalog of connected devices. In the camera card choose "Check the devi
 
 ## Video rules
 
+In the desktop editor, drag a selected region's corner or a line endpoint to adjust it. A solid outline marks a detection region and a dashed outline marks an exclusion. Switching back to the local detector before publishing restores its geometry. For an overnight schedule, a period from 22:00 to 06:00 ends the next day.
+
+In the desktop client, open a camera as a site administrator and select “Video rule”. On the “Detector” tab, choose a zone, exclusion or crossing line and drag on the live or archive frame. Expand “Coordinates (%)” for keyboard entry. Use “Actions” to set the response, minimum interval between alarms and weekly schedule.
+
+On the “Test” tab, enter the start and end times in UTC. Select a match to open its archive frame and continue editing. “Partial coverage” means that the site checked only part of the interval. Select “Publish” to save a version to the site. A version conflict keeps the draft on screen. “Load published version” replaces it with the current site rule.
+
 In the "Cameras" section open "Video rules", choose a point and a source. For the local detector, select an inclusion or exclusion area on the frame. To set a crossing line, drag its ends. For precise setting from the keyboard, expand "Line coordinates". An available archive frame serves as the background. The brightness threshold and the minimum number of active cells determine the sensitivity. The schedule uses the time zone of the rule. The interval between detections limits a repeated reaction to one movement.
 
 Check the rule on a selected archive interval. The result contains the match times and a warning when part of the recording or the index is missing. The check works with the draft. Save and enable the rule to apply it to the stream. The available reactions include recording by the point policy, an alarm at the post and a move to a camera preset. The alarm card keeps the rule revision and the point binding. The false alarm mark enters the handling history.
 
 ## Investigations
+
+The desktop search accepts UTC dates and times as `YYYY-MM-DD HH:MM` and ISO timestamps with a time zone. In a narrow window, use “Search filters” to adjust the query. Export and investigation cases remain available with the filters collapsed. Closing a changed case or selecting another offers a choice to keep editing or discard changes.
 
 In the "Investigations" section choose up to four cameras and set the search interval. In the "Motion" mode the frame area and the threshold are set in the episode filters. There the search can also be limited to plan points, or a fragment of the event topic, the source or the metadata can be entered. The results and thumbnails take the active masks and archive permissions into account.
 

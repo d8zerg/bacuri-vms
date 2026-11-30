@@ -1,9 +1,10 @@
 #pragma once
 #include "archive/manifest.hpp"
 #include <cstdint>
+#include <stop_token>
 namespace bacuri::vms::archive
 {
-MediaDigest digest_media(int fd);
+MediaDigest digest_media(int fd, std::stop_token stop = {});
 struct FragmentLayout {
     std::uint64_t media_begin, media_end;
 };

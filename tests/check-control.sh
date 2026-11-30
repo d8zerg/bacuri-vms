@@ -104,6 +104,9 @@ case "${2:-control}" in
         export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
         python3 -B tests/desktop/map_management_site.py "$test_dir" ;;
     desktop-export) python3 -B tests/desktop/export_site.py "$test_dir" ;;
+    desktop-video-rules)
+        export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128" BACURI_CAMERA_CA_FILE="$BACURI_TLS_CERT"
+        python3 -B tests/desktop/video_rules_site.py "$test_dir" ;;
     desktop-sync-archive)
         export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128"
         python3 -B tests/desktop/sync_archive_site.py "$test_dir" ;;

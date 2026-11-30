@@ -21,16 +21,16 @@ Replacing a channel creates the next revision with a later start of validity. A 
 
 Publishing a new binding and an operation on the desired configuration run in a short transaction within the site. For concurrent changes the registry compares the expected revision and stores the next snapshot together with the application state. A failed application leaves the previous confirmed revision available for recording. [C++ resource types](../src/domain/resources.hpp) · [Initial PostgreSQL schema](../storage/postgresql/migrations/0001_initial.sql)
 
-### Model extensions for the first delivery
+### Site resources
 
-| Planned entity | Owner and invariant |
+| Entity | Owner and invariant |
 | --- | --- |
 | Camera capabilities and plan placement | The registry binds an observed capability to the device and its firmware. A position on a plan belongs to a stable point, and replacing the camera keeps the position and access to the history |
 | Alarm state and history | The core stores the transitions, the owner and the revision. Two operators on duty cannot both take ownership of one alarm |
 | Retention policy | The core stores the term, the volume owner applies the cleanup. A repeat after an interruption keeps the active blocks and reconciles the available intervals with the catalog |
 | Export | The operation binds the permissions of the subject, the point, the interval, the origin and the verifiable files. The audit links the obtained material to the original action |
 
-The schemas and contracts of these entities are introduced together with the corresponding operations and migration tests.
+Inventory owns manual camera neighbor links and point-specific alert policies. Shift handover records reference the sender and recipient identities within the site. [Module boundaries](adr/018-core-module-boundary.md)
 
 ## Time and intervals
 

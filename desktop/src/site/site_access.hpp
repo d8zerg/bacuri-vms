@@ -5,12 +5,14 @@
 #include <QTimeZone>
 #include <QUrlQuery>
 #include <QVariantMap>
+#include <functional>
 
 namespace bacuri::vms::client
 {
 // Leave at most one extra byte in Qt's read buffer to detect an oversized chunked response.
 void boundReply(QNetworkReply* reply, qint64 limit);
 bool validMediaId(const QString& id);
+bool fitsText(QStringView text, std::size_t limit);
 
 class SiteProxy;
 class SiteAccess : public QObject
@@ -22,6 +24,7 @@ class SiteAccess : public QObject
     virtual bool ready() const = 0;
     virtual bool signingOut() const = 0;
     virtual bool sessionActions() const = 0;
+    virtual QStringList adminSites() const = 0;
     virtual QVariantMap point(const QString& id) const = 0;
     virtual QString profile(const QString& id) const = 0;
     virtual QString exportOwner() const
@@ -35,8 +38,10 @@ class SiteAccess : public QObject
     {
         return nullptr;
     }
+    bool openMediaSession(const QString& point, const QJsonObject& selection,
+                         std::function<void(QNetworkReply*)> finished);
     virtual QNetworkReply* pointRequest(const QString& id, const QString& action, const QUrlQuery& query,
-                                        const QJsonObject& body = {}) = 0;
+                                        const QJsonObject& body = {}, const QByteArray& requestKey = {}) = 0;
     virtual QNetworkReply* inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
                                             const QJsonObject& body = {}, const QByteArray& condition = {}) = 0;
     virtual QNetworkReply* alertRequest(const QString& site, const QString& path, const QByteArray& method,

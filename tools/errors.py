@@ -130,7 +130,7 @@ LANGUAGE = {
         "intro": ("HTTP failures carry a catalog code in the `code` field of the Problem response. Its "
                   "`request_id` matches the `X-Request-Id` header. Service gRPC calls carry the cause in the "
                   "status message. Map sources and installation jobs report their cause in the `error` field. "
-                  "The web client displays each cause in the selected language."),
+                  "On the site, open `/help` and search for a public code or its localized message to find the recovery steps."),
         "retry": {"never": "Change the request", "after_change": "Read the current state and decide again",
                   "later": "Repeat later", "user_action": "Complete the named step"},
         "audience": {"operators": "Operator", "administrators": "Administrator", "services": "Service"},
@@ -143,7 +143,7 @@ LANGUAGE = {
         "intro": ("При ошибке HTTP поле `code` ответа Problem содержит код из каталога. Значение "
                   "`request_id` совпадает с заголовком `X-Request-Id`. Службы передают причину сбоя gRPC "
                   "в сообщении статуса. Источники и задания установки карт возвращают причину в поле `error`. "
-                  "Веб-клиент показывает сообщение на выбранном языке."),
+                  "На площадке откройте `/help` и введите публичный код или текст сообщения, чтобы найти порядок действий."),
         "retry": {"never": "Изменить запрос", "after_change": "Прочитать текущее состояние и решить снова",
                   "later": "Повторить позже", "user_action": "Выполнить названный шаг"},
         "audience": {"operators": "Оператор", "administrators": "Администратор", "services": "Служба"},

@@ -81,6 +81,35 @@ Rectangle {
             floor.contentY = Math.max(0, Math.min(floor.contentHeight - height, cy * floor.contentHeight - height / 2));
         }
     }
+    activeFocusOnTab: available
+    Accessible.role: Accessible.Graphic
+    Accessible.name: scene.current.name || qsTr("Map")
+    Accessible.description: qsTr("Arrow keys pan the map. Plus and minus change the zoom.")
+    Keys.onPressed: event => {
+        if (!available || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
+        const stride = Math.max(1, Math.round(Math.min(width, height) / 5))
+        let dx = 0, dy = 0
+        switch (event.key) {
+        case Qt.Key_Left: dx = -stride; break
+        case Qt.Key_Right: dx = stride; break
+        case Qt.Key_Up: dy = -stride; break
+        case Qt.Key_Down: dy = stride; break
+        case Qt.Key_Plus: case Qt.Key_Equal: zoomBy(1); break
+        case Qt.Key_Minus: zoomBy(-1); break
+        default: return
+        }
+        event.accepted = true
+        if (!dx && !dy) return
+        if (plan) {
+            floor.contentX = Math.max(0, Math.min(floor.contentWidth - floor.width, floor.contentX + dx))
+            floor.contentY = Math.max(0, Math.min(floor.contentHeight - floor.height, floor.contentY + dy))
+        } else if (geo.item) geo.item.pan(-dx, -dy)
+    }
+    Rectangle {
+        anchors.fill: parent; z: 10
+        visible: board.activeFocus
+        color: "transparent"; border.color: Tokens.focus; border.width: Tokens.lineFocus
+    }
     function chooseMarker(id) {
         board.choose(id);
     }
@@ -307,11 +336,12 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         visible: !board.plan && board.available
-        width: credit.implicitWidth + 2 * Tokens.space1
+        width: Math.min(board.width, credit.implicitWidth + 2 * Tokens.space1)
         height: credit.implicitHeight + Tokens.space1
         color: Tokens.surface
         KitLabel {
             id: credit
+            width: Math.max(0, parent.width - 2 * Tokens.space1)
             anchors.centerIn: parent
             typeSize: Tokens.textCaption
             text: [board.scene.current.attribution, board.scene.current.source_time?.slice(0, 10)].filter(Boolean).join(" · ")

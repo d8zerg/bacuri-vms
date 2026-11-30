@@ -34,9 +34,9 @@ Button {
         implicitWidth: 40
         implicitHeight: 40
         radius: Tokens.radius / 2
-        color: control.down ? Tokens.actionPressed
-             : control.primary ? Tokens.actionFill : control.checked ? Tokens.selected : Tokens.surface
-        border.color: control.focusIndicator ? Tokens.focus : control.primary ? Tokens.action : Tokens.line
+        color: !control.enabled ? Tokens.surface : control.down ? Tokens.actionPressed
+             : control.primary ? Tokens.actionFill : control.checked ? Tokens.selected : control.hovered ? Tokens.raised : Tokens.surface
+        border.color: control.focusIndicator ? Tokens.focus : control.enabled && (control.primary || control.hovered) ? Tokens.action : Tokens.line
         border.width: control.focusIndicator ? Tokens.lineFocus : Tokens.lineThin
         Rectangle {
             anchors.fill: parent

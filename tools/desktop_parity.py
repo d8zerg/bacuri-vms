@@ -26,13 +26,17 @@ ROUTES = ROOT / "web/client/src/app/Workspace.tsx"
 
 SCENARIO_FIELDS = (
     "function", "area", "role", "precondition", "action", "result", "failure",
-    "steps", "platform", "operations", "test", "material",
+    "client_features", "site_features", "operations", "test", "material",
 )
 ROLES = {"operator", "administrator", "service"}
 INSTALLS = {"compact", "site"}
 STATUSES = {"open", "ready", "accepted"}
-STEP = re.compile(r"^\d+\.\d+$")
-PLATFORM_STEP = re.compile(r"^(?:(?:analytics|manager) )?\d+\.\d+$")
+FEATURE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+
+
+def feature_list(value: object) -> bool:
+    return (isinstance(value, list) and all(isinstance(name, str) and FEATURE.fullmatch(name) for name in value)
+            and len(value) == len(set(value)))
 
 
 def fingerprint(path: Path) -> str:
@@ -108,8 +112,8 @@ def check(register: dict) -> list[str]:
     for name in sorted(declared.keys() - functions):
         errors.append(f"functions: {name} is not a function of the requirement register")
     for name, function in declared.items():
-        if not STEP.match(str(function.get("owner", ""))) or not function.get("criterion"):
-            errors.append(f"functions: {name} needs an owner step and a parity criterion")
+        if not FEATURE.fullmatch(str(function.get("owner", ""))) or not function.get("criterion"):
+            errors.append(f"functions: {name} needs an owning client feature and a parity criterion")
 
     defaults = register.get("defaults", {})
     areas = register["areas"]
@@ -130,14 +134,11 @@ def check(register: dict) -> list[str]:
             errors.append(f"{where}: unknown area {scenario.get('area')}")
         if scenario.get("role") not in ROLES:
             errors.append(f"{where}: unknown role {scenario.get('role')}")
-        for step in scenario.get("steps", []):
-            if not STEP.match(str(step)):
-                errors.append(f"{where}: client step {step} is not a step number")
-        if not scenario.get("steps"):
-            errors.append(f"{where}: no client step")
-        for step in scenario.get("platform", []):
-            if not PLATFORM_STEP.match(str(step)):
-                errors.append(f"{where}: platform step {step} is not a step number")
+        for field in ("client_features", "site_features"):
+            if not feature_list(scenario.get(field)):
+                errors.append(f"{where}: {field} must list distinct named features")
+        if not scenario.get("client_features"):
+            errors.append(f"{where}: no client feature")
         for operation in scenario.get("operations", []):
             if operation not in operations:
                 errors.append(f"{where}: unknown operation {operation}")
@@ -185,8 +186,8 @@ def check(register: dict) -> list[str]:
             if not extension.get(field):
                 errors.append(f"extension {name}: missing {field}")
     for name, request in requests.items():
-        if not request.get("need") or not request.get("platform"):
-            errors.append(f"contract request {name}: needs a description and platform steps")
+        if not request.get("need") or not request.get("site_features") or not feature_list(request["site_features"]):
+            errors.append(f"contract request {name}: needs a description and named site features")
     return errors
 
 

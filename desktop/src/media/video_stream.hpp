@@ -141,7 +141,7 @@ class VideoStream
     GstElement* pipeline_{};
     GstElement* sink_{};
     unsigned bus_watch_{};
-    QQuickItem* item_{};
+    QPointer<QQuickItem> item_;
     QPointer<QQuickWindow> window_;
     Resume resume_;
     std::function<void()> firstFrame_;

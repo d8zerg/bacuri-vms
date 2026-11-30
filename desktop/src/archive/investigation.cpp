@@ -55,6 +55,7 @@ InvestigationTrack::~InvestigationTrack()
 
 void InvestigationTrack::clear()
 {
+    disconnect(siteDestroyed_);
     disconnect(access_);
     disconnect(points_);
     catalog_.cancel();
@@ -93,6 +94,10 @@ void InvestigationTrack::load(QObject* source, const QString& id, const QVariant
             emit changed();
         }
     };
+    siteDestroyed_ = connect(site_, &QObject::destroyed, this, [this] {
+        clear();
+        emit changed();
+    });
     access_ = connect(site_, &SiteAccess::accessChanged, this, verify);
     points_ = connect(site_, &SiteAccess::pointsChanged, this, verify);
     catalogPending_ = true;

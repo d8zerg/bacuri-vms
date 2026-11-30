@@ -1,4 +1,5 @@
 #pragma once
+#include "site/pending_reply.hpp"
 
 #include "app/workspace.hpp"
 #include "archive/archive_query.hpp"
@@ -13,7 +14,7 @@ class InvestigationCases : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QVariantList cases READ cases NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList cases READ cases NOTIFY casesChanged FINAL)
     Q_PROPERTY(QVariantList recipients READ recipients NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList materials READ materials NOTIFY changed FINAL)
     Q_PROPERTY(QVariantMap current READ current NOTIFY changed FINAL)
@@ -21,6 +22,7 @@ class InvestigationCases : public QObject
     Q_PROPERTY(QVariantMap releaseOptions READ releaseOptions NOTIFY changed FINAL)
     Q_PROPERTY(QString notice READ notice NOTIFY changed FINAL)
     Q_PROPERTY(bool busy READ busy NOTIFY changed FINAL)
+    Q_PROPERTY(bool materialsDirty READ materialsDirty NOTIFY changed FINAL)
     Q_PROPERTY(bool canExport READ canExport NOTIFY changed FINAL)
 
   public:
@@ -68,27 +70,33 @@ class InvestigationCases : public QObject
     }
     bool busy() const
     {
-        return operation_;
+        return operation_.active();
+    }
+    bool materialsDirty() const
+    {
+        return dirty_;
     }
     bool canExport() const;
 
   signals:
     void changed();
+    void casesChanged();
     void draftOpened();
     void accessLost();
 
   private:
     void call(const QString& id, const QByteArray& action, const QJsonObject& body,
               std::function<void(const QJsonDocument&)> apply, std::function<void()> complete = {});
+    void loseAccess();
     void refreshRecipients();
     void loadList(const QString& selectId);
     void stopInspection();
-    QJsonArray materialDrafts() const;
+    QJsonArray materialDrafts(bool includeBookmarks = true) const;
     QVariantMap accessRevisions() const;
 
     QPointer<Workspace> workspace_;
-    QPointer<QNetworkReply> operation_, holds_;
-    QMetaObject::Connection access_, points_;
+    PendingReply operation_, holds_;
+    QMetaObject::Connection access_, points_, siteDestroyed_;
     QString site_, profile_, draftId_, notice_;
     QVariantList cases_, recipients_, materials_, selection_;
     QVariantMap current_, materialStatus_, releaseOptions_, revisions_;

@@ -270,10 +270,11 @@ void LiveCommands::sendPtz(const CommandInput& input)
     }
     if (end != "stay")
         context_.submitted();
-    jobs_.insert(reply);
+    jobs_.append(reply);
+    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        jobs_.remove(reply);
-        reply->deleteLater();
+        if (!jobs_.removeOne(reply))
+            return;
         if (reply->error() == QNetworkReply::OperationCanceledError)
             return;
         if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute) == 204)

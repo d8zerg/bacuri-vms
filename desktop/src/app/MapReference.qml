@@ -150,11 +150,15 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         visible: !!form.plan
+        Layout.minimumWidth: 0
         spacing: Tokens.space2
         Flow {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             spacing: Tokens.space2
             KitSegmentedControl {
+                vertical: form.width < Tokens.scaled(370)
+                width: Math.min(parent.width, implicitWidth)
                 objectName: "referenceMethod"
                 label: qsTr("Reference method")
                 compact: true
@@ -167,6 +171,7 @@ ColumnLayout {
                 }
             }
             KitSegmentedControl {
+                width: Math.min(parent.width, implicitWidth)
                 objectName: "activeAnchor"
                 visible: form.method === 0
                 compact: true
@@ -176,6 +181,8 @@ ColumnLayout {
                 onSelected: i => form.activeAnchor = i
             }
             KitChoice {
+                objectName: "referenceRegion"
+                width: Math.min(parent.width, implicitWidth)
                 visible: form.method !== 2 && form.regions.length > 0
                 label: qsTr("Region")
                 symbol: "map-pin"
@@ -188,6 +195,7 @@ ColumnLayout {
             }
         }
         KitLabel {
+            Layout.fillWidth: true
             visible: form.method !== 2
             text: form.regions.length ? qsTr("Mark the same landmark on the floor and on the region map.") : qsTr("Enter the geographic coordinates of the floor landmark.")
             secondary: true
@@ -254,7 +262,10 @@ ColumnLayout {
                 onPicked: (x, y) => form.pick(false, x, y)
             }
         }
-        RowLayout {
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            columns: form.width < Tokens.scaled(390) ? 1 : 2
             visible: !!form.checked.footprint && map.visible
             KitLabel {
                 text: qsTr("Plan opacity")
@@ -262,6 +273,8 @@ ColumnLayout {
             }
             Slider {
                 id: opacitySlider
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 from: 0
                 to: 1
                 value: 0.55
@@ -270,6 +283,8 @@ ColumnLayout {
         }
         AdminDisclosure {
             id: coordinates
+            Layout.maximumWidth: form.width
+            display: form.width < Tokens.scaled(350) ? AbstractButton.TextOnly : AbstractButton.TextBesideIcon
             objectName: "referenceCoordinates"
             visible: form.method !== 2
             text: qsTr("Coordinates and building")
@@ -285,10 +300,14 @@ ColumnLayout {
             key: "anchorB"
             visible: coordinates.checked && form.method === 0 && form.activeAnchor === 1
         }
-        RowLayout {
+        GridLayout {
+            Layout.fillWidth: true
+            columns: width >= Tokens.scaled(360) ? 2 : 1
+            uniformCellWidths: true
             visible: form.method === 1
             MapNumber {
                 id: metres
+                Layout.fillWidth: true
                 objectName: "planWidth"
                 label: qsTr("Image width (m)")
                 minimum: 0.25
@@ -297,6 +316,7 @@ ColumnLayout {
             }
             MapNumber {
                 id: bearing
+                Layout.fillWidth: true
                 label: qsTr("Bearing (°)")
                 minimum: 0
                 maximum: 360
@@ -308,7 +328,7 @@ ColumnLayout {
             visible: coordinates.checked && form.method !== 2
             label: qsTr("Building")
             placeholderText: label
-            maximumLength: 128
+            characterLimit: 128
             onTextChanged: form.invalidate()
         }
         KitLabel {
@@ -317,21 +337,26 @@ ColumnLayout {
             secondary: true
         }
         KitLabel {
+            Layout.fillWidth: true
             visible: !!form.checked.footprint
             text: qsTr("Width %1 m · Bearing %2°").arg(Math.round(form.checked.footprint?.width_m || 0)).arg(Math.round(form.checked.footprint?.bearing || 0))
         }
         Repeater {
             model: form.conflicts
-            delegate: RowLayout {
+            delegate: GridLayout {
                 id: conflict
+                Layout.minimumWidth: 0
+                columns: form.width < Tokens.scaled(460) ? 1 : 2
                 required property var modelData
                 Layout.fillWidth: true
                 KitLabel {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: (form.workspace.points.lookup(conflict.modelData.point_id).name || conflict.modelData.point_id) + " · " + Math.round(conflict.modelData.distance_m) + " m"
+                    text: (form.workspace.points.lookupAt(conflict.modelData.point_id, form.workspace.points.version).name || conflict.modelData.point_id) + " · " + Math.round(conflict.modelData.distance_m) + " m"
                 }
                 KitChoice {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     objectName: "source-" + conflict.modelData.point_id
                     label: qsTr("Coordinate source")
                     symbol: "map-pin"
@@ -353,7 +378,9 @@ ColumnLayout {
                 }
             }
         }
-        RowLayout {
+        Flow {
+            Layout.fillWidth: true
+            spacing: Tokens.space2
             KitButton {
                 objectName: "previewPlan"
                 text: qsTr("Preview")

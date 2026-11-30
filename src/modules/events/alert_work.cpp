@@ -424,22 +424,19 @@ void alert_work(const Request& req, Response& res, const Sessions& sessions, con
         if (access::site_role(db, site, user, read ? access::RoleLock::read : access::RoleLock::shared) !=
             "administrator")
             throw Failure{ErrorCode::forbidden};
-        if (!inventory::point_exists(db, site, point))
+        const bool exists =
+            read ? inventory::point_exists(db, site, point) : inventory::lock_point(db, site, point);
+        if (!exists)
             throw Failure{ErrorCode::not_found};
         if (read) {
-            const auto row = db.exec(
-                "SELECT priority,procedure FROM bacuri_events.alert_policies WHERE site_id=$1 AND point_id=$2",
-                {site, point});
-            respond(res, {{"priority", row.size() ? row.get(0) : "normal"},
-                          {"procedure", row.size() ? row.get(0, 1) : ""}});
+            const auto policy = inventory::alert_policy(db, site, point);
+            respond(res, {{"priority", policy.priority}, {"procedure", policy.procedure}});
         } else {
             const auto body = object_body(req, {"priority", "procedure"});
             const auto priority = string_field(body, "priority", 8),
                        procedure = string_field(body, "procedure", 2048, true);
             require(priority == "normal" || priority == "critical");
-            db.exec("INSERT INTO bacuri_events.alert_policies VALUES ($1,$2,$3,$4) ON CONFLICT(site_id,point_id) "
-                    "DO UPDATE SET priority=excluded.priority,procedure=excluded.procedure",
-                    {site, point, priority, procedure});
+            inventory::set_alert_policy(db, site, point, {priority, procedure});
             res.result(http::status::no_content);
         }
     } else if (path == "alert-audit/search") {

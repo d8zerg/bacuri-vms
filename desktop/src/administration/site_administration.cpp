@@ -25,20 +25,11 @@ QByteArray tag(const QString& revision)
     return '"' + revision.toLatin1() + '"';
 }
 } // namespace
-SiteAdministration::~SiteAdministration()
-{
-    cancel();
-}
-void SiteAdministration::cancel()
-{
-    if (auto* reply = reply_.data()) {
-        reply_.clear();
-        reply->abort();
-    }
-}
 void SiteAdministration::open(QObject* source, const QString& site, const QString& section, const QString& node)
 {
-    cancel();
+    reply_.cancel();
+    if (workspace_)
+        disconnect(workspace_, nullptr, this, nullptr);
     workspace_ = qobject_cast<SiteAccess*>(source);
     site_ = site;
     section_ = section;
@@ -48,6 +39,13 @@ void SiteAdministration::open(QObject* source, const QString& site, const QStrin
     batchId_ = section == "batch" ? newId() : QString{};
     nodePath_ = validMediaId(node) ? "nodes/" + node + "/acceleration" : QString{};
     data_.clear();
+    if (workspace_) {
+        connect(workspace_, &SiteAccess::accessChanged, this, [this] {
+            if (!workspace_->adminSites().contains(site_))
+                open(nullptr, {}, {}, {});
+        });
+        connect(workspace_, &QObject::destroyed, this, [this] { open(nullptr, {}, {}, {}); });
+    }
     reload();
 }
 void SiteAdministration::fail(const QString& code)
@@ -62,44 +60,40 @@ void SiteAdministration::request(const QString& path, const QByteArray& method, 
     auto* reply = workspace_ ? workspace_->inventoryRequest(site_, path, method, body, condition) : nullptr;
     if (!reply)
         return fail("forbidden");
-    reply_ = reply;
     cause_.clear();
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this,
-            [this, reply, done = std::move(done), rejected = std::move(rejected), method] {
-                if (reply_ != reply)
-                    return;
-                reply_.clear();
-                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                const auto bytes = reply->read(4 * 1024 * 1024 + 1);
-                if (bytes.size() > 4 * 1024 * 1024)
-                    return fail("invalid_request");
-                const auto doc = QJsonDocument::fromJson(bytes);
-                if (reply->error() || status < 200 || status >= 300) {
-                    if (method == "GET" && section_ == "node" && staged_.contains("settings") && status == 503) {
-                        readNext();
-                        return fail(doc.object().value("code").toString("media_service_unavailable"));
-                    }
-                    if (status == 401 || status == 403) {
-                        loaded_ = false;
-                        data_.clear();
-                        drafts_.clear();
-                        operations_.clear();
-                    } else if (rejected && status >= 400) {
-                        rejected(doc.object().value("code").toString("invalid_request"));
-                        emit changed();
-                        return;
-                    }
-                    if (status == 409 || status == 412 || (!status && method != "GET"))
-                        loaded_ = false;
-                    return fail(doc.object().value("code").toString(status == 412 ? "revision_conflict"
-                                                                                  : "site_unreachable"));
-                }
-                if (doc.isNull() && status != 204)
-                    return fail("invalid_request");
-                done(doc);
-                emit changed();
-            });
+    reply_.track(reply, this,
+                 [this, done = std::move(done), rejected = std::move(rejected), method](QNetworkReply* completed) {
+                     const int status = completed->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                     const auto bytes = completed->read(4 * 1024 * 1024 + 1);
+                     if (bytes.size() > 4 * 1024 * 1024)
+                         return fail("invalid_request");
+                     const auto doc = QJsonDocument::fromJson(bytes);
+                     if (completed->error() || status < 200 || status >= 300) {
+                         if (method == "GET" && section_ == "node" && staged_.contains("settings") &&
+                             status == 503) {
+                             readNext();
+                             return fail(doc.object().value("code").toString("media_service_unavailable"));
+                         }
+                         if (status == 401 || status == 403) {
+                             loaded_ = false;
+                             data_.clear();
+                             drafts_.clear();
+                             operations_.clear();
+                         } else if (rejected && status >= 400) {
+                             rejected(doc.object().value("code").toString("invalid_request"));
+                             emit changed();
+                             return;
+                         }
+                         if (status == 409 || status == 412 || (!status && method != "GET"))
+                             loaded_ = false;
+                         return fail(doc.object().value("code").toString(status == 412 ? "revision_conflict"
+                                                                                       : "site_unreachable"));
+                     }
+                     if (doc.isNull() && status != 204)
+                         return fail("invalid_request");
+                     done(doc);
+                     emit changed();
+                 });
     emit changed();
 }
 void SiteAdministration::reload()

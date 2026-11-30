@@ -10,14 +10,6 @@ namespace bacuri::vms::client
 {
 namespace
 {
-void cancel(QPointer<QNetworkReply>& pending)
-{
-    if (auto* reply = pending.data()) {
-        pending.clear();
-        reply->abort();
-    }
-}
-
 bool success(const QNetworkReply& reply, const char* type)
 {
     return !reply.error() && reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200 &&
@@ -29,21 +21,17 @@ MapScene::MapScene(QObject* parent) : QObject(parent)
     poll_.setInterval(3000);
     connect(&poll_, &QTimer::timeout, this, &MapScene::read);
 }
-MapScene::~MapScene()
-{
-    cancel(request_);
-    cancel(resource_);
-}
+MapScene::~MapScene() = default;
 void MapScene::clearAsset()
 {
-    cancel(resource_);
+    resource_.cancel();
     tiles_.reset();
     assetKey_.clear();
     asset_.clear();
 }
 void MapScene::invalidate()
 {
-    cancel(request_);
+    request_.cancel();
     clearAsset();
     surfaces_.clear();
     placements_.clear();
@@ -86,26 +74,22 @@ void MapScene::attach(QObject* object, const QString& scope)
         }
         read();
     });
+    connect(site_, &QObject::destroyed, this, [this] { attach(nullptr, {}); });
     poll_.start();
     read();
 }
 void MapScene::read()
 {
-    if (request_ || !site_ || !site_->ready())
+    if (request_.active() || !site_ || !site_->ready())
         return;
     auto* reply = site_->mapRequest(scope_, {});
     if (!reply) {
         invalidate();
         return;
     }
-    request_ = reply;
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        if (request_ != reply)
-            return;
-        request_.clear();
-        if (success(*reply, "application/json")) {
-            const auto json = QJsonDocument::fromJson(reply->readAll()).object();
+    request_.track(reply, this, [this](QNetworkReply* completed) {
+        if (success(*completed, "application/json")) {
+            const auto json = QJsonDocument::fromJson(completed->readAll()).object();
             if (json["regions"].isArray() && json["plans"].isArray() && json["placements"].isArray()) {
                 applyScene(json);
                 return;
@@ -312,18 +296,14 @@ void MapScene::loadAsset(const QString& key, bool plan)
     auto* reply = site_->mapRequest(scope_, plan ? "plans/" + key : key + "/style");
     if (!reply)
         return;
-    resource_ = reply;
     status_ = "loading";
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, key, plan] {
-        if (resource_ != reply)
-            return;
-        resource_.clear();
+    resource_.track(reply, this, [this, key, plan](QNetworkReply* completed) {
         status_ = plan ? "plan_unavailable" : "region_unavailable";
-        const auto bytes = reply->isOpen() ? reply->readAll() : QByteArray{};
-        if (plan && success(*reply, "image/png") && bytes.startsWith(QByteArray::fromHex("89504e470d0a1a0a"))) {
+        const auto bytes = completed->isOpen() ? completed->readAll() : QByteArray{};
+        if (plan && success(*completed, "image/png") &&
+            bytes.startsWith(QByteArray::fromHex("89504e470d0a1a0a"))) {
             asset_ = "data:image/png;base64," + QString::fromLatin1(bytes.toBase64());
-        } else if (!plan && success(*reply, "application/json")) {
+        } else if (!plan && success(*completed, "application/json")) {
             const auto style = QJsonDocument::fromJson(bytes).object();
             const auto source = style["sources"].toObject()["region"].toObject();
             const auto urls = source["tiles"].toArray();

@@ -83,6 +83,8 @@ ColumnLayout {
             onActivated: form.point = currentValue
         }
         KitSegmentedControl {
+            vertical: form.width < Tokens.scaled(275)
+            width: Math.min(parent.width, implicitWidth)
             objectName: "placementMode"
             label: qsTr("Edit camera")
             compact: true
@@ -229,11 +231,16 @@ ColumnLayout {
         enabled: !!form.scene.current.id && !!form.point && (form.aiming ? form.currentCamera && direction.acceptable && angle.acceptable && (!form.genericPan || (scale.acceptable && scale.value !== 0)) && (!form.reference.ptz || !tele.text || tele.acceptable) : east.acceptable && north.acceptable && !form.marker?.source_plan_id)
         onClicked: form.aiming ? form.saveView() : form.manager.place(form.floor ? form.scene.current.id : "", form.point, east.value, north.value)
     }
-    RowLayout {
+    GridLayout {
+        columns: width >= Tokens.scaled(460) ? 3 : 1
+        rowSpacing: Tokens.space1
+        columnSpacing: Tokens.space2
         visible: !!form.marker && form.scene.supportsNeighbors
         Layout.fillWidth: true
         KitChoice {
             id: neighborDirection
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
             objectName: "neighborDirection"
             label: qsTr("Frame direction")
             symbol: "chevron-up"
