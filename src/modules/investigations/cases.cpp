@@ -10,6 +10,8 @@
 #include "archive/manifest.hpp"
 #include "storage/postgresql/configuration_snapshot.hpp"
 
+#include <algorithm>
+
 namespace bacuri::vms::control::investigations
 {
 void case_configuration(postgresql::ConfigurationSnapshot& snapshot)
@@ -67,8 +69,8 @@ void case_recipients(const Request& req, Response& res, const Sessions& sessions
 {
     allow(req, res, {http::verb::post});
     postgresql::Database db;
-    db.exec("BEGIN ISOLATION LEVEL REPEATABLE READ");
     auto user = sessions.authenticate(db, req, true).user;
+    db.exec("BEGIN ISOLATION LEVEL REPEATABLE READ");
     access::site_role(db, site, user, access::RoleLock::read);
     auto body = object_body(req, {"materials"});
     if (!body.contains("materials") || !body.at("materials").is_array() || body.at("materials").size() > 32)
@@ -206,8 +208,26 @@ void investigation(const Request& req, Response& res, const Sessions& sessions, 
         if (rows.size() && visible_cases.empty())
             throw Failure{ErrorCode::not_found};
         update.materials = body.at("materials").get<std::vector<CaseMaterialInput>>();
-        const auto revision = save_case(db, site, user, role, std::move(update),
-                                        visible_cases.empty() ? nullptr : &visible_cases.front().file);
+        const auto* previous = visible_cases.empty() ? nullptr : &visible_cases.front().file;
+        std::string revision;
+        try {
+            revision = save_case(db, site, user, role, std::move(update), previous);
+        } catch (const Failure& failure) {
+            if (previous && failure.error == ErrorCode::forbidden && !previous->materials.empty()) {
+                const auto missing_protection =
+                    std::ranges::find_if(previous->materials, [&](const auto& material) {
+                        const auto span = material_window(material.interval);
+                        return !access::allowed(db, site, user, material.point_id, "protect", "",
+                                                std::to_string(span.start), std::to_string(span.end));
+                    });
+                if (missing_protection != previous->materials.end()) {
+                    db.exec("ROLLBACK");
+                    events::record_case_denial(db, site, missing_protection->point_id, user, id,
+                                               previous->revision);
+                }
+            }
+            throw;
+        }
         respond(res, {{"id", id}, {"revision", revision}});
     }
     db.exec("COMMIT");

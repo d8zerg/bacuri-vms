@@ -88,9 +88,19 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Accessible.role: Accessible.StatusBar
                 text: player.error || (player.status === "verifying" ? qsTr("Verifying export…")
-                    : player.status === "verified" ? qsTr("Signature verified") + " · " + player.point : "")
+                    : player.status === "verified" ? qsTr("Signature verified") + " · " + (player.caseNumber || player.point) : "")
                 color: player.error ? Tokens.danger : Tokens.ink
             }
+        }
+        KitChoice {
+            objectName: "offlineCaseMaterial"
+            Layout.fillWidth: true
+            visible: !!player.caseNumber
+            label: qsTr("Case material")
+            symbol: "clipboard-list"
+            model: player.materials.map((item, index) => ({text: item.point + " · " + win.utc(item.start), value: index}))
+            currentIndex: player.material
+            onActivated: player.selectMaterial(currentIndex)
         }
         Rectangle {
             Layout.fillHeight: true
@@ -148,6 +158,29 @@ ApplicationWindow {
                 text: player.status === "verified" ? win.utc(timeline.pressed ? timeline.value : player.position) : ""
             }
             KitLabel { text: player.codec === "h265" ? "H.265" : player.codec === "h264" ? "H.264" : "" }
+            KitButton {
+                objectName: "offlineSound"
+                visible: !!player.presentation.audio || player.sound
+                text: player.sound ? qsTr("Mute export sound") : qsTr("Play export sound")
+                checked: player.sound
+                symbol: "headphones"
+                onClicked: player.setSound(!player.sound)
+            }
+        }
+        KitLabel {
+            Layout.fillWidth: true
+            visible: !!player.caseNumber && !!player.presentation.node
+            text: qsTr("Recording node %1 · Camera %2").arg(player.presentation.node || "").arg(player.presentation.device || "")
+            textFormat: Text.PlainText
+            secondary: true
+        }
+        KitLabel {
+            Layout.fillWidth: true
+            visible: !!player.caseNumber && !!player.presentation.node
+            text: qsTr("Masks: %1").arg(player.presentation.maskCount || 0) + " · " +
+                (player.presentation.audio ? qsTr("Signed sound %1 - %2").arg(win.utc(player.presentation.audioBegin))
+                    .arg(win.utc(player.presentation.audioEnd)) : qsTr("No sound in this period"))
+            secondary: true
         }
     }
 }

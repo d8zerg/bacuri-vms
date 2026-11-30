@@ -323,8 +323,12 @@ void VideoStream::build(bool hardware)
                             ? QStringLiteral("videoconvert ! video/x-raw,format=RGBA ! "
                                              "fakesink name=sink sync=true")
                             : QStringLiteral("glupload ! glcolorconvert ! qml6glsink name=sink sync=true");
-    const auto description =
+    auto description =
         QStringLiteral("%1 ! %2 name=decoder%3 ! %4").arg(source, decoder_name(hardware), limits, output);
+    if (!options_.archivePcm.isEmpty())
+        description += QStringLiteral(" appsrc name=verified_audio format=time caps=audio/x-raw,format=S16LE,"
+                                      "layout=interleaved,rate=8000,channels=1 ! queue ! audioconvert ! "
+                                      "audioresample ! pulsesink sync=true");
     GError* failure{};
     pipeline_ = gst_parse_launch(description.toUtf8().constData(), &failure);
     if (failure != nullptr) {
@@ -340,6 +344,20 @@ void VideoStream::build(bool hardware)
         const auto path = QFile::encodeName(options_.source);
         g_object_set(file, "location", path.constData(), nullptr);
         gst_object_unref(file);
+    }
+    if (auto* audio = gst_bin_get_by_name(GST_BIN(pipeline_), "verified_audio")) {
+        const auto size = gsize(options_.archivePcm.size());
+        auto* buffer = gst_buffer_new_allocate(nullptr, size, nullptr);
+        gst_buffer_fill(buffer, 0, options_.archivePcm.constData(), size);
+        GST_BUFFER_PTS(buffer) = GstClockTime(options_.archivePcmStartUs) * GST_USECOND;
+        GST_BUFFER_DURATION(buffer) = gst_util_uint64_scale(size / 2, GST_SECOND, 8000);
+        const auto queued = gst_app_src_push_buffer(GST_APP_SRC(audio), buffer);
+        const auto ended = gst_app_src_end_of_stream(GST_APP_SRC(audio));
+        gst_object_unref(audio);
+        if (queued != GST_FLOW_OK || ended != GST_FLOW_OK) {
+            std::scoped_lock lock{mutex_};
+            error_ = QStringLiteral("Cannot queue export audio");
+        }
     }
     if (wallGl)
         configureWallContext(pipeline_);

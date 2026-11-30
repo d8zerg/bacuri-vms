@@ -11,6 +11,7 @@
 #include <fstream>
 #include <set>
 #include <span>
+#include <string_view>
 
 namespace bacuri::vms::archive
 {
@@ -35,6 +36,27 @@ std::string read_text(const std::filesystem::path& p, std::size_t limit)
     f.exceptions(std::ios::badbit);
     require(f.is_open());
     return {std::istreambuf_iterator<char>{f}, {}};
+}
+
+void verify_wave(const std::filesystem::path& path, std::int64_t size)
+{
+    using Pcm = domain::ArchiveSound;
+    std::ifstream in(path, std::ios::binary);
+    std::array<unsigned char, 44> header{};
+    require(bool(in.read(reinterpret_cast<char*>(header.data()), header.size())));
+    const auto tag = [&](std::size_t offset, std::string_view name) {
+        return std::string_view(reinterpret_cast<const char*>(header.data() + offset), name.size()) == name;
+    };
+    const auto little = [&](std::size_t offset, unsigned count) {
+        std::uint32_t value{};
+        for (unsigned i = 0; i < count; ++i)
+            value |= std::uint32_t(header.at(offset + i)) << (i * 8);
+        return value;
+    };
+    require(tag(0, "RIFF") && little(4, 4) == size - 8 && tag(8, "WAVEfmt ") && little(16, 4) == 16 &&
+            little(20, 2) == 1 && little(22, 2) == 1 && little(24, 4) == Pcm::sample_rate &&
+            little(28, 4) == Pcm::sample_rate * Pcm::bytes_per_sample && little(32, 2) == Pcm::bytes_per_sample &&
+            little(34, 2) == 16 && tag(36, "data") && little(40, 4) == size - 44);
 }
 } // namespace
 MediaDigest file_digest(const std::filesystem::path& path)
@@ -139,6 +161,7 @@ VerifiedEvidence verify_directory(const std::filesystem::path& dir, const Truste
                 const auto d = file_digest(dir / name);
                 require(audio.at("sha256") == d.sha256 && audio.at("size_bytes") == d.bytes &&
                         d.bytes == 44 + Pcm::bytes_per_sample * ((ae - ab) / Pcm::sample_period_us));
+                verify_wave(dir / name, d.bytes);
                 files.insert(name);
             }
         }

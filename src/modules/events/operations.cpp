@@ -37,6 +37,7 @@ Json audit_details(const FragmentExportAudit& e)
 Json audit_details(const CaseExportAudit& e)
 {
     return {{"case", e.case_id},
+            {"id", e.id},
             {"revision", e.revision},
             {"mode", e.mode},
             {"interval", {{"start", e.start}, {"end", e.end}}}};
@@ -98,5 +99,13 @@ void record_export(postgresql::Database& db, const std::string& site, const std:
             "export_details) "
             "VALUES($1,$2,$3,nullif($4,'')::uuid,'user','export',$5,$6,$7::jsonb)",
             {site, point, user, alert, outcome, reason, encode_audit(details)});
+}
+void record_case_denial(postgresql::QuerySession& db, const std::string& site, const std::string& point,
+                        const std::string& user, const std::string& id, const std::string& revision)
+{
+    const Json details{{"case", id}, {"revision", revision}};
+    db.exec("INSERT INTO bacuri_events.alert_audit(site_id,point_id,initiator_id,actor_kind,action,outcome,reason,"
+            "details) VALUES($1,$2,$3,'user','case_change','denied','forbidden',$4::jsonb)",
+            {site, point, user, details.dump()});
 }
 } // namespace bacuri::vms::control::events

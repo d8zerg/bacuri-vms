@@ -1426,6 +1426,8 @@
     </context>
     <context>
         <name>AlertLabels</name>
+        <message><source>Archive protection</source><translation>Защита архива</translation></message>
+        <message><source>Investigation case</source><translation>Дело расследования</translation></message>
         <message><source>New</source><translation>Новая</translation></message>
         <message><source>In progress</source><translation>В работе</translation></message>
         <message><source>Closed</source><translation>Закрыта</translation></message>
@@ -1612,6 +1614,7 @@
     </context>
     <context>
         <name>InvestigationPage</name>
+        <message><source>Investigation cases</source><translation>Дела расследований</translation></message>
         <message><source>Export selected cameras</source><translation>Экспорт выбранных камер</translation></message>
         <message><source>Choose a destination folder</source><translation>Выберите папку назначения</translation></message>
         <message><source>Enter a UTC interval of up to one hour.</source><translation>Укажите интервал UTC длительностью до часа.</translation></message>
@@ -1635,6 +1638,13 @@
     </context>
     <context>
         <name>OfflineExportWindow</name>
+        <message><source>Case material</source><translation>Материал дела</translation></message>
+        <message><source>Masks: %1</source><translation>Масок: %1</translation></message>
+        <message><source>Mute export sound</source><translation>Выключить звук комплекта</translation></message>
+        <message><source>No sound in this period</source><translation>В этом периоде нет звука</translation></message>
+        <message><source>Play export sound</source><translation>Включить звук комплекта</translation></message>
+        <message><source>Recording node %1 · Camera %2</source><translation>Узел записи %1 · Камера %2</translation></message>
+        <message><source>Signed sound %1 - %2</source><translation>Звуковая дорожка %1 - %2</translation></message>
         <message><source>Offline export viewer</source><translation>Автономный просмотр экспорта</translation></message>
         <message><source>Open export package</source><translation>Открыть комплект экспорта</translation></message>
         <message><source>Export packages (*.tar)</source><translation>Комплекты экспорта (*.tar)</translation></message>
@@ -1707,5 +1717,54 @@
         <message><source>Camera unavailable</source><translation>Камера недоступна</translation></message>
         <message><source>Connecting…</source><translation>Подключение…</translation></message>
         <message><source>Open camera</source><translation>Открыть камеру</translation></message>
+    </context>
+    <context>
+        <name>CaseEditor</name>
+        <message><source>Add bookmark</source><translation>Добавить закладку</translation></message>
+        <message><source>Add selected intervals</source><translation>Добавить выбранные интервалы</translation></message>
+        <message><source>Assignee</source><translation>Ответственный</translation></message>
+        <message><source>Bookmark name</source><translation>Название закладки</translation></message>
+        <message><source>Bookmark time (UTC)</source><translation>Время закладки (UTC)</translation></message>
+        <message><source>Case</source><translation>Дело</translation></message>
+        <message><source>Case number</source><translation>Номер дела</translation></message>
+        <message><source>Checking archive…</source><translation>Проверка архива…</translation></message>
+        <message><source>Checking protection…</source><translation>Проверка защиты…</translation></message>
+        <message><source>Close</source><translation>Закрыть</translation></message>
+        <message><source>Derivative copy</source><translation>Производная копия</translation></message>
+        <message><source>Export case</source><translation>Экспортировать дело</translation></message>
+        <message><source>Export mode</source><translation>Вариант выдачи</translation></message>
+        <message><source>Export packages (*.tar)</source><translation>Комплекты экспорта (*.tar)</translation></message>
+        <message><source>Include permitted sound</source><translation>Включить разрешённый звук</translation></message>
+        <message><source>Investigation case</source><translation>Дело расследования</translation></message>
+        <message><source>Masks: %1 · %2</source><translation>Масок: %1 · %2</translation></message>
+        <message><source>New case</source><translation>Новое дело</translation></message>
+        <message><source>Notes</source><translation>Примечание</translation></message>
+        <message><source>Open recording</source><translation>Открыть запись</translation></message>
+        <message><source>Original</source><translation>Оригинал</translation></message>
+        <message><source>Protect until (UTC)</source><translation>Защита до (UTC)</translation></message>
+        <message><source>Protection active</source><translation>Защита действует</translation></message>
+        <message><source>Protection expired</source><translation>Срок защиты истёк</translation></message>
+        <message><source>Protection pending save</source><translation>Защита после сохранения</translation></message>
+        <message><source>Protection reason</source><translation>Основание защиты</translation></message>
+        <message><source>Protection status unavailable</source><translation>Статус защиты недоступен</translation></message>
+        <message><source>Recording available</source><translation>Запись доступна</translation></message>
+        <message><source>Recording node %1 · Camera %2</source><translation>Узел записи %1 · Камера %2</translation></message>
+        <message><source>Recording partially available</source><translation>Запись доступна частично</translation></message>
+        <message><source>Recording unavailable</source><translation>Запись недоступна</translation></message>
+        <message><source>Release reason</source><translation>Основание выдачи</translation></message>
+        <message><source>Remove bookmark</source><translation>Удалить закладку</translation></message>
+        <message><source>Remove material</source><translation>Убрать материал</translation></message>
+        <message><source>Save case</source><translation>Сохранить дело</translation></message>
+        <message><source>Save signed case package</source><translation>Сохранить подписанный комплект дела</translation></message>
+        <message><source>Sound available</source><translation>Звук доступен</translation></message>
+        <message><source>Sound unavailable</source><translation>Звук недоступен</translation></message>
+        <message><source>No release mode is available.</source><translation>Доступных вариантов выдачи нет.</translation></message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::InvestigationCases</name>
+        <message><source>Case saved.</source><translation>Дело сохранено.</translation></message>
+        <message><source>Enter a bookmark name and a UTC time within the material.</source><translation>Укажите название закладки и время UTC внутри интервала.</translation></message>
+        <message><source>Enter the case number, assignee, protection reason and future UTC expiry.</source><translation>Укажите номер дела, ответственного, основание и будущий срок защиты в UTC.</translation></message>
+        <message><source>Save the case before exporting its materials.</source><translation>Сохраните дело перед выдачей материалов.</translation></message>
     </context>
 </TS>

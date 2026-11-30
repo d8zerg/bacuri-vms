@@ -47,12 +47,14 @@ struct FragmentExportAudit {
     bool audio{};
 };
 struct CaseExportAudit {
-    std::string case_id, revision, mode, start, end;
+    std::string case_id, revision, mode, start, end, id;
 };
 using ExportAudit = std::variant<FragmentExportAudit, CaseExportAudit>;
 void record_recording_change(postgresql::QuerySession& db, const std::string& site, const std::string& point,
                              const std::string& user, const std::string& action, const std::string& change,
                              const RecordingChange& details = {});
+void record_case_denial(postgresql::QuerySession& db, const std::string& site, const std::string& point,
+                        const std::string& user, const std::string& id, const std::string& revision);
 void record_export(postgresql::Database&, const std::string& site, const std::string& point,
                    const std::string& user, const std::string& alert, const std::string& outcome,
                    const std::string& reason, const ExportAudit& details);

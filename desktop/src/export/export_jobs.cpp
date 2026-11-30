@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
@@ -28,8 +29,6 @@ namespace bacuri::vms::client
 {
 namespace
 {
-// Selection contains at most 256 MiB of media plus the manifest, signature and tar padding.
-constexpr qint64 packageLimit = (256 + 4 + 1) * 1024 * 1024;
 constexpr int concurrentJobs = 2;
 constexpr int journalLimit = 8 * 1024 * 1024;
 QString stagingPrefix(const QString& id)
@@ -72,12 +71,30 @@ bool publish(QTemporaryFile& file, const QString& path)
 bool matchesDigest(const QString& path, const QString& expected)
 {
     const QFileInfo info(path);
-    if (expected.size() != 64 || info.isSymLink() || !info.isFile() || info.size() > packageLimit)
+    if (expected.size() != 64 || info.isSymLink() || !info.isFile() || info.size() > caseTarLimit)
         return false;
     QFile file(path);
     QCryptographicHash digest(QCryptographicHash::Sha256);
     return file.open(QIODevice::ReadOnly) && digest.addData(&file) &&
            digest.result().toHex() == expected.toLatin1();
+}
+
+bool validCaseRelease(const QString& id, const QJsonObject& release, const QJsonArray& materials)
+{
+    static const QRegularExpression revision(R"(\A[1-9][0-9]{0,18}\z)");
+    const auto mode = release.value("mode").toString();
+    const auto reason = release.value("reason").toString().trimmed().toUtf8();
+    if (!validMediaId(id) || materials.isEmpty() || materials.size() > 32 ||
+        (mode != "original" && mode != "derivative") || reason.isEmpty() || reason.size() > 512 ||
+        !release.value("audio").isBool() || !revision.match(release.value("revision").toString()).hasMatch())
+        return false;
+    for (const auto& material : materials) {
+        const auto row = material.toObject();
+        const auto from = micros(row.value("start").toString()), to = micros(row.value("end").toString());
+        if (!validMediaId(row.value("point_id").toString()) || !from || !to || *to <= *from)
+            return false;
+    }
+    return true;
 }
 } // namespace
 ExportJobs::ExportJobs(SiteAccess* workspace) : QObject(workspace), workspace_(workspace)
@@ -163,10 +180,15 @@ bool ExportJobs::restore(const QString& owner)
             j->digest = entry.value("digest").toString();
             j->error = entry.value("error").toString();
             j->revision = entry.value("revision").toVariant();
+            j->caseId = entry.value("caseId").toString();
+            j->release = entry.value("release").toObject();
+            j->pointRevisions = entry.value("pointRevisions").toObject();
+            j->materials = entry.value("materials").toArray();
             const auto first = micros(j->start), last = micros(j->end);
             const QUuid id(j->id);
             if (id.isNull() || id.toString(QUuid::WithoutBraces) != j->id || ids.contains(j->id) ||
-                !first || !last || *last <= *first || *last - *first > 3600000000LL ||
+                (j->caseId.isEmpty() ? (!first || !last || *last <= *first || *last - *first > 3600000000LL)
+                                     : !validCaseRelease(j->caseId, j->release, j->materials)) ||
                 !QDir::isAbsolutePath(j->path) || QFileInfo(j->path).fileName().isEmpty() ||
                 (!j->staging.isEmpty() &&
                  (QFileInfo(j->staging).absolutePath() != QFileInfo(j->path).absolutePath() ||
@@ -212,11 +234,26 @@ bool ExportJobs::save()
         return owner_.isEmpty() && storageError_.isEmpty();
     QJsonArray entries;
     for (const auto& j : std::as_const(jobs_))
-        entries.append(QJsonObject{{"id", j->id}, {"group", j->group}, {"site", j->site}, {"point", j->point},
-                                   {"pointName", j->name}, {"profile", j->profile}, {"alert", j->alert},
-                                   {"start", j->start}, {"end", j->end}, {"actualStart", j->actualStart},
-                                   {"actualEnd", j->actualEnd}, {"state", j->state}, {"path", j->path},
-                                   {"staging", j->staging}, {"digest", j->digest}, {"error", j->error},
+        entries.append(QJsonObject{{"id", j->id},
+                                   {"group", j->group},
+                                   {"site", j->site},
+                                   {"point", j->point},
+                                   {"pointName", j->name},
+                                   {"profile", j->profile},
+                                   {"alert", j->alert},
+                                   {"start", j->start},
+                                   {"end", j->end},
+                                   {"actualStart", j->actualStart},
+                                   {"actualEnd", j->actualEnd},
+                                   {"state", j->state},
+                                   {"path", j->path},
+                                   {"staging", j->staging},
+                                   {"digest", j->digest},
+                                   {"error", j->error},
+                                   {"caseId", j->caseId},
+                                   {"release", j->release},
+                                   {"pointRevisions", j->pointRevisions},
+                                   {"materials", j->materials},
                                    {"revision", QJsonValue::fromVariant(j->revision)}});
     const auto data = QJsonDocument(QJsonObject{{"version", 1}, {"paused", paused_}, {"jobs", entries}})
                           .toJson(QJsonDocument::Compact);
@@ -272,10 +309,19 @@ void ExportJobs::setPaused(bool paused)
 }
 bool ExportJobs::allowed(const Job& job) const
 {
+    if (!workspace_->signedIn() || workspace_->signingOut())
+        return false;
+    if (!job.caseId.isEmpty()) {
+        return !job.pointRevisions.isEmpty() && std::ranges::all_of(job.materials, [&](const auto& member) {
+            const auto id = member.toObject().value("point_id").toString();
+            const auto point = workspace_->point(id);
+            return point.value("site_id") == job.site && point.contains("access_revision") &&
+                   QJsonValue::fromVariant(point.value("access_revision")) == job.pointRevisions.value(id);
+        });
+    }
     const auto p = workspace_->point(job.point);
-    return workspace_->signedIn() && !workspace_->signingOut() && workspace_->profile(job.point) == job.profile &&
-           p.value("site_id") == job.site && p.value("can_export").toBool() &&
-           p.value("access_revision") == job.revision;
+    return workspace_->profile(job.point) == job.profile && p.value("site_id") == job.site &&
+           p.value("can_export").toBool() && p.value("access_revision") == job.revision;
 }
 bool ExportJobs::busy() const
 {
@@ -289,6 +335,7 @@ QVariantList ExportJobs::rows() const
     QVariantList result;
     for (const auto& j : jobs_)
         result.append(QVariantMap{{"id", j->id},
+                                  {"caseId", j->caseId},
                                   {"group", j->group},
                                   {"point", j->name},
                                   {"start", j->start},
@@ -351,6 +398,37 @@ QString ExportJobs::submitGroup(const QStringList& points, const QString& startT
         jobs.append(std::move(job));
     }
     return enqueue(jobs);
+}
+
+QString ExportJobs::submitCase(const QString& site, const QVariantMap& savedCase, const QString& mode,
+                               const QString& reason, bool audio, const QUrl& destination)
+{
+    auto job = std::make_shared<Job>();
+    job->id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    job->site = site;
+    job->caseId = savedCase.value("id").toString();
+    job->name = savedCase.value("number").toString();
+    job->release = {{"mode", mode},
+                    {"reason", reason.trimmed()},
+                    {"audio", audio},
+                    {"revision", savedCase.value("revision").toString()}};
+    for (const auto& value : savedCase.value("materials").toList()) {
+        const auto material = value.toMap(), interval = material.value("interval").toMap();
+        const auto point = material.value("point_id").toString();
+        job->materials.append(QJsonObject{{"point_id", point},
+                                          {"start", interval.value("start").toString()},
+                                          {"end", interval.value("end").toString()}});
+        job->pointRevisions.insert(point,
+                                   QJsonValue::fromVariant(workspace_->point(point).value("access_revision")));
+    }
+    if (!workspace_->ready() || !validCaseRelease(job->caseId, job->release, job->materials) || !allowed(*job))
+        return label("This action is unavailable.");
+    job->path = QDir::cleanPath(destination.toLocalFile());
+    if (!destination.isLocalFile() || !QDir::isAbsolutePath(job->path) ||
+        QFileInfo(job->path).fileName().isEmpty())
+        return label("Choose a destination file.");
+    job->state = "queued";
+    return enqueue({job});
 }
 
 QString ExportJobs::prepare(Job& job, const QString& point, const QString& startTime, const QString& endTime,
@@ -486,7 +564,8 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
         j->staging.clear();
         return;
     }
-    auto* reply = workspace_->pointRequest(j->point, "exports", {}, body);
+    auto* reply = j->caseId.isEmpty() ? workspace_->pointRequest(j->point, "exports", {}, body)
+                                      : workspace_->caseRequest(j->site, j->caseId, "export", j->release);
     if (!reply) {
         fail(label("This action is unavailable."));
         return;
@@ -503,10 +582,11 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
             return;
         }
         const auto size = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
+        const auto limit = j->caseId.isEmpty() ? fragmentTarLimit : caseTarLimit;
         while (reply->bytesAvailable() > 0) {
             const bool first = file->pos() == 0;
             const auto bytes = reply->read(64 * 1024);
-            if (size > packageLimit || file->pos() + bytes.size() > packageLimit)
+            if (size > limit || file->pos() + bytes.size() > limit)
                 j->error = label("The export exceeds the size limit.");
             else if (bytes.isEmpty() || file->write(bytes) != bytes.size())
                 j->error = writeFailure(*file);
@@ -546,8 +626,14 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
             size > 0 && file->pos() == size) {
             if (!flush(*file))
                 j->error = writeFailure(*file);
-            else if (auto bounds =
-                         recordedBounds(*file, j->site, j->point, j->alert, *micros(j->start), *micros(j->end))) {
+            else if (!j->caseId.isEmpty()) {
+                if (casePackageMatches(*file, j->site, j->caseId, j->release, j->materials)) {
+                    j->digest = QString::fromLatin1(digest->result().toHex());
+                    confirm(j, file);
+                    return;
+                }
+            } else if (auto bounds = recordedBounds(*file, j->site, j->point, j->alert, *micros(j->start),
+                                                    *micros(j->end))) {
                 j->actualStart = bounds->start;
                 j->actualEnd = bounds->end;
                 j->digest = QString::fromLatin1(digest->result().toHex());
@@ -560,6 +646,38 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
 }
 
 void ExportJobs::confirm(const std::shared_ptr<Job>& j, const std::shared_ptr<QTemporaryFile>& file)
+{
+    if (j->caseId.isEmpty()) {
+        confirmPoints(j, file);
+        return;
+    }
+    auto* reply = workspace_->caseRequest(j->site, j->caseId, "options");
+    if (!reply) {
+        finish(j, file, label("This action is unavailable."));
+        return;
+    }
+    j->reply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, j, file, reply] {
+        reply->deleteLater();
+        if (j->state != "running" || reply->error() != QNetworkReply::NoError) {
+            finish(j, file, workspace_->actionFailure(reply));
+            return;
+        }
+        const auto current = QJsonDocument::fromJson(reply->readAll()).object();
+        if (current.value("revision") != j->release.value("revision")) {
+            finish(j, file, workspace_->describeError("revision_conflict"));
+            return;
+        }
+        if (!current.value(j->release.value("mode").toString()).toBool() ||
+            (j->release.value("audio").toBool() && !current.value("audio").toBool())) {
+            finish(j, file, workspace_->describeError("forbidden"));
+            return;
+        }
+        confirmPoints(j, file);
+    });
+}
+
+void ExportJobs::confirmPoints(const std::shared_ptr<Job>& j, const std::shared_ptr<QTemporaryFile>& file)
 {
     // Qt can already have buffered the last bytes when the site revokes the original grant.
     auto* reply = workspace_->listPoints(j->site);
@@ -575,11 +693,16 @@ void ExportJobs::confirm(const std::shared_ptr<Job>& j, const std::shared_ptr<QT
             return;
         }
         const auto points = QJsonDocument::fromJson(reply->readAll()).array();
-        const bool permitted = std::ranges::any_of(points, [&](const QJsonValue& value) {
-            const auto point = value.toObject();
-            return point.value("id") == j->point && point.value("can_export").toBool() &&
-                   point.value("access_revision").toVariant() == j->revision;
-        });
+        const auto granted = [&](const QString& id, const QJsonValue& revision) {
+            return std::ranges::any_of(points, [&](const auto& value) {
+                const auto point = value.toObject();
+                return point.value("id") == id && (!j->caseId.isEmpty() || point.value("can_export").toBool()) &&
+                       point.value("access_revision") == revision;
+            });
+        };
+        bool permitted = j->caseId.isEmpty() ? granted(j->point, QJsonValue::fromVariant(j->revision)) : true;
+        for (auto it = j->pointRevisions.constBegin(); permitted && it != j->pointRevisions.constEnd(); ++it)
+            permitted = granted(it.key(), it.value());
         if (!permitted || !allowed(*j)) {
             finish(j, file, workspace_->describeError("forbidden"));
         } else if (j->state == "running" && !save()) {

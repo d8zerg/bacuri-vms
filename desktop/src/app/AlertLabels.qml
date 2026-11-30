@@ -10,7 +10,8 @@ QtObject {
                  delegate:qsTr("Issue delegation"),revoke:qsTr("Revoke delegation"),export:qsTr("Export"),
                  camera_control:qsTr("Camera control"),recording_policy:qsTr("Recording policy"),
                  manual_recording:qsTr("Manual recording"),recording_storage:qsTr("Archive storage"),
-                 node_acceleration:qsTr("Node acceleration")})[a] || a || ""
+                 node_acceleration:qsTr("Node acceleration"),archive_hold:qsTr("Archive protection"),
+                 case_change:qsTr("Investigation case")})[a] || a || ""
     }
     function outcome(s) {
         return ({applied:qsTr("Applied"),denied:qsTr("Denied"),conflict:qsTr("Conflict"),

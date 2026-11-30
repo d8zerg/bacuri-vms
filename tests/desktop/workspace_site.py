@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 site_id = "00000000-0000-4000-8000-000000000001"
 point = "00000000-0000-4000-8000-000000000003"
 comparison_point = "00000000-0000-4000-8000-000000000009"
+sample_case = "00000000-0000-4000-8000-000000000072"
 density_points = [f"00000000-0000-4000-8000-{100+i:012d}" for i in range(16)]
 camera_path = f"/api/v1/sites/{site_id}/cameras"
 layout_path = f"/api/v1/sites/{site_id}/monitor-layouts"
@@ -318,7 +319,9 @@ class Site(BaseHTTPRequestHandler):
             return self.respond(200, {"cursor": "1", "items": [{"id": "alarm", "point_id":point, "observed_at": "2026-01-02T12:00:00Z"},
                                               {"id": "forbidden-alarm", "point_id": "hidden", "observed_at": "2026-01-02T12:00:00Z"}]})
         if self.path == f"/api/v1/sites/{site_id}/investigations":
-            return self.respond(200, [{"id": "case", "number": "CASE-72", "notes": "Gate inspection", "materials": []}])
+            return self.respond(200, [{"id": sample_case, "number": "CASE-72", "notes": "Gate inspection", "materials": []}])
+        if self.path == f"/api/v1/sites/{site_id}/investigations/{sample_case}":
+            return self.respond(200, {"id": sample_case, "number": "CASE-72", "notes": "Gate inspection", "materials": []})
         if self.path == f"/api/v1/sites/{second_site}/investigations":
             return self.respond(403, {"code": "forbidden"})
         compare = (files / "comparison").exists()

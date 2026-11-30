@@ -379,6 +379,8 @@ export const ru = {
   "acceleration.thumbnail": "Миниатюры",
   "alert.events.node_acceleration": "Ускорение узла",
   "alert.events.recording_storage": "Хранение архива",
+  "alert.events.archive_hold": "Защита архива",
+  "alert.events.case_change": "Дело расследования",
   "alert.events.camera_control": "Управление камерой",
   "alert.outcomes.applied": "Выполнено",
   "alert.outcomes.dispatched": "Отправка команды",

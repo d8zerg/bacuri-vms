@@ -353,6 +353,20 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Site'}
       - {name: caseId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+    get:
+      operationId: getInvestigationExportOptions
+      description: Return the allowed release modes and the archive sources, masks and available sound for the current case revision.
+      responses:
+        default: {$ref: '#/components/responses/RequestFailure'}
+        '200':
+          description: Release options for the authenticated operator.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CaseExportOptions'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
     post:
       operationId: exportInvestigation
       parameters:
@@ -3793,6 +3807,37 @@ components:
         reason: {type: string}
         audio: {type: boolean}
         revision: {$ref: '#/components/schemas/Revision'}
+    CaseExportOptions:
+      type: object
+      additionalProperties: false
+      required: [revision, original, derivative, audio, materials]
+      properties:
+        revision: {$ref: '#/components/schemas/Revision'}
+        original: {type: boolean}
+        derivative: {type: boolean}
+        audio: {type: boolean}
+        materials:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [point_id, available, sources, masks, audio]
+            properties:
+              point_id: {$ref: '#/components/schemas/Id'}
+              available: {type: boolean}
+              audio: {type: boolean}
+              masks: {type: array, items: {$ref: '#/components/schemas/MotionRegion'}}
+              sources:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [node_id, device_id, channel_id, codec]
+                  properties:
+                    node_id: {$ref: '#/components/schemas/Id'}
+                    device_id: {$ref: '#/components/schemas/Id'}
+                    channel_id: {$ref: '#/components/schemas/Id'}
+                    codec: {type: string}
     SearchEvent:
       type: object
       additionalProperties: false
@@ -4304,17 +4349,31 @@ components:
         initiator_id: { $ref: '#/components/schemas/Id' }
         initiator: { type: string }
         export:
-          type: object
-          required: [id, interval]
-          properties:
-            id: { $ref: '#/components/schemas/Id' }
-            interval: { $ref: '#/components/schemas/UtcInterval' }
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, interval]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                interval: { $ref: '#/components/schemas/UtcInterval' }
+                mode: {enum: [selection, original, derivative]}
+                audio: {type: boolean}
+                reason: {type: string}
+            - type: object
+              additionalProperties: false
+              required: [case, revision, mode, interval]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                case: { $ref: '#/components/schemas/Id' }
+                revision: { $ref: '#/components/schemas/Revision' }
+                mode: {enum: [original, derivative]}
+                interval: { $ref: '#/components/schemas/UtcInterval' }
         actor_kind: { enum: [user, service] }
         delegation_id: { type: [string, 'null'], format: uuid }
         service: { type: [string, 'null'] }
         delegated_action: { enum: [claim, record_result, close, null] }
         expires_at: { type: [string, 'null'], format: date-time }
-        action: { enum: [claim, record_result, close, delegate, revoke, export, camera_control, recording_policy, manual_recording, recording_storage, node_acceleration] }
+        action: { enum: [claim, record_result, close, delegate, revoke, export, camera_control, recording_policy, manual_recording, recording_storage, node_acceleration, archive_hold, case_change] }
         outcome: { enum: [applied, denied, conflict, dispatched, unknown, rejected] }
         reason: { type: string }
         owner: { type: [string, 'null'] }

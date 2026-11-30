@@ -10,8 +10,10 @@ ColumnLayout {
     required property Workspace workspace
     property var initialPoints: []
     property string initialTime
+    property var initialInterval: ({})
     signal exportRequested(string point, var interval)
     signal exportQueued()
+    signal casesRequested(string site, var cameras, var interval, string at)
     property string site
     property var selected: []
     property var cameras: []
@@ -36,6 +38,10 @@ ColumnLayout {
     }
     function initialize() {
         refreshSite()
+        if (initialInterval.start) {
+            openMaterial(initialPoints[0], initialInterval, initialTime)
+            return
+        }
         const at = Date.parse(initialTime)
         const now = isFinite(at) ? at + 30000 : Date.now()
         from.text = new Date(now - (isFinite(at) ? 60000 : 300000)).toISOString()
@@ -44,6 +50,19 @@ ColumnLayout {
             search()
     }
     Component.onCompleted: initialize()
+
+    function openMaterial(point, interval, at) {
+        if (!point || workspace.points.lookup(point).site_id !== site) {
+            site = workspace.points.lookup(point).site_id || ""
+            siteChoice.currentIndex = workspace.siteIds.indexOf(site)
+            scene.attach(workspace, site)
+        }
+        selected = [point]
+        from.text = interval.start
+        until.text = interval.end
+        initialTime = at
+        search()
+    }
 
     function setCameras(ids) {
         selected = ids
@@ -59,7 +78,8 @@ ColumnLayout {
         comparisonClock.playing = false
         error = ""
         drawingRegion = false
-        query = {interval: {start: new Date(left).toISOString(), end: new Date(right).toISOString()},
+        query = {interval: {start: from.text.endsWith("Z") ? from.text : new Date(left).toISOString(),
+                            end: until.text.endsWith("Z") ? until.text : new Date(right).toISOString()},
                  motion: motion.checked}
         if (plan.currentValue) query.plan = plan.currentValue
         if (metadata.text.trim()) query.event_query = metadata.text.trim()
@@ -214,6 +234,15 @@ ColumnLayout {
                 exportFolder.interval = page.query.interval
                 exportFolder.open()
             }
+        }
+        KitButton {
+            objectName: "investigationCasesButton"
+            text: qsTr("Investigation cases")
+            symbol: "clipboard-list"
+            display: AbstractButton.TextBesideIcon
+            enabled: !!page.site
+            onClicked: page.casesRequested(page.site, page.cameras, page.query.interval || {},
+                page.hasSearch ? new Date(comparisonClock.position).toISOString() : "")
         }
     }
 

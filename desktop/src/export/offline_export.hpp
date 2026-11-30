@@ -6,6 +6,7 @@
 #include <QString>
 #include <QTimer>
 #include <QUrl>
+#include <QVariantList>
 #include <memory>
 
 class QQuickItem;
@@ -29,6 +30,11 @@ class OfflineExport : public QObject
     Q_PROPERTY(bool frame READ frame NOTIFY changed FINAL)
     Q_PROPERTY(bool playing READ playing NOTIFY changed FINAL)
     Q_PROPERTY(bool nextAvailable READ nextAvailable NOTIFY changed FINAL)
+    Q_PROPERTY(QString caseNumber READ caseNumber NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList materials READ materials NOTIFY changed FINAL)
+    Q_PROPERTY(int material READ material NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantMap presentation READ presentation NOTIFY changed FINAL)
+    Q_PROPERTY(bool sound READ sound NOTIFY changed FINAL)
   public:
     explicit OfflineExport(QObject* parent = nullptr);
     ~OfflineExport() override;
@@ -38,6 +44,8 @@ class OfflineExport : public QObject
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void next();
     Q_INVOKABLE void stop();
+    Q_INVOKABLE void selectMaterial(int index);
+    Q_INVOKABLE void setSound(bool enabled);
     QString status() const { return status_; }
     QString error() const { return error_; }
     QString point() const;
@@ -49,6 +57,17 @@ class OfflineExport : public QObject
     bool frame() const { return frame_; }
     bool playing() const { return playing_; }
     bool nextAvailable() const;
+    QString caseNumber() const;
+    QVariantList materials() const;
+    int material() const
+    {
+        return material_;
+    }
+    QVariantMap presentation() const;
+    bool sound() const
+    {
+        return sound_;
+    }
   signals:
     void changed();
   private:
@@ -66,7 +85,8 @@ class OfflineExport : public QObject
     QElapsedTimer loading_;
     QString status_, error_;
     qsizetype period_{-1};
+    int material_{};
     qint64 positionUs_{};
-    bool surfaceReady_{}, frame_{}, playing_{}, forceSoftware_{};
+    bool surfaceReady_{}, frame_{}, playing_{}, forceSoftware_{}, sound_{};
 };
 }

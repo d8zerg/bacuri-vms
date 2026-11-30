@@ -31,6 +31,7 @@ class Workspace : public SiteAccess
     Q_PROPERTY(QString address READ address NOTIFY changed FINAL)
     Q_PROPERTY(QString serverLabel READ serverLabel NOTIFY changed FINAL)
     Q_PROPERTY(QString username READ username NOTIFY changed FINAL)
+    Q_PROPERTY(QString userId READ userId NOTIFY changed FINAL)
     Q_PROPERTY(QString cause READ cause NOTIFY changed FINAL)
     Q_PROPERTY(QString failureMessage READ failureText NOTIFY messageChanged FINAL)
     Q_PROPERTY(bacuri::vms::client::PointModel* points READ points CONSTANT FINAL)
@@ -54,6 +55,10 @@ class Workspace : public SiteAccess
     const SignInOptions& siteOptions() const { return options_; }
     QString serverLabel() const { return options_.site.authority(); }
     QString username() const { return session_.username; }
+    QString userId() const
+    {
+        return session_.user_id;
+    }
     QString cause() const
     {
         return cause_;
@@ -129,6 +134,8 @@ class Workspace : public SiteAccess
     Q_INVOKABLE QString adminNode(const QString& site) const;
     QNetworkReply* inventoryRequest(const QString& site, const QString& path, const QByteArray& method,
                                     const QJsonObject& body = {}, const QByteArray& condition = {}) override;
+    QNetworkReply* caseRequest(const QString& site, const QString& id, const QByteArray& action,
+                               const QJsonObject& body = {}) override;
     QVariantMap siteRole(const QString& pointId) const;
     void publishKeymap(const QString& pointId, const QVariantMap& overrides);
     QString profileForSite(const QString& site) const;
@@ -141,6 +148,7 @@ class Workspace : public SiteAccess
     QTimeZone timeZone(const QString& pointId) const override;
     static QString errorMessage(const QString& code);
     virtual void loadCommandObjects();
+    void setCaseIndex(const QString& site, const QVariantList& cases);
     QNetworkReply* readMedia(const QString& session, const QString& part = {}) override;
     void releaseMedia(const QString& session) override;
     QNetworkReply* offerMedia(const QString& session, const QByteArray& sdp) override;

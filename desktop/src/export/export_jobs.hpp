@@ -1,5 +1,6 @@
 #pragma once
 #include "commands/window_context.hpp"
+#include <QJsonArray>
 #include <QNetworkReply>
 #include <QPointer>
 #include <QUrl>
@@ -33,6 +34,8 @@ class ExportJobs final : public QObject
                                const QUrl& destination, const QString& alert);
     Q_INVOKABLE QString submitGroup(const QStringList& points, const QString& start, const QString& end,
                                     const QUrl& directory);
+    Q_INVOKABLE QString submitCase(const QString& site, const QVariantMap& savedCase, const QString& mode,
+                                   const QString& reason, bool audio, const QUrl& destination);
     bool paused() const { return paused_; }
     void setPaused(bool paused);
     QString storageError() const { return storageError_; }
@@ -49,6 +52,9 @@ class ExportJobs final : public QObject
         QString id, group, site, point, name, profile, alert, start, end, actualStart, actualEnd, state, path,
             error, staging, digest;
         QVariant revision;
+        QString caseId;
+        QJsonObject release, pointRevisions;
+        QJsonArray materials;
         qint64 received{}, total{-1};
         QPointer<QNetworkReply> reply;
     };
@@ -63,6 +69,7 @@ class ExportJobs final : public QObject
     void finish(const std::shared_ptr<Job>& job, const std::shared_ptr<QTemporaryFile>& file,
                 const QString& error);
     void confirm(const std::shared_ptr<Job>& job, const std::shared_ptr<QTemporaryFile>& file);
+    void confirmPoints(const std::shared_ptr<Job>& job, const std::shared_ptr<QTemporaryFile>& file);
     void next();
     void start(const std::shared_ptr<Job>& job);
     SiteAccess* workspace_;

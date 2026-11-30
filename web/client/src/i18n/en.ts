@@ -369,6 +369,8 @@ export const en = {
   "acceleration.thumbnail": "Thumbnails",
   "alert.events.node_acceleration": "Node acceleration",
   "alert.events.recording_storage": "Archive storage",
+  "alert.events.archive_hold": "Archive protection",
+  "alert.events.case_change": "Investigation case",
   "alert.events.camera_control": "Camera control",
   "alert.outcomes.applied": "Done",
   "alert.outcomes.dispatched": "Command sent",

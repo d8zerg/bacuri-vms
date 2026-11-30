@@ -40,6 +40,8 @@ const events = {
   recording_policy: "alert.events.recording_policy",
   manual_recording: "alert.events.manual_recording",
   recording_storage: "alert.events.recording_storage",
+  archive_hold: "alert.events.archive_hold",
+  case_change: "alert.events.case_change",
   node_acceleration: "alert.events.node_acceleration",
   camera_control: "alert.events.camera_control",
 } as const satisfies Record<string, MessageKey>;
@@ -253,7 +255,13 @@ function Entries({
                 {e.export && (
                   <>
                     <dt>{t("alert.package")}</dt>
-                    <dd>{e.export.id}</dd>
+                    <dd>
+                      {"case" in e.export
+                        ? [e.export.case, e.export.id]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : e.export.id}
+                    </dd>
                     <dt>{t("alert.interval")}</dt>
                     <dd>
                       {formatUtc(e.export.interval.start)} -{" "}

@@ -107,6 +107,25 @@ QNetworkReply* Workspace::mapRequest(const QString& site, const QString& path)
     return sendSiteRequest(site, path.isEmpty() ? "maps" : "maps/" + path, "GET", {}, {}, {});
 }
 
+QNetworkReply* Workspace::caseRequest(const QString& site, const QString& id, const QByteArray& action,
+                                      const QJsonObject& body)
+{
+    if (!ready() || !signedIn() || !alertSites().contains(site) || (!id.isEmpty() && !validMediaId(id)))
+        return nullptr;
+    const auto path = id.isEmpty() ? QStringLiteral("investigations") : "investigations/" + id;
+    if (action == "read" || (action == "save" && !id.isEmpty()))
+        return sendSiteRequest(site, path, action == "read" ? "GET" : "PUT", body, {}, {});
+    if (action == "recipients" && id.isEmpty())
+        return sendSiteRequest(site, "investigation-assignees", "POST", body, {}, {});
+    if (action == "options" && !id.isEmpty())
+        return sendSiteRequest(site, path + "/exports", "GET", {}, {}, {});
+    if (action != "export" || id.isEmpty())
+        return nullptr;
+    auto req = request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/" + path + "/exports");
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    return network_.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+}
+
 QNetworkReply* Workspace::uploadMapChunk(const QString& site, const QString& source, qint64 offset,
                                          const QByteArray& bytes)
 {
@@ -527,16 +546,28 @@ void Workspace::loadCommandObjects()
                     }
                     return;
                 }
-                const auto rows = json.array();
-                for (const auto row : rows) {
-                    const auto entry = indexRow(site, kind, row.toObject());
-                    if (!entry.isEmpty())
-                        index_.upsert(entry);
-                }
-                emit commandObjectsChanged();
+                setCaseIndex(site, json.array().toVariantList());
             });
         }
     }
+}
+
+void Workspace::setCaseIndex(const QString& site, const QVariantList& cases)
+{
+    if (!ready() || !alertSites().contains(site))
+        return;
+    QStringList obsolete;
+    for (const auto& entry : index_.objects())
+        if (entry.kind == "case" && entry.site == site)
+            obsolete.append(entry.key);
+    for (const auto& key : obsolete)
+        index_.remove(key);
+    for (const auto& row : cases) {
+        const auto entry = indexRow(site, "case", QJsonObject::fromVariantMap(row.toMap()));
+        if (!entry.isEmpty())
+            index_.upsert(entry);
+    }
+    emit commandObjectsChanged();
 }
 
 QVariantMap Workspace::indexRow(const QString& site, const QString& kind, const QJsonObject& row) const

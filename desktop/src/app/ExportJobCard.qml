@@ -47,8 +47,9 @@ Rectangle {
             }
         }
         Detail { visible: !!card.job.group; text: qsTr("Export group %1").arg(card.job.group.slice(0, 8)); secondary: true }
-        Detail { text: card.job.actualStart ? qsTr("Recorded interval (UTC)") : qsTr("Requested interval (UTC)"); secondary: true }
+        Detail { visible: !card.job.caseId; text: card.job.actualStart ? qsTr("Recorded interval (UTC)") : qsTr("Requested interval (UTC)"); secondary: true }
         Detail {
+            visible: !card.job.caseId
             function stamp(value: string): string { return value.replace("T", " ").replace(/(?:\.0+)?Z$/, "").replace(/(\.\d*?[1-9])0+$/, "$1") }
             text: {
                 const a = stamp(card.job.actualStart || card.job.start), b = stamp(card.job.actualEnd || card.job.end)

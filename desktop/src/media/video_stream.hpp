@@ -43,6 +43,8 @@ struct StreamOptions {
     bool wallSoftware{};
     qint64 archiveBeginUs{};
     qint64 archiveEndUs{};
+    QByteArray archivePcm{};
+    qint64 archivePcmStartUs{};
 };
 
 // The hardware decoder of a codec on this station: NVDEC, then VA-API, or empty without one.

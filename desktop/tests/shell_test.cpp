@@ -14,6 +14,7 @@
 #include <QCryptographicHash>
 #include <QProcess>
 #include "app/window_group.hpp"
+#include "app/investigation_cases.hpp"
 #include "app/layout_editor.hpp"
 #include "app/wall_layout.hpp"
 #include "media/stream_group.hpp"
@@ -891,8 +892,8 @@ class ShellTest : public QObject
         QCOMPARE(nav->page(), Navigation::Layout);
         QCOMPARE(registry->layout().value("data").toMap().value("points").toList().size(), 2);
         registry->choose(find("CASE-72", "case/"));
-        QCOMPARE(panel->property("mode"), "case");
-        QCOMPARE(panel->property("data").toMap()["data"].toMap()["notes"], "Gate inspection");
+        auto* cases = window->findChild<InvestigationCases*>("investigationCases");
+        QVERIFY(cases && QTest::qWaitFor([&] { return cases->current().value("notes") == "Gate inspection"; }));
         const auto gestures = cameraGestures;
         QVERIFY(gestures.value("archive").toMap().value("stroke").toInt() > 0);
         QVERIFY(gestures.value("archive").toMap().value("menu").toInt() > 0);
@@ -2444,6 +2445,207 @@ class ShellTest : public QObject
             QCOMPARE(QFileInfo(first).lastModified().toMSecsSinceEpoch(), stamp.readAll().toLongLong());
         }
         QDesktopServices::unsetUrlHandler("https");
+    }
+
+    void investigationCases()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        const auto read = [&](const QString& name) {
+            QFile source(shared.filePath(name));
+            return source.open(QIODevice::ReadOnly) ? QString::fromUtf8(source.readAll()).trimmed() : QString{};
+        };
+        const auto put = [&](const QString& name, const QString& value) {
+            QSaveFile file(shared.filePath(name));
+            const auto bytes = value.toUtf8();
+            return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+        };
+        const QStringList points{read("point-first"), read("point-second")};
+        const auto origin = QDateTime::fromString(read("origin"), Qt::ISODateWithMs);
+        const auto stamp = [&](int ms) { return origin.addMSecs(ms).toString(Qt::ISODateWithMs); };
+        const QString address = "https://localhost:8443";
+        WindowGroup group({QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45}, false);
+        auto* window = group.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* site = window->property("workspace").value<Workspace*>();
+        auto* cases = window->findChild<InvestigationCases*>("investigationCases");
+        auto* editor = window->findChild<QObject*>("caseEditor");
+        auto* nav = window->property("navigation").value<Navigation*>();
+        auto* queue = site->exports();
+        QVERIFY(cases && editor && nav && origin.isValid() && !points.contains(QString{}));
+        const auto find = [&](const QString& name) { return item(window->contentItem(), name, true); };
+        const auto click = [&](const QString& name) {
+            auto* control = find(name);
+            return control && control->isEnabled() && QMetaObject::invokeMethod(control, "click");
+        };
+        const auto field = [&](const QString& name, const QString& value) {
+            auto* control = find(name);
+            return control && control->setProperty("text", value);
+        };
+        const auto open = [&] {
+            QVERIFY(QTest::qWaitFor(
+                [&] { return find("investigationCasesButton") && !editor->property("visible").toBool(); }));
+            QVERIFY(click("investigationCasesButton"));
+            QVERIFY2(QTest::qWaitFor([&] { return !cases->busy() && !cases->recipients().isEmpty(); }),
+                     qPrintable(cases->notice()));
+        };
+        const auto signIn = [&](const QString& who) {
+            site->signIn(address);
+            QVERIFY2(QTest::qWaitFor([&] { return site->ready() && site->username() == who; }, 30000),
+                     qPrintable(site->failureText()));
+        };
+        signIn("desk");
+        QVERIFY(!QTest::currentTestFailed());
+        window->setProperty("investigationPoints", points);
+        window->setProperty("investigationTime", stamp(400));
+        nav->push(Navigation::Investigation, {}, {{"id", "back"}, {"role", "control"}});
+        QVERIFY(QTest::qWaitFor([&] { return find("investigationStart") && find("investigationEnd"); }));
+        QVERIFY(field("investigationStart", stamp(200)) && field("investigationEnd", stamp(800)));
+        QVERIFY(click("investigationSearch"));
+        open();
+        QVERIFY(!QTest::currentTestFailed());
+        QCOMPARE(cases->materials().size(), 2);
+        cases->bookmark(0, stamp(400), "Vehicle at gate");
+        QVERIFY(field("caseNumber", "DESK-CASE") && field("caseNotes", "Compare both cameras"));
+        QVERIFY(field("caseProtection", "Initial protection"));
+        QVERIFY(click("saveInvestigationCase"));
+        const auto revision = [&] { return cases->current().value("revision").toString(); };
+        QVERIFY2(QTest::qWaitFor([&] { return revision() == "1" && !cases->busy(); }),
+                 qPrintable(cases->notice()));
+        const auto caseId = cases->current().value("id").toString();
+        QVERIFY(put("case-id", caseId));
+        cases->inspect(0);
+        QVERIFY(QTest::qWaitFor([&] {
+            const auto status = cases->materialStatus();
+            return status.value("hold") == "active" && status.value("archiveReady").toBool();
+        }));
+        QCOMPARE(cases->materialStatus().value("reason"), "Initial protection");
+        QVERIFY(window->grabWindow().save(
+            QDir(qEnvironmentVariable("BACURI_SHELL_REPORT")).filePath("case-editor.png")));
+
+        const auto release = [&](const QString& name, bool original, const QString& expected) {
+            auto* mode = find("caseReleaseMode");
+            auto* audio = find("caseReleaseAudio");
+            QVERIFY(mode && audio);
+            QVERIFY(mode->setProperty("currentIndex", original ? 1 : 0));
+            QVERIFY(audio->setProperty("checked", true));
+            QVERIFY(field("caseReleaseReason", "Recorded delivery reason"));
+            QVERIFY(field("caseExportDestination", shared.filePath(name)));
+            QVERIFY(click("queueCaseExport"));
+            QVERIFY2(QTest::qWaitFor(
+                         [&] {
+                             return !queue->busy() && !queue->rows().isEmpty() &&
+                                    queue->rows().last().toMap().value("path") == shared.filePath(name);
+                         },
+                         22000),
+                     qPrintable(editor->property("releaseError").toString() + " " +
+                                QString::fromUtf8(
+                                    QJsonDocument::fromVariant(queue->rows()).toJson(QJsonDocument::Compact))));
+            const auto row = queue->rows().last().toMap();
+            QVERIFY2(row.value("state") == expected, qPrintable(row.value("error").toString()));
+            QCOMPARE(shared.exists(name), expected == "complete");
+            auto* panel = window->findChild<QObject*>("commandPanel");
+            QVERIFY(panel && QMetaObject::invokeMethod(panel, "close"));
+        };
+        release("case-original.tar", true, "complete");
+        QVERIFY(!QTest::currentTestFailed());
+        open();
+        QVERIFY(!QTest::currentTestFailed());
+        cases->select(caseId);
+        QVERIFY(QTest::qWaitFor([&] { return revision() == "1" && !cases->busy(); }));
+        const auto recipients = cases->recipients();
+        const auto recipient = std::ranges::find_if(
+            recipients, [&](const auto& value) { return value.toMap().value("id") == read("recipient-id"); });
+        QVERIFY(recipient != recipients.end());
+        QVERIFY(find("caseAssignee")->setProperty("currentIndex", int(recipient - recipients.begin())));
+        QVERIFY(field("caseProtection", "Transfer protection"));
+        QVERIFY(click("saveInvestigationCase"));
+        QVERIFY2(QTest::qWaitFor(
+                     [&] { return !cases->busy() && cases->cases().isEmpty() && cases->current().isEmpty(); }),
+                 qPrintable(cases->notice()));
+        site->signOut();
+        QVERIFY(QTest::qWaitFor([&] { return site->state() == Workspace::Disconnected; }));
+        QVERIFY(put("recipient", "yes"));
+        signIn("recipient");
+        QVERIFY(!QTest::currentTestFailed());
+        if (nav->page() != Navigation::Investigation) {
+            window->setProperty("investigationPoints", points);
+            nav->push(Navigation::Investigation, {}, {{"id", "back"}, {"role", "control"}});
+        }
+        open();
+        QVERIFY(!QTest::currentTestFailed());
+        cases->select(caseId);
+        QVERIFY2(QTest::qWaitFor([&] { return revision() == "2" && !cases->busy(); }),
+                 qPrintable(cases->notice()));
+        QCOMPARE(cases->current().value("notes"), "Compare both cameras");
+        QCOMPARE(cases->materials().first().toMap().value("bookmarks").toList().first().toMap().value("at"),
+                 stamp(400));
+        QVERIFY(!cases->releaseOptions().value("original").toBool());
+        QVERIFY(cases->releaseOptions().value("derivative").toBool());
+        QVERIFY(queue
+                    ->submitCase(read("site-id"), cases->current(), "original", "Original permission audit", false,
+                                 QUrl::fromLocalFile(shared.filePath("case-denied.tar")))
+                    .isEmpty());
+        QVERIFY(QTest::qWaitFor(
+            [&] { return !queue->busy() && queue->rows().last().toMap().value("state") == "failed"; }));
+        QVERIFY(!shared.exists("case-denied.tar"));
+        release("case-derivative.tar", false, "complete");
+        QVERIFY(!QTest::currentTestFailed());
+        open();
+        QVERIFY(!QTest::currentTestFailed());
+        cases->select(caseId);
+        QVERIFY(QTest::qWaitFor([&] { return revision() == "2" && !cases->busy(); }));
+        cases->removeMaterial(0);
+        QVERIFY(QTest::qWaitFor([&] { return !cases->busy() && cases->materials().size() == 1; }));
+        QVERIFY(field("caseProtection", "Release overlapping material"));
+        QVERIFY(click("saveInvestigationCase"));
+        QVERIFY2(QTest::qWaitFor([&] { return revision() == "3" && !cases->busy(); }),
+                 qPrintable(cases->notice()));
+    }
+
+    void offlineInvestigation()
+    {
+        const QDir files(qEnvironmentVariable("BACURI_CASE_EXPORT_FILES"));
+        const QDir report(qEnvironmentVariable("BACURI_SHELL_REPORT"));
+        const auto local = [&](const QString& name) { return QUrl::fromLocalFile(files.filePath(name)); };
+        WindowGroup group({}, false);
+        group.engine()
+            .singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences")
+            ->setLanguage("ru");
+        const auto key = local("trusted-key.json");
+        auto* window = group.openExport(local("case-original.tar"), key);
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* player = window->findChild<OfflineExport*>("offlineExportPlayer");
+        QVERIFY(player);
+        const auto ready = [&] {
+            QVERIFY2(QTest::qWaitFor([&] { return player->frame() || !player->error().isEmpty(); }, 22000),
+                     qPrintable(player->status()));
+            QVERIFY2(player->frame(), qPrintable(player->error()));
+        };
+        ready();
+        QVERIFY(!QTest::currentTestFailed());
+        QCOMPARE(player->caseNumber(), "DESK-CASE");
+        QCOMPARE(player->materials().size(), 2);
+        QCOMPARE(player->codec(), "h265");
+        QVERIFY(player->presentation().value("audio").toBool());
+        player->selectMaterial(1);
+        ready();
+        QVERIFY(!QTest::currentTestFailed());
+        QCOMPARE(player->codec(), "h264");
+        const auto derivative = local("case-derivative.tar");
+        window->setProperty("bundle", derivative);
+        player->open(derivative, key);
+        ready();
+        QVERIFY(!QTest::currentTestFailed());
+        QCOMPARE(player->presentation().value("maskCount").toInt(), 1);
+        QVERIFY(player->presentation().value("audio").toBool());
+        player->setSound(true);
+        ready();
+        QVERIFY(!QTest::currentTestFailed());
+        player->toggle();
+        QVERIFY(QTest::qWaitFor([&] { return player->position() >= player->begin() + 200; }));
+        QVERIFY(player->error().isEmpty());
+        QVERIFY(window->grabWindow().save(report.filePath("case-offline.png")));
+        window->close();
     }
 
     void exportEpisode()

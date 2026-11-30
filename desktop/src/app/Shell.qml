@@ -15,12 +15,24 @@ ApplicationWindow {
     readonly property bool working: nav.page === Navigation.Point || nav.page === Navigation.Layout
     property var investigationPoints: []
     property string investigationTime
+    property var investigationInterval: ({})
     function openInvestigation() {
+        investigationInterval = ({})
         investigationPoints = nav.page === Navigation.Layout ? (commands.layout.data?.points || []).filter(id => !!id)
             : nav.page === Navigation.Point ? [nav.pointId] : []
         investigationTime = playerView.archive && playerView.stamp ? playerView.stamp.toISOString() : ""
         nav.push(Navigation.Investigation, "", currentFocusTarget())
         backButton.forceActiveFocus()
+    }
+    function openCaseRecording(point, interval, at) {
+        if (nav.page === Navigation.Investigation && investigation.item) {
+            investigation.item.openMaterial(point, interval, at)
+            return
+        }
+        investigationPoints = [point]
+        investigationInterval = interval
+        investigationTime = at
+        nav.push(Navigation.Investigation, "", currentFocusTarget())
     }
     readonly property bool wide: width >= Tokens.scaled(800)
     property int cameraPanePreference: -1
@@ -200,6 +212,13 @@ ApplicationWindow {
         onInspectPoint: id => win.previewStream.open(win.workspace, id, true)
         onClosed: Qt.callLater(() => { if (!panel.visible) win.previewStream.close(); })
     }
+    CaseEditor {
+        id: caseEditor
+        objectName: "caseEditor"
+        workspace: win.workspace
+        onRecordingRequested: (point, interval, at) => win.openCaseRecording(point, interval, at)
+        onReleaseQueued: panel.show("exports", {})
+    }
     WallEditorPanel {
         id: wallEditor
         workspace: win.workspace
@@ -228,7 +247,12 @@ ApplicationWindow {
         }
         onTool: (kind, data) => {
             if (radial.visible || radial.tracking) radial.hideMenu();
-            panel.show(kind, data);
+            if (kind === "case") {
+                panel.close()
+                caseEditor.show(data.site, data.id, [], {}, "")
+            } else {
+                panel.show(kind, data)
+            }
         }
         onResultsChanged: if (panel.visible && panel.searching) panel.refresh(true)
         onActionError: (message, article, cause) => {
@@ -702,8 +726,10 @@ ApplicationWindow {
             workspace: win.workspace
             initialPoints: win.investigationPoints
             initialTime: win.investigationTime
+            initialInterval: win.investigationInterval
             onExportRequested: (point, interval) => win.exportEpisode(point, interval, "")
             onExportQueued: panel.show("exports", {})
+            onCasesRequested: (site, cameras, interval, at) => caseEditor.show(site, "", cameras, interval, at)
         }
     }
     ScrollView {

@@ -374,6 +374,14 @@ In "Synchronized archive", select the cameras and the UTC interval, run the sear
 
 The queue is saved on this workstation and restored when you sign in to the same account on the same server. You can pause the queue, cancel a job or retry it while export permission is active. The client requests interrupted packages again and checks access before saving. If a destination file already exists, the client preserves it and reports a job failure.
 
+### Desktop investigation cases
+
+In "Synchronized archive", search the cameras and UTC interval, then open "Investigation cases". A new case includes the selected intervals. To add these intervals to an existing case, select it and choose "Add selected intervals". Select a material to check recording availability and protection or add a bookmark within the interval. Open a saved material or bookmark to return to the recording.
+
+Enter the case number, assignee, notes, protection reason and expiry. The assignee list contains users with access to the selected intervals. After transfer, the recipient can open the case. Removing a material and saving releases its hold in the current case. Other active holds continue to protect the recording.
+
+A saved case shows the recording sources, masks, sound availability and permitted release modes. Choose the original or derivative copy, enter a release reason and include permitted sound if needed. "Export case" adds one signed TAR to the export queue.
+
 ### Offline verification
 
 The administrator passes the public site key to the recipient in advance over a trusted channel. Get the key with the command
@@ -383,6 +391,8 @@ docker compose exec -T core /opt/bacuri/bacuri-vms-core export-public-key > trus
 ```
 
 Choose "Offline export viewer" from the desktop window menu or open a completed package from the queue. Select the TAR file and the trusted site key, then choose "Verify and open". After verification, play H.264 or H.265 video on the UTC timeline. Playback pauses at a gap. Use the next-period control to continue.
+
+For a case package, select a material. The viewer shows the current fragment's source, the mask count and the bounds of the signed sound track. Enable sound in the viewer to play it within the verified interval.
 
 To open the viewer without connecting to a site, pass the package and key at startup.
 

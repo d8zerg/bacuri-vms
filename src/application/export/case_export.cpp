@@ -5,14 +5,102 @@
 #include "modules/investigations/cases.hpp"
 #include "modules/events/operations.hpp"
 #include "archive/evidence.hpp"
+#include "domain/image_region_json.hpp"
+#include "modules/access/operations.hpp"
+#include "modules/recordings/operations.hpp"
+
+#include <set>
+#include <tuple>
 
 namespace bacuri::vms::control
 {
+namespace
+{
+bool export_permitted(postgresql::Database& db, const std::string& site, const std::string& point,
+                      const std::string& user, Window interval, bool derivative)
+{
+    try {
+        access::export_permission(db, site, point, user, std::to_string(interval.start),
+                                  std::to_string(interval.end), derivative);
+        return true;
+    } catch (const Failure& failure) {
+        if (failure.error != ErrorCode::forbidden)
+            throw;
+        return false;
+    }
+}
+
+Json case_options(postgresql::Database& db, const std::string& site, const std::string& user,
+                  const investigations::ExportCase& file)
+{
+    recordings::require_available(db, site);
+    bool original = true, derivative = true, audio_allowed = true, sound = false;
+    auto materials = Json::array();
+    for (const auto& item : file.materials) {
+        const Window interval{parse_utc(item.interval.start), parse_utc(item.interval.end)};
+        const auto begin = std::to_string(interval.start), end = std::to_string(interval.end);
+        const auto spans = recordings::manifests_for_export(db, site, item.point_id, begin, end, {});
+        const auto masks = access::export_regions(db, site, item.point_id);
+        const bool derivative_here =
+            !spans.empty() && export_permitted(db, site, item.point_id, user, interval, true);
+        const bool original_here =
+            !spans.empty() && export_permitted(db, site, item.point_id, user,
+                                               {std::min(interval.start, spans.front().begin_us()),
+                                                std::max(interval.end, spans.back().end_us())},
+                                               false);
+        const bool allowed_sound = access::allowed(db, site, user, item.point_id, "audio", "", begin, end);
+        bool recorded_sound = false;
+        auto sources = Json::array();
+        std::set<std::tuple<std::string, std::string, std::string, std::string>> seen;
+        for (const auto& span : spans) {
+            const auto& track = span.tracks.front();
+            const auto [it, added] = seen.emplace(span.recording_node.to_string(), span.device.to_string(),
+                                                  span.channel.to_string(), track.codec);
+            if (added) {
+                const auto& [node, camera, channel, codec] = *it;
+                sources.push_back(
+                    {{"node_id", node}, {"device_id", camera}, {"channel_id", channel}, {"codec", codec}});
+            }
+            if (span.audio) {
+                using Pcm = domain::ArchiveSound;
+                const auto audio_start = span.audio->start_us;
+                const auto audio_end =
+                    audio_start + span.audio->size_bytes / Pcm::bytes_per_sample * Pcm::sample_period_us;
+                if (std::max(interval.start, audio_start) < std::min(interval.end, audio_end))
+                    recorded_sound = true;
+            }
+        }
+        materials.push_back({{"point_id", item.point_id},
+                             {"available", !spans.empty()},
+                             {"sources", sources},
+                             {"masks", masks},
+                             {"audio", allowed_sound && recorded_sound}});
+        original &= original_here;
+        derivative &= derivative_here;
+        audio_allowed &= allowed_sound;
+        sound |= recorded_sound;
+    }
+    return {{"revision", file.revision},
+            {"original", original},
+            {"derivative", derivative},
+            {"audio", audio_allowed && sound},
+            {"materials", materials}};
+}
+} // namespace
+
 void export_case(const Request& req, Response& res, const Sessions& sessions, const Key& key,
                  const std::string& site, const std::string& id)
 {
-    allow(req, res, {http::verb::post});
+    allow(req, res, {http::verb::get, http::verb::post});
     postgresql::Database auth;
+    if (req.method() == http::verb::get) {
+        const auto user = sessions.authenticate(auth, req, false).user;
+        auth.exec("BEGIN ISOLATION LEVEL REPEATABLE READ");
+        const auto file = investigations::case_for_export(auth, site, id, user);
+        const auto options = case_options(auth, site, user, file);
+        auth.exec("COMMIT");
+        return respond(res, options);
+    }
     auto who = sessions.authenticate(auth, req, true);
     auto options = object_body(req, {"mode", "reason", "audio", "revision"});
     const auto reason = string_field(options, "reason", 512), mode = string_field(options, "mode", 16),
@@ -80,7 +168,8 @@ void export_case(const Request& req, Response& res, const Sessions& sessions, co
         throw Failure{ErrorCode::media_service_unavailable};
     for (const auto& item : file.materials)
         events::record_export(auth, site, item.point_id, who.user, "", "applied", reason,
-                              events::CaseExportAudit{id, revision, mode, item.interval.start, item.interval.end});
+                              events::CaseExportAudit{id, revision, mode, item.interval.start, item.interval.end,
+                                                      manifest.at("export_id").get<std::string>()});
     res.result(http::status::ok);
     res.set(http::field::content_type, "application/x-tar");
     res.set(http::field::content_disposition, "attachment; filename=\"bacuri-case-" + id + ".tar\"");

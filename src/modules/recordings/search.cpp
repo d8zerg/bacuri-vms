@@ -17,8 +17,8 @@ void search_index(const Request& req, Response& res, const Sessions& sessions, c
 {
     allow(req, res, {http::verb::post});
     postgresql::Database db;
-    db.exec("BEGIN ISOLATION LEVEL REPEATABLE READ");
     const auto user = sessions.authenticate(db, req, true).user;
+    db.exec("BEGIN ISOLATION LEVEL REPEATABLE READ");
     access::site_role(db, site, user, access::RoleLock::read);
     require_available(db, site);
     auto body = object_body(

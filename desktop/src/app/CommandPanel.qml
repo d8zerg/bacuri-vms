@@ -37,7 +37,7 @@ Popup {
     property string lastAnnouncement: ""
     readonly property bool searching: mode === "search"
     readonly property bool editing: ["archive", "export", "bookmark", "ptz", "layout"].includes(mode)
-    readonly property string title: searching ? registry.entries.palette.name : mode === "layout" ? qsTr("Apply layout") : mode === "intervals" ? qsTr("Recordings") : mode === "case" ? data.name || "" : registry.entries[mode]?.name || ""
+    readonly property string title: searching ? registry.entries.palette.name : mode === "layout" ? qsTr("Apply layout") : mode === "intervals" ? qsTr("Recordings") : registry.entries[mode]?.name || ""
     parent: Overlay.overlay
     required property real headerOffset
     required property bool allowDocking
@@ -367,15 +367,10 @@ Popup {
                 width: scroll.availableWidth
                 spacing: Tokens.space2
                 KitLabel {
-                    visible: !!panel.data.name && (!panel.sideTool || panel.mode === "export") && panel.mode !== "case"
+                    visible: !!panel.data.name && (!panel.sideTool || panel.mode === "export")
                     text: panel.data.name || ""
                     Layout.fillWidth: true
                     font.bold: true
-                }
-                KitLabel {
-                    visible: panel.mode === "case"
-                    Layout.fillWidth: true
-                    text: panel.data.data?.notes || qsTr("No notes.")
                 }
                 KitButton {
                     objectName: "exportQueuePause"
@@ -411,14 +406,6 @@ Popup {
                     onClicked: { panel.registry.publishKeymap(); panel.close(); }
                 }
                 KitLabel { visible: panel.mode === "exports" && !panel.workspace.exports.rows.length; text: qsTr("No export jobs") }
-                Repeater {
-                    model: panel.mode === "case" ? panel.data.data?.materials || [] : []
-                    KitLabel {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        text: [modelData.point_id, modelData.interval?.start, modelData.interval?.end].filter(Boolean).join(" · ")
-                    }
-                }
                 RowLayout {
                     visible: panel.mode === "intervals"
                     Layout.fillWidth: true

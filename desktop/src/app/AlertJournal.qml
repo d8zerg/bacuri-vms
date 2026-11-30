@@ -118,7 +118,8 @@ ColumnLayout {
                     Rectangle { Layout.fillWidth: true; implicitHeight: Tokens.lineThin; color: Tokens.line }
                     KitLabel { visible: row.hasTransition; Layout.fillWidth: true; textFormat: Text.PlainText; text: [AlertLabels.state(row.entry.from_state),AlertLabels.state(row.entry.to_state)].filter(Boolean).join(" -> ") }
                     KitLabel { visible: !!row.entry.service; Layout.fillWidth: true; textFormat: Text.PlainText; text: [row.entry.service,AlertLabels.action(row.entry.delegated_action),row.entry.expires_at && pane.workspace.alertTime(pane.site,row.entry.expires_at)].filter(Boolean).join(" · ") }
-                    KitLabel { visible: !!row.entry.export; Layout.fillWidth: true; textFormat: Text.PlainText; text: row.entry.export ? [AlertLabels.action("export"),row.entry.export.id,pane.workspace.alertTime(pane.site,row.entry.export.interval.start),pane.workspace.alertTime(pane.site,row.entry.export.interval.end)].join(" · ") : "" }
+                    KitLabel { visible: !!row.entry.export; Layout.fillWidth: true; textFormat: Text.PlainText; text: row.entry.export ? [AlertLabels.action("export"),row.entry.export.case,row.entry.export.id,pane.workspace.alertTime(pane.site,row.entry.export.interval.start),pane.workspace.alertTime(pane.site,row.entry.export.interval.end)].filter(Boolean).join(" · ") : "" }
+                    KitLabel { visible: !!row.entry.details?.case; Layout.fillWidth: true; textFormat: Text.PlainText; text: row.entry.details?.case || "" }
                     KitButton { objectName: "auditAlert-" + row.entry.id; visible: !!row.entry.alert_id; text: qsTr("Open alert"); onClicked: pane.openCard(row.entry.alert_id,this) }
                 }
             }

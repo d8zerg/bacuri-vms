@@ -34,6 +34,11 @@ elif [[ ${1:-} == export ]]; then
     test_case=exportEpisode
     services=(postgres)
     client_args=(--tmpfs /run/limited-export:size=1m,mode=1777 -e BACURI_EXPORT_DIRECTORY=/run/commission/downloads)
+elif [[ ${1:-} == cases ]]; then
+    scenario=desktop-cases
+    test_case=investigationCases
+    services=(postgres)
+    client_args=(-e BACURI_EXPORT_DIRECTORY=/run/commission)
 elif [[ ${1:-} == map-management ]]; then
     scenario=desktop-map-management
     test_case=manageMaps
