@@ -39,6 +39,7 @@ QString replyCause(const QNetworkReply& reply, const QJsonObject& problem)
 } // namespace
 Workspace::Workspace(SignInOptions options, QObject* parent) : SiteAccess{parent}, options_{std::move(options)}
 {
+    connect(this, &Workspace::leavingReady, &viewing_, &ViewingHistory::reset);
     accessPoll_.setInterval(3000);
     connect(&accessPoll_, &QTimer::timeout, this, [this] { readSession(true); });
     WindowCommands::registerCommands(registry_);
@@ -230,12 +231,12 @@ QString Workspace::profile(const QString& pointId) const
                           .toString();
     return profileForSite(site);
 }
-bool Workspace::supportsHandover(const QString& site) const
+bool Workspace::supportsCapability(const QString& site, const QString& capability) const
 {
     for (const auto& item : session_.site_roles) {
         const auto role = item.toObject();
         if (role.value("site_id") == site)
-            return role.value("capabilities").toArray().contains("shift_handover");
+            return role.value("capabilities").toArray().contains(capability);
     }
     return false;
 }

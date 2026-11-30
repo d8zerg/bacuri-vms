@@ -225,6 +225,79 @@ ApplicationWindow {
         onInspectPoint: id => win.previewStream.open(win.workspace, id, true)
         onClosed: Qt.callLater(() => { if (!panel.visible) win.previewStream.close(); })
     }
+    property bool leftWall: false
+    readonly property bool monitoringWall: workspace.state === Workspace.Ready && !!wallView.item
+        && nav.page === Navigation.Layout && active && visibility !== Window.Minimized && !workspace.viewing.paused
+    function syncMissedLayout() {
+        if (!wallView.item || nav.page !== Navigation.Layout || workspace.state !== Workspace.Ready) return
+        const wall = wallView.item
+        if (missed.layout(wall.temporary ? "temporary" : wall.site + "/" + wall.layout.id, wall.displayedCameras)) {
+            leftWall = true
+            if (monitoringWall) resumeReview.restart()
+        }
+    }
+    onMonitoringWallChanged: {
+        workspace.viewing.sample(win, [])
+        if (!monitoringWall && missed.available) leftWall = true
+        if (monitoringWall && leftWall) resumeReview.restart()
+    }
+    Timer {
+        id: resumeReview
+        interval: 200
+        onTriggered: {
+            if (!win.monitoringWall || !win.leftWall || missedPanel.visible || commands.modal) return
+            win.syncMissedLayout()
+            win.leftWall = false
+            missed.search(true)
+        }
+    }
+    Connections {
+        target: win.workspace
+        function onPointsChanged() { missed.accessChanged(); win.syncMissedLayout() }
+        function onLeavingReady() { missed.clear(); missedPanel.close(); win.leftWall = false }
+    }
+    Timer {
+        interval: 250
+        repeat: true
+        running: win.workspace.state === Workspace.Ready
+        onTriggered: {
+            let surfaces = []
+            if (nav.page === Navigation.Layout && wallView.item)
+                surfaces = wallView.item.liveSurfaces()
+            else if (nav.page === Navigation.Point && win.liveRequested && win.displayedStream?.ready
+                     && !win.displayedStream.stale && !archivePlayer.hasPicture)
+                surfaces = [playerView.surface]
+            const obstructions = []
+            if (surfaces.length) {
+                for (const item of win.Overlay.overlay.children)
+                    if (item.visible && item instanceof Control) obstructions.push(item)
+                for (const popup of [missedPanel, shiftPanel, caseEditor, monitorCard, wallEditor, windowMenu, panel]) {
+                    const visual = popup.visible && popup.contentItem?.parent
+                    if (visual && !obstructions.includes(visual)) obstructions.push(visual)
+                }
+                if (radial.visible) obstructions.push(radial)
+                if (win.cameraOverlay && side.visible) obstructions.push(side)
+            }
+            win.workspace.viewing.sample(win, surfaces, obstructions)
+        }
+    }
+    MissedSummary {
+        id: missed
+        objectName: "missedSummary"
+        workspace: win.workspace
+        onChanged: if (!available) missedPanel.close()
+        onPresent: if (win.monitoringWall && !commands.modal) missedPanel.open()
+    }
+    MissedPanel {
+        id: missedPanel
+        workspace: win.workspace
+        summary: missed
+        onRecordingRequested: (point, at) => {
+            if (!win.workspace.points.lookup(point).id) return
+            win.openPoint(point, false)
+            archivePlayer.openEventTime(win.workspace, point, at)
+        }
+    }
     function checkHandover() { shiftPanel.check() }
     ShiftPanel {
         id: shiftPanel
@@ -251,7 +324,7 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: shiftPanel.visible || monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
+        modal: missedPanel.visible || shiftPanel.visible || monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -1031,6 +1104,9 @@ ApplicationWindow {
                 layout: commands.layout
                 replacements: win.wallNeighbors[nav.currentId] || ({})
                 fullScreen: commands.playerFullScreen
+                onDisplayedCamerasChanged: Qt.callLater(win.syncMissedLayout)
+                Component.onCompleted: Qt.callLater(win.syncMissedLayout)
+                onReviewRequested: { win.syncMissedLayout(); missed.search(false); missedPanel.open() }
                 onReplaceCamera: (index, source, target) => {
                     const walls = Object.assign({}, win.wallNeighbors)
                     const slots = Object.assign({}, replacements)

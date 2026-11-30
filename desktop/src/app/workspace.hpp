@@ -6,6 +6,7 @@
 #include "app/palette_index.hpp"
 #include "export/export_jobs.hpp"
 #include "app/point_model.hpp"
+#include "app/viewing_history.hpp"
 
 #include <QQmlEngine>
 #include <QPointer>
@@ -26,6 +27,7 @@ class Workspace : public SiteAccess
     Q_PROPERTY(QStringList siteIds READ alertSites NOTIFY changed FINAL)
     Q_PROPERTY(QStringList alertSites READ alertSites NOTIFY changed FINAL)
     Q_PROPERTY(QStringList adminSites READ adminSites NOTIFY changed FINAL)
+    Q_PROPERTY(ViewingHistory* viewing READ viewing CONSTANT FINAL)
     Q_PROPERTY(ExportJobs* exports READ exports CONSTANT FINAL)
     Q_PROPERTY(State state READ state NOTIFY changed FINAL)
     Q_PROPERTY(QString address READ address NOTIFY changed FINAL)
@@ -106,6 +108,7 @@ class Workspace : public SiteAccess
     void loadLayouts(const QString& site, bool refresh = false);
     bool loadingLayouts() const { return !layoutReads_.isEmpty(); }
     QString failureText() const;
+    ViewingHistory* viewing() { return &viewing_; }
     ExportJobs* exports()
     {
         return &exports_;
@@ -138,7 +141,7 @@ class Workspace : public SiteAccess
                                const QJsonObject& body = {}) override;
     QVariantMap siteRole(const QString& pointId) const;
     void publishKeymap(const QString& pointId, const QVariantMap& overrides);
-    bool supportsHandover(const QString& site) const;
+    bool supportsCapability(const QString& site, const QString& capability) const;
     QString profileForSite(const QString& site) const;
     QString profile(const QString& pointId) const override;
     QString exportOwner() const override;
@@ -171,6 +174,7 @@ class Workspace : public SiteAccess
     void update(State state, const QString& cause = {});
 
   private:
+    ViewingHistory viewing_{this};
     PaletteIndex index_;
     CommandRegistry registry_{this};
     ExportJobs exports_{this};

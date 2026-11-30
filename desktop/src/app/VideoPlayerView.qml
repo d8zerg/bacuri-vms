@@ -51,6 +51,7 @@ Item {
     Item {
         id: media
         objectName: "mediaSurface"
+        readonly property string watchPoint: view.liveStream?.point || ""
         property string commandScope: "video"
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: Math.max(0, view.height - (view.showPanel ? bar.height : 0))

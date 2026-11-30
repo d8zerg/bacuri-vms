@@ -53,6 +53,7 @@ class ArchivePlayer : public QQuickItem
     }
     Q_INVOKABLE void open(QObject* site, const QString& point, const QVariantMap& interval);
     Q_INVOKABLE void openAt(QObject* site, const QString& point, const QVariantMap& interval, const QString& at);
+    Q_INVOKABLE void openEventTime(QObject* site, const QString& point, const QString& utc);
     Q_INVOKABLE void openAtTime(QObject* site, const QString& point, const QDateTime& at);
     Q_INVOKABLE void openSynchronized(QObject* site, const QString& point, const QVariantMap& interval,
                                       qint64 utcMs, double rate, bool playing, bool preview);
@@ -130,7 +131,7 @@ class ArchivePlayer : public QQuickItem
     qint64 synchronizedUs_{};
     qint64 partStartUs_{}, partEndUs_{};
     QDateTime position_;
-    QDateTime catalogAt_;
+    QString catalogAt_;
     ArchiveQuery catalog_;
     quint64 generation_{};
     State state_{Closed};

@@ -262,6 +262,11 @@ paths:
       - {$ref: '#/components/parameters/Site'}
     post:
       operationId: searchArchiveFrames
+      description: >-
+        Sites advertising archive_event_pages accept events_only for up to four points per hour.
+        This mode returns permitted camera events with linked alerts. Protected event metadata is
+        omitted. Continue a point with next_event as after_event, the same interval and that point
+        alone. Frame and activity search options apply to the regular mode.
       parameters:
         - {$ref: '#/components/parameters/Csrf'}
       requestBody:
@@ -3842,6 +3847,14 @@ components:
         top: {type: number, minimum: 0, maximum: 1}
         right: {type: number, minimum: 0, maximum: 1}
         bottom: {type: number, minimum: 0, maximum: 1}
+    ArchiveEventCursor:
+      type: object
+      additionalProperties: false
+      required: [at, source_id, id]
+      properties:
+        at: {$ref: '#/components/schemas/UtcTime'}
+        source_id: {$ref: '#/components/schemas/Id'}
+        id: {$ref: '#/components/schemas/Id'}
     ArchiveSearch:
       type: object
       additionalProperties: false
@@ -3849,6 +3862,8 @@ components:
       properties:
         plan: {$ref: '#/components/schemas/Id'}
         event_query: {type: string, maxLength: 128}
+        events_only: {type: boolean, description: Return camera events and linked alarms without reading frame or activity indexes.}
+        after_event: {$ref: '#/components/schemas/ArchiveEventCursor'}
         points: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/Id'}}
         interval: {$ref: '#/components/schemas/UtcInterval'}
         region: {$ref: '#/components/schemas/MotionRegion'}
@@ -3885,6 +3900,7 @@ components:
       additionalProperties: false
       required: [point_id, coverage, hits, frames, gaps, next]
       properties:
+        next_event: {$ref: '#/components/schemas/ArchiveEventCursor'}
         events: {type: array, items: {$ref: '#/components/schemas/SearchEvent'}}
         point_id: {$ref: '#/components/schemas/Id'}
         coverage: {type: array, items: {$ref: '#/components/schemas/IndexCoverage'}}

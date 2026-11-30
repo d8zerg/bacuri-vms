@@ -44,15 +44,15 @@ ArchivePlayer::ArchivePlayer(QQuickItem* parent) : QQuickItem(parent)
     connect(&catalog_, &ArchiveQuery::failed, this, [this](const QString& error) { stop(Unavailable, error); });
     connect(&catalog_, &ArchiveQuery::complete, this, [this](const QVariantList& rows) {
         const auto at = catalogAt_;
+        const auto stamp = micros(at);
         for (const auto& value : ArchiveQuery::playable(rows)) {
             const auto row = value.toMap();
             const auto span = row.value("interval").toMap();
             const auto start = micros(span.value("start").toString());
             const auto end = micros(span.value("end").toString());
-            const auto stamp = at.toMSecsSinceEpoch() * 1000;
-            if (row.value("state") == "recorded" && start && end && *start <= stamp && stamp < *end) {
+            if (row.value("state") == "recorded" && start && end && stamp && *start <= *stamp && *stamp < *end) {
                 const auto point = point_;
-                openAt(site_, point, span, at.toUTC().toString(Qt::ISODateWithMs));
+                openAt(site_, point, span, at);
                 return;
             }
         }
@@ -85,7 +85,7 @@ void ArchivePlayer::close()
 void ArchivePlayer::stop(State state, const QString& failure)
 {
     catalog_.cancel();
-    catalogAt_ = {};
+    catalogAt_.clear();
     failure_ = failure;
     ++generation_;
     disconnect(rights_);
@@ -167,15 +167,22 @@ void ArchivePlayer::openAt(QObject* site, const QString& point, const QVariantMa
 
 void ArchivePlayer::openAtTime(QObject* source, const QString& point, const QDateTime& at)
 {
+    openEventTime(source, point, at.toUTC().toString(Qt::ISODateWithMs));
+}
+
+void ArchivePlayer::openEventTime(QObject* source, const QString& point, const QString& utc)
+{
     close();
     site_ = qobject_cast<SiteAccess*>(source);
     point_ = point;
-    if (!at.isValid() || !site_ || !site_->ready() || !site_->sessionActions() || site_->point(point).isEmpty()) {
+    const auto instant = micros(utc);
+    if (!instant || !site_ || !site_->ready() || !site_->sessionActions() || site_->point(point).isEmpty()) {
         stop(Unavailable);
         return;
     }
     watchPoint();
-    catalogAt_ = at;
+    catalogAt_ = utc;
+    const auto at = QDateTime::fromMSecsSinceEpoch(*instant / 1000, QTimeZone::UTC);
     setState(Loading);
     catalog_.start(*site_, point_, at.addSecs(-60), at.addSecs(60));
 }

@@ -104,6 +104,9 @@ case "${2:-control}" in
         export BACURI_LISTEN=0.0.0.0 BACURI_ORIGIN="https://$(hostname -i | awk '{print $1}'):8443"
         python3 -B tests/desktop/map_management_site.py "$test_dir" ;;
     desktop-export) python3 -B tests/desktop/export_site.py "$test_dir" ;;
+    desktop-missed)
+        export BACURI_CAMERA_NETWORKS="127.0.0.0/8,::1/128"
+        python3 -B tests/desktop/missed_site.py "$test_dir" ;;
     desktop-shift) python3 -B tests/desktop/shift_site.py "$test_dir" ;;
     desktop-cases) python3 -B tests/desktop/cases_site.py "$test_dir" ;;
     desktop-maps)

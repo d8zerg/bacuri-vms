@@ -43,7 +43,7 @@ QVariantMap ShiftHandover::record() const
 {
     if (!workspace_ || !workspace_->ready() || !workspace_->alertSites().contains(site_))
         return {};
-    if (!workspace_->supportsHandover(site_)) {
+    if (!workspace_->supportsCapability(site_, "shift_handover")) {
         QVariantList items;
         for (const auto& item : workspace_->alertFeed(site_)) {
             const auto row = item.toMap();
@@ -79,7 +79,7 @@ QString ShiftHandover::accessRevision() const
 }
 void ShiftHandover::refreshAccess()
 {
-    if (!workspace_->ready() || !workspace_->supportsHandover(site_) || busy() || record_.isEmpty() ||
+    if (!workspace_->ready() || !workspace_->supportsCapability(site_, "shift_handover") || busy() || record_.isEmpty() ||
         revision_ == accessRevision())
         return;
     const auto id = record_.value("id").toString();
@@ -147,7 +147,7 @@ void ShiftHandover::check()
 {
     clear();
     for (const auto& site : workspace_->alertSites())
-        if (workspace_->supportsHandover(site))
+        if (workspace_->supportsCapability(site, "shift_handover"))
             remaining_.append(site);
     nextSite();
 }
@@ -172,7 +172,7 @@ void ShiftHandover::open(const QString& site, const QString& station, const QStr
         (!id.isEmpty() && (!validMediaId(id) || !validMediaId(station))))
         return;
     site_ = site;
-    if (!workspace_->supportsHandover(site)) {
+    if (!workspace_->supportsCapability(site, "shift_handover")) {
         workspace_->watchAlerts(site);
         emit changed();
         return;

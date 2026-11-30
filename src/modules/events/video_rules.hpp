@@ -31,6 +31,8 @@ RuleDecision evaluate_observation(postgresql::Database&, const std::string& site
                                   const std::string& observation, std::int64_t utc, bool local, bool device,
                                   const MotionAttributes& attributes);
 std::vector<VideoEvent> video_context(postgresql::QuerySession&, const std::string& site, const std::string& point,
-                                      std::int64_t begin, std::int64_t end, const std::string& query);
+                                      std::int64_t begin, std::int64_t end, const std::string& query,
+                                      const VideoEvent* after = nullptr, bool page = false,
+                                      bool alerts_only = false);
 } // namespace events
 } // namespace bacuri::vms::control

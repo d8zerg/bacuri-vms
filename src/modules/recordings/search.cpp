@@ -13,6 +13,64 @@
 
 namespace bacuri::vms::control::recordings
 {
+namespace
+{
+Json empty_track(const std::string& point)
+{
+    return {{"point_id", point},       {"coverage", Json::array()}, {"hits", Json::array()},
+            {"frames", Json::array()}, {"gaps", Json::array()},     {"next", nullptr}};
+}
+
+std::optional<Json> event_page(postgresql::Database& db, const std::string& site, const std::string& user,
+                               const std::string& point, Window span, const events::VideoEvent* after)
+{
+    using Range = std::pair<std::int64_t, std::int64_t>;
+    const bool full =
+        access::allowed(db, site, user, point, "view", "", std::to_string(span.start), std::to_string(span.end));
+    const auto ranges = full ? std::vector<Range>{{span.start, span.end}}
+                             : access::view_intervals(db, site, user, point, span.start, span.end);
+    if (ranges.empty())
+        return {};
+    auto row = empty_track(point);
+    auto& items = row["events"] = Json::array();
+    events::VideoEvent last;
+    for (auto [start, end] : ranges) {
+        if (after && end <= after->at)
+            continue;
+        // Archive and thumbnail privacy policies cover vendor metadata as well as images.
+        // Only already published alarm references are safe to return for these points.
+        const auto t = std::to_string(start);
+        const auto next = std::to_string(start + 1);
+        const bool restricted = !access::allowed(db, site, user, point, "view", "archive", t, next) ||
+                                !access::allowed(db, site, user, point, "view", "thumbnail", t, next);
+        auto page = events::video_context(db, site, point, start, end, "", after, true, restricted);
+        const auto capacity = 256 - items.size();
+        const bool more = page.size() > capacity;
+        if (more)
+            page.resize(capacity);
+        if (!page.empty()) {
+            last = page.back();
+            if (restricted) {
+                for (const auto& event : page)
+                    items.push_back({{"id", event.alert_id},
+                                     {"alert_id", event.alert_id},
+                                     {"at", utc_text(event.at)},
+                                     {"topic", "motion"},
+                                     {"source", ""},
+                                     {"rule_revision", "0"}});
+            } else {
+                auto records = events::video_events_json(db, site, point, page);
+                items.insert(items.end(), records.begin(), records.end());
+            }
+        }
+        if (more) {
+            row["next_event"] = {{"at", utc_text(last.at)}, {"source_id", last.source_id}, {"id", last.id}};
+            break;
+        }
+    }
+    return row;
+}
+} // namespace
 void search_index(const Request& req, Response& res, const Sessions& sessions, const std::string& site)
 {
     allow(req, res, {http::verb::post});
@@ -20,13 +78,33 @@ void search_index(const Request& req, Response& res, const Sessions& sessions, c
     const auto user = sessions.authenticate(db, req, true).user;
     db.exec("BEGIN ISOLATION LEVEL REPEATABLE READ");
     access::site_role(db, site, user, access::RoleLock::read);
-    require_available(db, site);
-    auto body = object_body(
-        req, {"points", "interval", "region", "threshold", "min_cells", "motion", "plan", "event_query"});
+    auto body = object_body(req, {"points", "interval", "region", "threshold", "min_cells", "motion", "plan",
+                                  "event_query", "events_only", "after_event"});
     if (!body.contains("points") || !body.at("points").is_array() || body.at("points").empty() ||
         body.at("points").size() > 4 || !body.contains("interval"))
         throw Failure{ErrorCode::invalid_request};
     const auto span = window(body.at("interval"));
+    if (body.contains("events_only") && !body.at("events_only").is_boolean())
+        throw Failure{ErrorCode::invalid_request};
+    const bool events_only = body.value("events_only", false);
+    if (!events_only)
+        require_available(db, site);
+    else if (body.contains("region") || body.contains("threshold") || body.contains("min_cells") ||
+             body.contains("motion") || body.contains("event_query"))
+        throw Failure{ErrorCode::invalid_request};
+    std::optional<events::VideoEvent> after;
+    if (body.contains("after_event")) {
+        const auto& cursor = body.at("after_event");
+        if (!events_only || body.at("points").size() != 1 || !cursor.is_object() || cursor.size() != 3)
+            throw Failure{ErrorCode::invalid_request};
+        after.emplace();
+        after->at = parse_utc(string_field(cursor, "at", 32));
+        after->source_id = string_field(cursor, "source_id", 36);
+        after->id = string_field(cursor, "id", 36);
+        if (!canonical_id(after->source_id) || !canonical_id(after->id) || after->at < span.start ||
+            after->at >= span.end)
+            throw Failure{ErrorCode::invalid_request};
+    }
     int threshold = 24, minimum = 1;
     bool motion = true;
     std::vector<archive::MotionArea> roi;
@@ -52,6 +130,13 @@ void search_index(const Request& req, Response& res, const Sessions& sessions, c
             !unique.insert(entry.get<std::string>()).second)
             throw Failure{ErrorCode::invalid_request};
         const std::string point = entry;
+        if (!plan.empty() && !point_on_plan(db, site, point, plan))
+            continue;
+        if (events_only) {
+            if (auto row = event_page(db, site, user, point, span, after ? &*after : nullptr))
+                result.push_back(std::move(*row));
+            continue;
+        }
         std::vector<archive::MotionArea> masks;
         bool permitted = true;
         for (const auto* surface : {"archive", "thumbnail"}) {
@@ -66,7 +151,7 @@ void search_index(const Request& req, Response& res, const Sessions& sessions, c
             }
             masks.insert(masks.end(), mask.begin(), mask.end());
         }
-        if (!permitted || (!plan.empty() && !point_on_plan(db, site, point, plan)))
+        if (!permitted)
             continue;
         auto contexts = masks.empty() ? events::video_context(db, site, point, span.start, span.end, event)
                                       : std::vector<events::VideoEvent>{};
@@ -76,8 +161,7 @@ void search_index(const Request& req, Response& res, const Sessions& sessions, c
                 anchors.push_back(item.at);
         }
 
-        Json row{{"point_id", point},       {"coverage", Json::array()}, {"hits", Json::array()},
-                 {"frames", Json::array()}, {"gaps", Json::array()},     {"next", nullptr}};
+        auto row = empty_track(point);
         // Limit a response by blocks, frames and previews. Continuation begins at the first omitted timestamp.
         auto blocks = indexed_blocks(db, site, point, span.start, span.end, 17);
         auto horizon = span.end;

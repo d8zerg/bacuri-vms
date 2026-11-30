@@ -17,6 +17,7 @@
 #include "app/investigation_cases.hpp"
 #include "app/layout_editor.hpp"
 #include "app/shift_handover.hpp"
+#include "app/missed_summary.hpp"
 #include "app/wall_layout.hpp"
 #include "media/stream_group.hpp"
 #include "media/graphics_probe.hpp"
@@ -3324,6 +3325,155 @@ class ShellTest : public QObject
             10000));
         QVERIFY(!item(root, "mapPointPanel", true));
         capture(window, "map-unavailable", "План этажа недоступен");
+    }
+
+    void missedEvents()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        auto read = [&](const QString& name) {
+            QFile f(shared.filePath(name));
+            return f.open(QFile::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString{};
+        };
+        auto write = [&](const QString& name, const QByteArray& value) {
+            QSaveFile f(shared.filePath(name));
+            return f.open(QFile::WriteOnly) && f.write(value) == value.size() && f.commit();
+        };
+        WindowGroup group(
+            {QUrl("https://localhost:8443"), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45},
+            false);
+        auto* window = group.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        group.engine()
+            .singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences")
+            ->setLanguage("ru");
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn("https://localhost:8443");
+        QVERIFY(QTest::qWaitFor([&] { return site->ready() && !site->monitorLayouts().isEmpty(); }, 30000));
+        const auto scope = site->alertSites().first(), point = read("point"), id = read("layout");
+        auto* summary = window->findChild<MissedSummary*>("missedSummary");
+        auto* panel = window->findChild<QObject*>("missedPanel");
+        QVERIFY(summary && panel);
+        const auto profile = site->profile(point);
+        const auto layout = QString::fromLatin1(
+            QCryptographicHash::hash((scope + "/" + id).toUtf8(), QCryptographicHash::Sha256).toHex());
+        const auto hourStart = QDateTime::currentMSecsSinceEpoch() - 3600000;
+        QCOMPARE(site->viewing()->begin(profile, layout, hourStart), hourStart);
+        QVERIFY(QMetaObject::invokeMethod(window, "presentWall", Q_ARG(QVariant, "layout/" + scope + "/" + id)));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto find = [&](const QString& id) { return item(window->contentItem(), id, true); };
+        auto click = [&](const QString& id) {
+            auto* button = find(id);
+            return button && QMetaObject::invokeMethod(button, "click");
+        };
+        QVERIFY(QTest::qWaitFor([&] { return summary->available(); }));
+        const auto started = QDateTime::currentMSecsSinceEpoch();
+        QVERIFY(click("wallMissedEvents"));
+        QVERIFY2(QTest::qWaitFor([&] { return !summary->busy() && summary->rows().size() == 16; }, 25000),
+                 qPrintable(summary->property("error").toString() + QString::number(summary->rows().size())));
+        const auto loadMs = QDateTime::currentMSecsSinceEpoch() - started;
+        QVERIFY(QTest::qWaitFor([&] { return panel->property("opened").toBool(); }));
+        auto* farTile = find("layoutVideo-15");
+        QVERIFY(farTile && QTest::qWaitFor([&] { return farTile->property("ready").toBool(); }, 30000));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return site->viewing()->seen(profile, point, QDateTime::currentMSecsSinceEpoch() - 500); },
+            10000));
+        QTest::qWait(900);
+        QVERIFY(!site->viewing()->seen(profile, read("other"), QDateTime::currentMSecsSinceEpoch() - 500));
+        capture(window, "missed-hour", "Событие камеры");
+        const auto alertRow = summary->rows().first().toMap();
+        QCOMPARE(alertRow.value("id").toString(), read("reference"));
+        QVERIFY(!alertRow.value("alert").toString().isEmpty());
+        QVERIFY(click("missedEvent-" + read("reference")));
+        auto* archive = window->findChild<ArchivePlayer*>("archivePlayer");
+        const auto at = QDateTime::fromString(read("at"), Qt::ISODateWithMs);
+        QVERIFY2(
+            QTest::qWaitFor(
+                [&] { return archive->playbackState() == ArchivePlayer::Paused && archive->position() == at; },
+                30000),
+            qPrintable(archive->position().toString(Qt::ISODateWithMs)));
+        QVERIFY(QMetaObject::invokeMethod(window, "back"));
+        QVERIFY(QTest::qWaitFor([&] { return panel->property("opened").toBool(); }, 10000));
+        QVERIFY(click("acknowledgeMissed"));
+        QVERIFY(QTest::qWaitFor([&] { return !panel->property("visible").toBool(); }));
+        auto* tile = find("layoutVideo-0");
+        QVERIFY(tile &&
+                QTest::qWaitFor(
+                    [&] { return tile->property("ready").toBool() && !tile->property("stale").toBool(); }, 35000));
+        const auto now = [] { return QDateTime::currentMSecsSinceEpoch(); };
+        QVERIFY2(QTest::qWaitFor([&] { return site->viewing()->seen(profile, point, now() - 500); }, 10000),
+                 "Live wall tile was not counted as seen");
+        const auto seen = now() - 500;
+        // Cover just the camera tile with another native window.
+        QQuickWindow cover;
+        const auto bounds = tile->mapRectToScene(tile->boundingRect()).toAlignedRect();
+        cover.setFlags(Qt::Tool | Qt::FramelessWindowHint);
+        cover.setTransientParent(window);
+        cover.setGeometry(QRect(window->mapToGlobal(bounds.topLeft()), bounds.size()));
+        cover.show();
+        cover.requestActivate();
+        QVERIFY(QTest::qWaitForWindowExposed(&cover));
+        QTest::qWait(800);
+        const auto covered = now();
+        QTest::qWait(450);
+        QVERIFY(!site->viewing()->seen(profile, point, covered));
+        cover.hide();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        window->showMinimized();
+        QTest::qWait(700);
+        const auto minimized = now();
+        QTest::qWait(450);
+        window->showNormal();
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QVERIFY(click("wallBreak"));
+        QVERIFY(site->viewing()->paused());
+        const auto paused = now();
+        QTest::qWait(450);
+        QVERIFY(click("wallBreak"));
+        QVERIFY(QMetaObject::invokeMethod(window, "openAlerts", Q_ARG(QVariant, scope),
+                                          Q_ARG(QVariant, alertRow.value("alert"))));
+        QVERIFY(QTest::qWaitFor([&] { return find("alertArchive"); }));
+        QTest::qWait(450);
+        const auto handling = now();
+        QTest::qWait(450);
+        QVERIFY(write("stamps", QJsonDocument(QJsonArray{seen, covered, minimized, paused, handling}).toJson()));
+        QVERIFY(QTest::qWaitFor([&] { return !read("event-ids").isEmpty(); }));
+        const auto ids = QJsonDocument::fromJson(read("event-ids").toUtf8()).array();
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(QTest::qWaitFor([&] { return !find("alertArchive"); }));
+        QVERIFY(QMetaObject::invokeMethod(window, "back"));
+        QVERIFY2(QTest::qWaitFor(
+                     [&] {
+                         return panel->property("opened").toBool() && !summary->busy() &&
+                                summary->rows().size() == 4;
+                     },
+                     15000),
+                 qPrintable(summary->property("error").toString() + QString::number(summary->rows().size())));
+        for (int i = 0; i < 4; ++i)
+            QCOMPARE(summary->rows()[i].toMap().value("id").toString(), ids[i + 1].toString());
+        capture(window, "missed-return", "Отметить как просмотренное");
+        ViewingHistory reopened(site);
+        reopened.begin(profile, layout, now());
+        QVERIFY(reopened.seen(profile, point, seen));
+        QVERIFY(!reopened.seen(profile, point, handling));
+        QVERIFY(write("revoke", "ok"));
+        QVERIFY(QTest::qWaitFor([&] { return site->point(point).isEmpty() && summary->rows().isEmpty(); }, 20000));
+        const QJsonObject metrics{{"points", 16},
+                                  {"hour_summary_ms", loadMs},
+                                  {"reference_events", 16},
+                                  {"archive_utc", at.toString(Qt::ISODateWithMs)},
+                                  {"seen_excluded", true},
+                                  {"covered_included", true},
+                                  {"paused_included", true},
+                                  {"minimized_included", true},
+                                  {"alarm_handling_included", true},
+                                  {"revocation_filtered", true}};
+        QFile report(QDir(qEnvironmentVariable("BACURI_SHELL_REPORT")).filePath("missed.json"));
+        QVERIFY(report.open(QFile::WriteOnly));
+        report.write(QJsonDocument(metrics).toJson());
+        QVERIFY(write("completed", "ok"));
     }
 
     void shiftRecovery()

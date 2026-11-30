@@ -7,7 +7,7 @@ reference:
   # Revision of the public contracts the register was reconciled with.
   api_version: 1.15.0
   contracts:
-    contracts/v1/openapi.yaml: ef0b839065fae47220c31ccd3a81b92db422858ec309e9c86c8a008c4e2fec70
+    contracts/v1/openapi.yaml: bffd8554f1588877815168d8427b195c476c712dc93b6123dcca858c9d3a23c5
     contracts/v1/alerts.schema.yaml: 02cfa6ca964a90f60bc6e4c282981010bf7dc09d07c3d009c641af83d82870b7
     contracts/v1/errors.yaml: 53c1575bb6d61d6c91e149c594f7eb0c70052fec3cfb918e61e93e83c25550a2
 
@@ -180,10 +180,10 @@ extensions:
     capability: The site capability list contains shift handover records
     older_server: The post restores its own state, the shift summary is shown locally without a stored note and acknowledgement
   missed-summary:
-    scenarios: [workstation-missed-summary]
+    scenarios: [workstation-missed-summary, workstation-missed-camera-events]
     requires: [analytics-metadata]
     capability: The site capability list contains the analysis metadata schema version
-    older_server: The summary contains alarms and camera events only
+    older_server: The summary reads alert and camera event timestamps from archive search. Sites advertising archive_event_pages support event-only pages with a stable cursor
   spatial-wall:
     scenarios: [workstation-spatial-wall]
     requires: [building-model, site-capabilities]
@@ -1224,6 +1224,20 @@ scenarios:
     web: /audit
     test: desktop/workstation/shift-handover
     material: Time to the restored post, handover record in the journal
+  workstation-missed-camera-events:
+    function: search
+    area: workstation
+    role: operator
+    precondition: A layout with 16 points, known alarms and camera events, and a site without analysis metadata
+    action: Leave the wall to handle an alert, return to the wall and open a missed event
+    result: The summary shows the authorized missed events and opens the corresponding archive frame
+    failure: Confirmed visible live video is excluded and an access change clears the old result
+    steps: ["5.9"]
+    platform: ["7.2", "10.3"]
+    operations: [searchArchiveFrames, searchArchive]
+    test: desktop/workstation/missed-camera-events
+    material: Hourly search time, visible and covered tiles, expected event IDs and archive time
+    status: ready
   workstation-missed-summary:
     function: search
     area: workstation

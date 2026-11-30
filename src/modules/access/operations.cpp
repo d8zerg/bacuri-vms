@@ -61,6 +61,25 @@ domain::ImageRegions delivery_regions(postgresql::QuerySession& db, const std::s
     return rows.size() ? domain::decode_regions(rows.get(0)) : domain::ImageRegions{};
 }
 
+std::vector<std::pair<std::int64_t, std::int64_t>> view_intervals(postgresql::QuerySession& db,
+                                                                  const std::string& site, const std::string& user,
+                                                                  const std::string& point, std::int64_t start,
+                                                                  std::int64_t end)
+{
+    auto rows = db.exec(R"sql(
+        SELECT lower(span),upper(span) FROM unnest((
+            SELECT range_agg(int8range(greatest(begin_us,$4::bigint),least(end_us,$5::bigint),'[)'))
+            FROM bacuri_access.effective_grants
+            WHERE site_id=$1 AND user_id=$2 AND point_id=$3 AND action='view'
+              AND (begin_us IS NULL OR (begin_us<$5 AND end_us>$4))
+        )) span ORDER BY lower(span)
+    )sql",
+                        {site, user, point, std::to_string(start), std::to_string(end)});
+    std::vector<std::pair<std::int64_t, std::int64_t>> result;
+    for (int i = 0; i < rows.size(); ++i)
+        result.emplace_back(std::stoll(rows.get(i)), std::stoll(rows.get(i, 1)));
+    return result;
+}
 bool allowed(postgresql::QuerySession& db, const std::string& site, const std::string& user,
              const std::string& point, const std::string& action, const std::string& surface,
              const std::string& begin, const std::string& end)

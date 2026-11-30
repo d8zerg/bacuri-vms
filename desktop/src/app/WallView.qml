@@ -15,6 +15,15 @@ Item {
     signal openWallWindow(string key, string screen)
     signal openCamera(string point)
     signal investigate()
+    signal reviewRequested()
+    function liveSurfaces() {
+        const surfaces = []
+        for (let i = 0; i < cells.count; ++i) {
+            const video = cells.itemAt(i)?.video
+            if (video?.ready && !video.stale && video.watchPoint) surfaces.push(video)
+        }
+        return surfaces
+    }
     signal replaceCamera(int slot, string source, string target)
     readonly property string site: layout.site || workspace.points.lookup(layout.data?.points?.[0] || "").site_id || ""
     readonly property bool temporary: layout.temporary === true
@@ -122,6 +131,20 @@ Item {
             enabled: wall.cameras.some(id => !!id)
             onClicked: wall.investigate()
         }
+        KitButton {
+            objectName: "wallMissedEvents"
+            text: qsTranslate("MissedPanel", "Missed events")
+            symbol: "clock-alert"
+            enabled: wall.cameras.some(id => !!id)
+            onClicked: wall.reviewRequested()
+        }
+        KitButton {
+            objectName: "wallBreak"
+            text: wall.workspace.viewing.paused ? qsTranslate("MissedPanel", "End break") : qsTranslate("MissedPanel", "Start break")
+            symbol: wall.workspace.viewing.paused ? "play" : "pause"
+            checked: wall.workspace.viewing.paused
+            onClicked: wall.workspace.viewing.paused = !wall.workspace.viewing.paused
+        }
         Item { Layout.fillWidth: true }
         KitButton {
             id: screens
@@ -182,6 +205,7 @@ Item {
                 readonly property bool alarm: arrangement.alarmSlot && index === arrangement.count - 1
                 readonly property string pointId: alarm ? wall.alertPoint : wall.displayedCameras[index] || ""
                 readonly property var point: { wall.workspace.points.version; return wall.workspace.points.lookup(pointId); }
+                property alias video: tile
                 function diagnostics() { return tile.videoReport() }
                 x: bounds?.x || 0
                 y: bounds?.y || 0
@@ -195,6 +219,7 @@ Item {
                 WallPreview {
                     id: tile
                     objectName: "layoutVideo-" + cell.index
+                    readonly property string watchPoint: camera
                     anchors.fill: parent
                     opacity: stale ? 0.55 : 1
                     readonly property string quality: arrangement.expanded === cell.index ? "main" : "secondary"

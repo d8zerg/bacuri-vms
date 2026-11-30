@@ -198,9 +198,18 @@ RuleDecision evaluate_observation(postgresql::Database& db, const std::string& s
 }
 std::vector<VideoEvent> video_context(postgresql::QuerySession& db, const std::string& site,
                                       const std::string& point, std::int64_t begin, std::int64_t end,
-                                      const std::string& query)
+                                      const std::string& query, const VideoEvent* after, bool page,
+                                      bool alerts_only)
 {
-    auto rows = db.exec(
+    std::string suffix;
+    if (after) {
+        suffix = " AND (o.observed_at_utc_us,o.source_id,o.observation_id)>($6::bigint,$7::uuid,$8::uuid)";
+    }
+    if (alerts_only)
+        suffix += " AND a.alert_id IS NOT NULL";
+    suffix += " ORDER BY o.observed_at_utc_us,o.source_id,o.observation_id LIMIT ";
+    suffix += page ? "257" : "256";
+    const std::string sql =
         "SELECT "
         "o.observed_at_utc_us,o.observation_id,coalesce(m.revision,0),coalesce(o.attributes->>'topic',o.type),"
         "coalesce(m.context->>'source',o.origin),o.source_id,a.alert_id "
@@ -210,8 +219,12 @@ std::vector<VideoEvent> video_context(postgresql::QuerySession& db, const std::s
         "WHERE o.site_id=$1 AND o.point_id=$2 AND o.type='motion' AND o.observed_at_utc_us>=$3 AND "
         "o.observed_at_utc_us<$4 AND ($5='' OR strpos(lower(concat_ws(' ',o.observation_id::text,"
         "coalesce(o.attributes->>'topic',o.type),coalesce(m.context->>'source',o.origin),"
-        "(o.attributes->'data')::text,a.alert_id::text)),lower($5))>0) ORDER BY o.observed_at_utc_us LIMIT 256",
-        {site, point, std::to_string(begin), std::to_string(end), query});
+        "(o.attributes->'data')::text,a.alert_id::text)),lower($5))>0)" +
+        suffix;
+    const auto first = std::to_string(begin), last = std::to_string(end);
+    auto rows = after ? db.exec(sql.c_str(), {site, point, first, last, query, std::to_string(after->at),
+                                              after->source_id, after->id})
+                      : db.exec(sql.c_str(), {site, point, first, last, query});
     std::vector<VideoEvent> items;
     items.reserve(static_cast<std::size_t>(rows.size()));
     for (int i = 0; i < rows.size(); ++i)

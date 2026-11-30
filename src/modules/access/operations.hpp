@@ -26,6 +26,10 @@ std::string role_for_existing_point(postgresql::Database&, const std::string& si
                                     const std::string& user);
 domain::ImageRegions delivery_regions(postgresql::QuerySession&, const std::string& site, const std::string& point,
                                       const std::string& surface);
+std::vector<std::pair<std::int64_t, std::int64_t>> view_intervals(postgresql::QuerySession&,
+                                                                  const std::string& site, const std::string& user,
+                                                                  const std::string& point, std::int64_t start,
+                                                                  std::int64_t end);
 bool allowed(postgresql::QuerySession&, const std::string& site, const std::string& user, const std::string& point,
              const std::string& action, const std::string& surface = {}, const std::string& begin = {},
              const std::string& end = {});

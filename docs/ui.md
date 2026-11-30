@@ -396,6 +396,12 @@ After a restart, sign in to the same site. The client restores each window on it
 
 Open "Shift handover" in the window menu. Review open, claimed and closed alerts, assignments, bookmarks, exports and offline cameras. Add a note if needed, choose "Hand over shift" and sign out. When the next operator signs in on this workstation with their own account, the panel opens with the note and the objects they can access. Choose "Accept shift". Open either entry in the alert journal to review the handover. On sites without shift handover support, the panel shows open alerts and offline cameras.
 
+### Missed events on the video wall
+
+Choose "Missed events" on the layout toolbar to see alerts and camera events since the layout was last marked as reviewed. Times are in UTC. Open a row to play the recording at the event time. Return to the layout to inspect the remaining rows. Choose "Mark as reviewed" when finished.
+
+Choose "Start break" before leaving the workstation and "End break" on return. After a break, an alert or archive playback, the panel opens automatically if there are missed events. An event is excluded when the workstation confirms that fresh live video from that camera was visible in at least one window. A minimized, covered or off-screen tile, a stale stream or another application in the foreground leaves the event in the summary. Viewing intervals stay on the workstation under the individual account. The list follows the current camera and archive permissions.
+
 ### Offline verification
 
 The administrator passes the public site key to the recipient in advance over a trusted channel. Get the key with the command

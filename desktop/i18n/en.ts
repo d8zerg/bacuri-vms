@@ -1608,4 +1608,15 @@
         <message><source>Shift handed over</source><translation>Shift handed over</translation></message>
         <message><source>Shift accepted</source><translation>Shift accepted</translation></message>
     </context>
+    <context>
+        <name>MissedPanel</name>
+        <message><source>Missed events</source><translation>Missed events</translation></message>
+        <message><source>Start break</source><translation>Start break</translation></message>
+        <message><source>End break</source><translation>End break</translation></message>
+        <message><source>Loading events</source><translation>Loading events</translation></message>
+        <message><source>No missed events</source><translation>No missed events</translation></message>
+        <message><source>Alert</source><translation>Alert</translation></message>
+        <message><source>Camera event</source><translation>Camera event</translation></message>
+        <message><source>Mark as reviewed</source><translation>Mark as reviewed</translation></message>
+    </context>
 </TS>

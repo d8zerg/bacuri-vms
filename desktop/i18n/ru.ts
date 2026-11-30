@@ -1797,4 +1797,15 @@
         <message><source>Shift handed over</source><translation>Смена передана</translation></message>
         <message><source>Shift accepted</source><translation>Смена принята</translation></message>
     </context>
+    <context>
+        <name>MissedPanel</name>
+        <message><source>Missed events</source><translation>Сводка пропущенного</translation></message>
+        <message><source>Start break</source><translation>Начать перерыв</translation></message>
+        <message><source>End break</source><translation>Закончить перерыв</translation></message>
+        <message><source>Loading events</source><translation>Загрузка событий</translation></message>
+        <message><source>No missed events</source><translation>Пропущенных событий нет</translation></message>
+        <message><source>Alert</source><translation>Тревога</translation></message>
+        <message><source>Camera event</source><translation>Событие камеры</translation></message>
+        <message><source>Mark as reviewed</source><translation>Отметить как просмотренное</translation></message>
+    </context>
 </TS>
