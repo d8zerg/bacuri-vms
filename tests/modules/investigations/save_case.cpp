@@ -103,6 +103,7 @@ TEST_F(CaseReplacement, AcquiresReplacementBeforeReleasingOldHoldAndPersistsTheS
             EXPECT_EQ(Json::parse(args.begin()[5]), Json::array({expected}));
             return postgresql::test::rows({{"5"}});
         });
+    db.expect("bacuri_events.alert_audit", {"site", "next", "operator", "bookmark", utc_text(0), "{}"});
     db.expect("bacuri_events.alert_audit", {"site", "next", "operator", "case_change", "INC - evidence", "{}"});
     EXPECT_EQ(save(), "5");
 }

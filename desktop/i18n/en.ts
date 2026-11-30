@@ -1590,4 +1590,22 @@
         <message><source>Recorded interval (UTC)</source><translation>Recorded interval (UTC)</translation></message>
         <message><source>Requested interval (UTC)</source><translation>Requested interval (UTC)</translation></message>
     </context>
+    <context>
+        <name>ShiftPanel</name>
+        <message><source>Shift handover</source><translation>Shift handover</translation></message>
+        <message><source>Open alerts</source><translation>Open alerts</translation></message>
+        <message><source>Claimed alerts</source><translation>Claimed alerts</translation></message>
+        <message><source>Closed alerts</source><translation>Closed alerts</translation></message>
+        <message><source>Assignments</source><translation>Assignments</translation></message>
+        <message><source>Bookmarks</source><translation>Bookmarks</translation></message>
+        <message><source>Exports</source><translation>Exports</translation></message>
+        <message><source>Cameras offline</source><translation>Cameras offline</translation></message>
+        <message><source>Accepted by %1</source><translation>Accepted by %1</translation></message>
+        <message><source>No shift events</source><translation>No shift events</translation></message>
+        <message><source>Shift note</source><translation>Shift note</translation></message>
+        <message><source>Hand over shift</source><translation>Hand over shift</translation></message>
+        <message><source>Accept shift</source><translation>Accept shift</translation></message>
+        <message><source>Shift handed over</source><translation>Shift handed over</translation></message>
+        <message><source>Shift accepted</source><translation>Shift accepted</translation></message>
+    </context>
 </TS>

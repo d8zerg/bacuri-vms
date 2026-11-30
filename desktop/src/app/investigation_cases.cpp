@@ -131,6 +131,13 @@ void InvestigationCases::loadList(const QString& selectId)
     call({}, "read", {}, [this, selectId](const QJsonDocument& response) {
         cases_ = response.array().toVariantList();
         workspace_->setCaseIndex(site_, cases_);
+        if (!selectId.isEmpty() && std::ranges::none_of(cases_, [&](const auto& entry) {
+                return entry.toMap().value("id") == selectId;
+            })) {
+            close();
+            emit accessLost();
+            return;
+        }
         select(selectId);
     });
 }

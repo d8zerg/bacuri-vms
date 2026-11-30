@@ -4,6 +4,7 @@
 #include "app/wall_layout.hpp"
 #include "app/window_commands.hpp"
 #include <QSettings>
+#include <QCryptographicHash>
 
 #include "settings/preferences.hpp"
 #include "media/video_stream.hpp"
@@ -18,6 +19,14 @@ namespace bacuri::vms::client
 WindowGroup::WindowGroup(SignInOptions options, bool catalog)
     : options_{std::move(options)}, shell_{&engine_}, show_catalog_{catalog}
 {
+    if (!catalog) {
+        checkpoint_.setInterval(500);
+        connect(&checkpoint_, &QTimer::timeout, this, [this] {
+            for (auto* source : workspaces_)
+                savePost(source);
+        });
+        checkpoint_.start();
+    }
     static const int latin = QFontDatabase::addApplicationFont(":/design/assets/inter-latin.woff2");
     static const int cyrillic = QFontDatabase::addApplicationFont(":/design/assets/inter-cyrillic.woff2");
     if (latin >= 0 && cyrillic >= 0) {
@@ -56,10 +65,15 @@ Workspace* WindowGroup::workspaceFor(const QUrl& site)
     connect(source, &Workspace::authenticated, directory, &ServerDirectory::remember);
     connect(
         source->exports(), &ExportJobs::changed, this, [this, source] { retire(source); }, Qt::QueuedConnection);
-    connect(source, &Workspace::layoutsChanged, this, [this, source] { restoreWalls(source); });
+    connect(source, &Workspace::leavingReady, this, [this, source] { savePost(source); });
+    connect(source, &Workspace::layoutsChanged, this, [this, source] { restorePost(source); });
     connect(source, &Workspace::changed, this, [this, source] {
-        if (!source->signedIn() || source->signingOut())
-            restoredWalls_.remove(source);
+        if (!source->signedIn() || source->signingOut()) {
+            restoredPosts_.remove(source);
+            lastPlacements_.remove(source);
+            for (auto* window : windows_.keys(source))
+                lastView_.remove(window);
+        }
     });
     return source;
 }
@@ -69,7 +83,8 @@ void WindowGroup::retire(Workspace* source)
     if (!workspaces_.contains(source) || (!finishing_ && windows_.values().contains(source)) ||
         source->exports()->busy() || signingOut_.contains(source))
         return;
-    restoredWalls_.remove(source);
+    restoredPosts_.remove(source);
+    lastPlacements_.remove(source);
     if (source->signedIn()) {
         signingOut_.insert(source);
         connect(source, &Workspace::changed, this, [this, source] {
@@ -157,14 +172,11 @@ void WindowGroup::openWallWindow(QString key, QString screen)
         presentWall(window, key, screen);
 }
 
-void WindowGroup::restoreWalls(Workspace* source)
+void WindowGroup::restoreLegacyWalls(Workspace* source)
 {
-    if (!source->ready() || source->loadingLayouts() || restoredWalls_.contains(source))
-        return;
     const auto profile = source->profile({});
     if (profile.isEmpty())
         return;
-    restoredWalls_.insert(source);
     const auto layouts = QSettings().value("profiles/" + profile + "/wall-windows").toList();
     if (layouts.isEmpty())
         return;
@@ -178,7 +190,7 @@ void WindowGroup::restoreWalls(Workspace* source)
     }
     if (!overview)
         return;
-    restoringWalls_.insert(source);
+    restoringPosts_.insert(source);
     for (const auto& entry : layouts) {
         const auto row = entry.toMap();
         const auto key = row.value("layout").toString();
@@ -188,28 +200,92 @@ void WindowGroup::restoreWalls(Workspace* source)
         if (window)
             presentWall(window, key, row.value("screen").toString(), row.value("fullScreen").toBool());
     }
-    restoringWalls_.remove(source);
+    restoringPosts_.remove(source);
 }
 
-void WindowGroup::saveWalls(Workspace* source, bool clearEmpty)
+namespace
 {
-    if (!source->ready() || restoringWalls_.contains(source))
+QString stationKey(Workspace* source)
+{
+    const auto hash = QCryptographicHash::hash(source->address().toUtf8(), QCryptographicHash::Sha256).toHex();
+    return "stations/" + QString::fromLatin1(hash) + "/windows";
+}
+} // namespace
+
+void WindowGroup::restorePost(Workspace* source)
+{
+    if (!source->ready() || source->loadingLayouts() || restoredPosts_.contains(source))
         return;
     const auto profile = source->profile({});
     if (profile.isEmpty())
         return;
-    QVariantList placements;
-    for (auto* window : windows_.keys(source)) {
-        const auto* nav = window->property("navigation").value<Navigation*>();
-        if (!window->isVisible() || !nav || nav->page() != Navigation::Layout ||
-            !validMediaId(source->index().object(nav->currentId()).value("id").toString()))
-            continue;
-        placements.append(QVariantMap{{"layout", nav->currentId()},
-                                      {"screen", wallScreenId(window->screen())},
-                                      {"fullScreen", window->visibility() == QWindow::FullScreen}});
+    restoredPosts_.insert(source);
+    for (auto* window : creationOrder_)
+        if (windows_.value(window) == source) {
+            QMetaObject::invokeMethod(window, "checkHandover", Qt::QueuedConnection);
+            break;
+        }
+    // An operator may choose a camera before the layout request finishes.
+    for (auto* window : windows_.keys(source))
+        if (window->property("operatedBeforeRestore").toBool()) {
+            window->setProperty("operatedBeforeRestore", false);
+            savePost(source);
+            return;
+        }
+    QSettings settings;
+    auto saved = settings.value(stationKey(source), settings.value("profiles/" + profile + "/windows")).toList();
+    if (saved.isEmpty()) {
+        restoreLegacyWalls(source);
+        return;
     }
-    if (!placements.isEmpty() || clearEmpty)
-        QSettings().setValue("profiles/" + profile + "/wall-windows", placements);
+    QList<QQuickWindow*> existing;
+    for (auto* window : creationOrder_)
+        if (windows_.value(window) == source)
+            existing.append(window);
+    if (existing.isEmpty())
+        return;
+    restoringPosts_.insert(source);
+    for (const auto& entry : saved) {
+        const auto place = entry.toMap();
+        auto* window = existing.isEmpty() ? createWindow(source) : existing.takeFirst();
+        if (!window)
+            continue;
+        if (auto* screen = wallScreen(place.value("screen").toString())) {
+            if (window->screen() != screen) {
+                window->setScreen(screen);
+                window->setPosition(screen->availableGeometry().topLeft());
+            }
+        }
+        QMetaObject::invokeMethod(window, "restoreWorkstation", Q_ARG(QString, place.value("state").toString()));
+    }
+    restoringPosts_.remove(source);
+}
+
+void WindowGroup::savePost(Workspace* source)
+{
+    if (!source->ready() || !restoredPosts_.contains(source) || restoringPosts_.contains(source) || finishing_)
+        return;
+    QVariantList placements;
+    for (auto* window : creationOrder_) {
+        if (windows_.value(window) != source || !window->isVisible())
+            continue;
+        QString state;
+        if (window->property("graphicsSuspended").toBool())
+            state = lastView_.value(window);
+        else if (!QMetaObject::invokeMethod(window, "workstationState", Q_RETURN_ARG(QString, state)))
+            continue;
+        if (state.isEmpty())
+            continue;
+        lastView_.insert(window, state);
+        placements.append(QVariantMap{{"screen", wallScreenId(window->screen())}, {"state", state}});
+    }
+    if (placements.isEmpty() || placements == lastPlacements_.value(source))
+        return;
+    lastPlacements_[source] = placements;
+    QSettings settings;
+    settings.setValue("profiles/" + source->profile({}) + "/windows", placements);
+    settings.setValue(stationKey(source), placements);
+    settings.sync();
 }
 
 void WindowGroup::connectServer(QString address, bool newWindow)
@@ -283,17 +359,28 @@ QQuickWindow* WindowGroup::createWindow(Workspace* source, const QVariantList& i
     window->QObject::setParent(&shell_);
     windows_.insert(window, source);
     if (!show_catalog_) {
-        if (auto* navigation = window->property("navigation").value<Navigation*>())
-            connect(navigation, &Navigation::changed, this, [this, window, source, navigation] {
-                const bool wall =
-                    navigation->page() == Navigation::Layout && navigation->currentId().startsWith("layout/");
-                const bool wasWall = window->property("namedWall").toBool();
-                window->setProperty("namedWall", wall);
-                if (wall || wasWall)
-                    saveWalls(source, wasWall && !wall);
+        creationOrder_.append(window);
+        if (auto* nav = window->property("navigation").value<Navigation*>())
+            connect(nav, &Navigation::changed, window, [this, window, source, nav] {
+                if (source->ready() && !restoredPosts_.contains(source))
+                    window->setProperty("operatedBeforeRestore", true);
+                window->setProperty("namedWall", nav->page() == Navigation::Layout);
+                QTimer::singleShot(0, window, [this, source] { savePost(source); });
             });
-        connect(window, &QWindow::screenChanged, this, [this, source] { saveWalls(source); });
-        connect(window, &QWindow::visibilityChanged, this, [this, source] { saveWalls(source); });
+        connect(
+            window, &QQuickWindow::sceneGraphInvalidated, window,
+            [window] { window->setProperty("graphicsSuspended", true); }, Qt::QueuedConnection);
+        connect(
+            window, &QQuickWindow::sceneGraphInitialized, window,
+            [this, source, window] {
+                if (!window->property("graphicsSuspended").toBool())
+                    return;
+                window->setProperty("graphicsSuspended", false);
+                if (source->ready() && !lastView_.value(window).isEmpty())
+                    QMetaObject::invokeMethod(window, "restoreWorkstation",
+                                              Q_ARG(QString, lastView_.value(window)));
+            },
+            Qt::QueuedConnection);
         connect(qGuiApp, &QGuiApplication::screenRemoved, window, [window](QScreen* removed) {
             if (!window->property("namedWall").toBool())
                 return;
@@ -308,6 +395,8 @@ QQuickWindow* WindowGroup::createWindow(Workspace* source, const QVariantList& i
         });
     }
     connect(window, &QObject::destroyed, this, [this, window, source] {
+        creationOrder_.removeAll(window);
+        lastView_.remove(window);
         windows_.remove(window);
         if (!show_catalog_)
             QTimer::singleShot(0, this, [this, source] { retire(source); });

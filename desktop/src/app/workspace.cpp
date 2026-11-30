@@ -1,4 +1,5 @@
 #include "app/workspace.hpp"
+#include "app/shift_handover.hpp"
 #include "site/site_proxy.hpp"
 #include "app/server_directory.hpp"
 #include "app/window_commands.hpp"
@@ -229,6 +230,15 @@ QString Workspace::profile(const QString& pointId) const
                           .toString();
     return profileForSite(site);
 }
+bool Workspace::supportsHandover(const QString& site) const
+{
+    for (const auto& item : session_.site_roles) {
+        const auto role = item.toObject();
+        if (role.value("site_id") == site)
+            return role.value("capabilities").toArray().contains("shift_handover");
+    }
+    return false;
+}
 QString Workspace::profileForSite(const QString& site) const
 {
     if (session_.user_id.isEmpty() || site.isEmpty())
@@ -278,8 +288,10 @@ void Workspace::update(State state, const QString& cause)
     cause_ = cause;
     emit changed();
     if (state_ == Ready)
-        for (const auto& site : alertSites())
+        for (const auto& site : alertSites()) {
+            ShiftHandover::shiftStart(this, site);
             loadLayouts(site);
+        }
 }
 
 void Workspace::signIn(const QString& address)

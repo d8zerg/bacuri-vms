@@ -8,6 +8,8 @@ import Bacuri.Vms.Client.Ui
 Popup {
     id: panel
     required property Workspace workspace
+    property string caseSite
+    readonly property string caseId: visible ? cases.current.id || "" : ""
     property string bookmarkTime
     property bool formDirty: false
     property string releaseError
@@ -26,6 +28,7 @@ Popup {
     background: Rectangle { color: Tokens.surface; radius: Tokens.radius; border.color: Tokens.line }
 
     function show(site, id, cameras, interval, at) {
+        caseSite = site
         bookmarkTime = at || ""
         open()
         cases.start(workspace, site, id, cameras || [], interval || {})

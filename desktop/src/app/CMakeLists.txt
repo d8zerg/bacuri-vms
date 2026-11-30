@@ -13,9 +13,10 @@ qt_add_qml_module(bacuri-vms-client-app
         palette_index.cpp palette_index.hpp point_model.cpp point_model.hpp navigation.cpp navigation.hpp
         workspace.cpp workspace_alerts.cpp workspace_layouts.cpp workspace.hpp window_group.cpp window_group.hpp
         layout_editor.cpp layout_editor.hpp wall_layout.cpp wall_layout.hpp
+        shift_handover.cpp shift_handover.hpp
         investigation_cases.cpp investigation_cases.hpp
     QML_FILES WallView.qml WallEditorPanel.qml InvestigationPage.qml InvestigationCell.qml FramePtz.qml FrameNeighbors.qml ArchiveScale.qml CameraSetupPage.qml FleetPage.qml MapPage.qml MapAdministration.qml MapPackages.qml MapPlacement.qml MapReference.qml MapNumber.qml MapSurface.qml MapMarker.qml MapEventPanel.qml AlertPage.qml AlertCard.qml AlertJournal.qml AlertListItem.qml AlertLabels.qml BatchForm.qml BatchChannels.qml BatchReceipt.qml RecordingForm.qml RecordingEditor.qml SiteAdministrationPage.qml AdminDrawer.qml AdminDisclosure.qml AdminCheck.qml AccessForms.qml StorageForm.qml NodeForm.qml MaskForm.qml HelpNotice.qml CameraList.qml ServerPicker.qml VideoPlayerView.qml ExportJobCard.qml CommandPanel.qml CameraMenu.qml Shell.qml AppearancePage.qml ShortcutSettings.qml LanguageSwitch.qml PointFilters.qml PointStatus.qml StatusText.qml PointRow.qml
-    QML_FILES OfflineExportWindow.qml CaseEditor.qml
+    QML_FILES ShiftPanel.qml OfflineExportWindow.qml CaseEditor.qml
     NO_IMPORT_SCAN
 )
 target_include_directories(bacuri-vms-client-app PUBLIC .. PRIVATE .)

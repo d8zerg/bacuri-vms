@@ -29,6 +29,7 @@ Item {
     signal toggleFullScreen()
     readonly property real transportHeight: showPanel ? bar.height : 0
     signal openRecords()
+    readonly property alias archiveScale: timeline
     readonly property alias surface: media
     readonly property Item frame: media.children.length ? media.children[0] : null
     readonly property bool archive: !liveRequested && playback.playbackState !== ArchivePlayer.Closed

@@ -1779,4 +1779,22 @@
         <message><source>Enter the case number, assignee, protection reason and future UTC expiry.</source><translation>Укажите номер дела, ответственного, основание и будущий срок защиты в UTC.</translation></message>
         <message><source>Save the case before exporting its materials.</source><translation>Сохраните дело перед выдачей материалов.</translation></message>
     </context>
+    <context>
+        <name>ShiftPanel</name>
+        <message><source>Shift handover</source><translation>Передача смены</translation></message>
+        <message><source>Open alerts</source><translation>Открытые тревоги</translation></message>
+        <message><source>Claimed alerts</source><translation>Принятые тревоги</translation></message>
+        <message><source>Closed alerts</source><translation>Закрытые тревоги</translation></message>
+        <message><source>Assignments</source><translation>Поручения</translation></message>
+        <message><source>Bookmarks</source><translation>Закладки</translation></message>
+        <message><source>Exports</source><translation>Экспорты</translation></message>
+        <message><source>Cameras offline</source><translation>Камеры без связи</translation></message>
+        <message><source>Accepted by %1</source><translation>Смену принял(а) %1</translation></message>
+        <message><source>No shift events</source><translation>Событий за смену нет</translation></message>
+        <message><source>Shift note</source><translation>Примечание к смене</translation></message>
+        <message><source>Hand over shift</source><translation>Передать смену</translation></message>
+        <message><source>Accept shift</source><translation>Принять смену</translation></message>
+        <message><source>Shift handed over</source><translation>Смена передана</translation></message>
+        <message><source>Shift accepted</source><translation>Смена принята</translation></message>
+    </context>
 </TS>

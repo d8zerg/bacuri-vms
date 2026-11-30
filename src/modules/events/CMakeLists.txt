@@ -2,6 +2,7 @@ add_library(bacuri-vms-event-journal STATIC operations.cpp)
 target_link_libraries(bacuri-vms-event-journal PUBLIC bacuri-vms-control-storage PRIVATE bacuri-vms-inventory-operations bacuri-vms-configuration-snapshot)
 
 add_library(bacuri-vms-events STATIC
+    shift_handover.cpp
     alert_work.cpp
     alerts.cpp
     observations.cpp

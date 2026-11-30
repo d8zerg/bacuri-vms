@@ -145,6 +145,12 @@ ApplicationWindow {
             visible: archivePlayer.hasPicture && archivePlayer.presentedSurface === standbyArchive
         }
         onChanged: {
+            if (win.recoveryScale && hasPicture && playerView.archiveScale.initialStart > 0) {
+                const saved = win.recoveryScale
+                win.recoveryScale = null
+                if (saved.start > 0 && saved.span > 0)
+                    playerView.archiveScale.zoom(0, saved.span, saved.start)
+            }
             if (!win.liveRequested && (hasPicture || playbackState === ArchivePlayer.Unavailable))
                 win.closeDisplayedStream()
         }
@@ -219,6 +225,12 @@ ApplicationWindow {
         onInspectPoint: id => win.previewStream.open(win.workspace, id, true)
         onClosed: Qt.callLater(() => { if (!panel.visible) win.previewStream.close(); })
     }
+    function checkHandover() { shiftPanel.check() }
+    ShiftPanel {
+        id: shiftPanel
+        workspace: win.workspace
+        onAlertRequested: (site, id) => win.openAlerts(site, id)
+    }
     CaseEditor {
         id: caseEditor
         objectName: "caseEditor"
@@ -239,7 +251,7 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
+        modal: shiftPanel.visible || monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -379,6 +391,11 @@ ApplicationWindow {
         const target = activeFocusItem;
         if (!target || !viewport)
             return;
+        const focus = focusedControl()
+        if (focus) {
+            lastFocusPage = nav.page
+            lastWindowFocus = focus
+        }
         for (let ancestor = target.parent; ancestor; ancestor = ancestor.parent) {
             if (ancestor !== viewport.contentItem)
                 continue;
@@ -447,13 +464,109 @@ ApplicationWindow {
             (target && target.visible ? target : windowActions).forceActiveFocus(Qt.BacktabFocusReason);
         }
     }
-    function currentFocusTarget():var {
+    property int lastFocusPage: -1
+    property var lastWindowFocus: null
+    function focusedControl():var {
         const list = overviewContent?.list
         if (overview && list && activeFocusItem === list && list.currentIndex >= 0)
             return {id: pointProxy.idAt(list.currentIndex), role: "point"}
-        return {id: activeFocusItem?.objectName || (overview ? "windowMenu" : "back"), role: "control"}
+        for (let item = activeFocusItem; item && item !== contentItem; item = item.parent)
+            if (item.objectName && !item.objectName.startsWith("qt_")) return {id: item.objectName, role: "control"}
+        return null
+    }
+    function currentFocusTarget():var {
+        return focusedControl() || (lastFocusPage === nav.page ? lastWindowFocus : null)
+            || {id: overview ? "windowMenu" : "back", role: "control"}
     }
     function saveNavigation():var { return nav.save(currentFocusTarget()) }
+    property var recoveryScale: null
+    function workstationState(): string {
+        const card = alertPage.item?.recoveryCard() || {}
+        const intents = saveNavigation().map(entry => {
+            if (entry.page !== "alerts") return entry
+            return Object.assign({}, entry, {id: alertPage.item?.site || entry.id.split("/")[0]})
+        })
+        const state = {navigation: intents, card: card, fullScreen: commands.playerFullScreen}
+        if (nav.page === Navigation.Point) {
+            state.live = liveRequested
+            if (playerView.stamp && playerView.archive) {
+                state.at = playerView.stamp.toISOString()
+                const scale = playerView.archiveScale
+                state.scale = {start: scale.startMs, span: scale.spanMs}
+            } else if (!liveRequested && neighborTime) {
+                state.at = neighborTime.toISOString()
+                state.scale = recoveryScale
+            }
+            if (monitorCard.visible && monitorWork.card.point_id)
+                state.monitor = {id: monitorWork.alert, point: monitorWork.card.point_id}
+        }
+        if (nav.page === Navigation.Layout && wallView.item) {
+            state.expanded = wallView.item.expandedSlot
+            state.expandedCamera = wallView.item.displayedCameras[state.expanded] || ""
+            state.replacements = wallView.item.replacements
+            if (commands.layout.temporary) state.temporary = wallView.item.cameras
+        }
+        if (investigation.item) {
+            state.cameras = investigation.item.cameras.length ? investigation.item.cameras : investigation.item.selected
+            state.interval = investigation.item.query.interval || {}
+            if (investigation.item.archivePosition > 0) state.position = new Date(investigation.item.archivePosition).toISOString()
+        }
+        if (caseEditor.caseId) state.caseFile = {site: caseEditor.caseSite, id: caseEditor.caseId}
+        return JSON.stringify(state)
+    }
+    function restoreWorkstation(encoded: string) {
+        const state = JSON.parse(encoded)
+        const points = workspace.points
+        const available = id => !!points.lookup(id).id
+        const layouts = workspace.monitorLayouts
+        const temporary = (state.temporary || []).filter(available)
+        const valid = state.navigation.filter(entry => {
+            if (entry.page === "point") return available(entry.id)
+            if (entry.page === "layout")
+                return entry.id === "temporary" ? temporary.length > 0 : layouts.some(row => row.key === entry.id)
+            if (entry.page === "alerts") return workspace.alertSites.includes(entry.id)
+            if (["fleet","administration"].includes(entry.page)) return workspace.adminSites.length > 0
+            return true
+        }).map(entry => entry.focus?.role === "point" && !available(entry.focus.id)
+                      ? Object.assign({}, entry, {focus: {id:"windowMenu", role:"control"}}) : entry)
+        investigationPoints = (state.cameras || []).filter(available)
+        investigationInterval = state.interval || {}
+        investigationTime = state.position || ""
+        if (temporary.length && valid.some(entry => entry.page === "layout" && entry.id === "temporary"))
+            commands.temporaryLayout(temporary.map(id => "point/" + id), Number(commands.screens().find(row => row.screenId === commands.currentScreen())?.value || 1))
+        if (!nav.restore(valid)) return
+        const top = state.navigation[state.navigation.length - 1]
+        const sameView = valid[valid.length - 1].page === top.page && valid[valid.length - 1].id === top.id
+        if (nav.page === Navigation.Point) {
+            openPoint(nav.pointId, (!sameView || !!state.live) && !!(selected.can_live ?? selected.can_preview))
+            if (sameView && state.at && !state.live) {
+                neighborTime = new Date(state.at)
+                recoveryScale = state.scale
+                archivePlayer.openAtTime(workspace, nav.pointId, neighborTime)
+            }
+            if (state.monitor?.point === nav.pointId) {
+                monitorWork.attach(workspace, selected.site_id)
+                monitorWork.select(state.monitor.id)
+                monitorCard.open()
+            }
+        } else if (sameView && nav.page === Navigation.Layout && wallView.item) {
+            const key = valid[valid.length - 1].id
+            const replacements = {}
+            for (const [index, link] of Object.entries(state.replacements || {}))
+                if (available(link.source) && available(link.target)) replacements[index] = link
+            wallNeighbors = Object.assign({}, wallNeighbors, {[key]: replacements})
+            wallView.item.expandedSlot = state.expandedCamera && wallView.item.displayedCameras[state.expanded] === state.expandedCamera
+                                      ? state.expanded : -1
+        }
+        if (state.card?.id && points.lookup(state.card.point).site_id === state.card.site && alertPage.item)
+            alertPage.item.restoreCard(state.card.id, nav.page !== Navigation.Alerts, nav.focusTarget.id || "")
+        if (state.caseFile && workspace.siteIds.includes(state.caseFile.site))
+            caseEditor.show(state.caseFile.site, state.caseFile.id, [], {}, "")
+        const fullScreen = sameView && state.fullScreen && working
+        if (fullScreen && !commands.playerFullScreen) commands.invoke("expand")
+        else if (!fullScreen && commands.playerFullScreen) commands.leavePlayerFullScreen()
+        if (!state.card?.id || nav.page !== Navigation.Alerts) Qt.callLater(restoreFocus)
+    }
     function openAlerts(site, id) {
         if (!workspace.alertSites.length) return
         const target = site || workspace.alertSites[0]
@@ -486,6 +599,7 @@ ApplicationWindow {
         viewport.contentY = 0;
     }
     function openPoint(id, live = true) {
+        recoveryScale = null
         neighborTime = null
         const target = previewStream.point === id ? previewStream : displayedStream?.point === id ? displayedStream : previewStream;
         if (nav.page === Navigation.Point && nav.pointId !== id) nav.replacePoint(id);
@@ -743,6 +857,14 @@ ApplicationWindow {
                         onTriggered: wallEditor.show(commands.layout, windowActions, [])
                     }
                     WindowAction { commandId: "map"; visible: enabled; height: visible ? implicitHeight : 0 }
+                    MenuItem {
+                        objectName: "menu-handover"
+                        text: qsTranslate("ShiftPanel", "Shift handover")
+                        icon.source: "qrc:/design/icons/clipboard-list.svg"
+                        visible: win.workspace.siteIds.length > 0
+                        height: visible ? implicitHeight : 0
+                        onTriggered: shiftPanel.show(win.selected.site_id || win.workspace.siteIds[0])
+                    }
                     WindowAction { commandId: "alerts"; visible: enabled; height: visible ? implicitHeight : 0 }
                     MenuItem {
                         objectName: "menu-investigation"
@@ -834,6 +956,7 @@ ApplicationWindow {
                 visible: nav.page === Navigation.Alerts
                 sourceComponent: AlertPage {
                     workspace: win.workspace; initialTarget: nav.alertTarget
+                    onHandoverRequested: (site, station, id) => shiftPanel.show(site, station, id)
                     onExportRequested: (point, interval, alert) => win.exportEpisode(point, interval, alert)
                     onPlay: (id,interval,at) => {
                         win.openPoint(id,false)

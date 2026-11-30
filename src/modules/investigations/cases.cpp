@@ -149,6 +149,18 @@ std::string save_case(postgresql::QuerySession& db, const std::string& site, con
          std::to_string(update.expires_us), update.revision, actor, role});
     if (!saved.size())
         throw Failure{ErrorCode::revision_conflict};
+    for (const auto& material : stored) {
+        for (const auto& mark : material.bookmarks) {
+            const bool existed = previous && std::ranges::any_of(previous->materials, [&](const auto& old) {
+                                     return old.point_id == material.point_id &&
+                                            std::ranges::any_of(old.bookmarks, [&](const auto& entry) {
+                                                return entry.at == mark.at && entry.name == mark.name;
+                                            });
+                                 });
+            if (!existed)
+                events::record_recording_change(db, site, material.point_id, actor, "bookmark", mark.at);
+        }
+    }
     events::record_recording_change(db, site, stored.front().point_id, actor, "case_change",
                                     update.number + " - " + update.reason);
     return saved.get(0);

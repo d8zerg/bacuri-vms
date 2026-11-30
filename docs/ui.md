@@ -390,6 +390,12 @@ Enter the case number, assignee, notes, protection reason and expiry. The assign
 
 A saved case shows the recording sources, masks, sound availability and permitted release modes. Choose the original or derivative copy, enter a release reason and include permitted sound if needed. "Export case" adds one signed TAR to the export queue.
 
+### Workstation recovery and shift handover
+
+After a restart, sign in to the same site. The client restores each window on its saved screen, including the layout, expanded camera, archive frame and zoom, open alert, investigation case and keyboard focus. When a different operator signs in, the site checks their access to the material.
+
+Open "Shift handover" in the window menu. Review open, claimed and closed alerts, assignments, bookmarks, exports and offline cameras. Add a note if needed, choose "Hand over shift" and sign out. When the next operator signs in on this workstation with their own account, the panel opens with the note and the objects they can access. Choose "Accept shift". Open either entry in the alert journal to review the handover. On sites without shift handover support, the panel shows open alerts and offline cameras.
+
 ### Offline verification
 
 The administrator passes the public site key to the recipient in advance over a trusted channel. Get the key with the command

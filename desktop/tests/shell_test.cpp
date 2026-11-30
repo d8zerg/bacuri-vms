@@ -16,6 +16,7 @@
 #include "app/window_group.hpp"
 #include "app/investigation_cases.hpp"
 #include "app/layout_editor.hpp"
+#include "app/shift_handover.hpp"
 #include "app/wall_layout.hpp"
 #include "media/stream_group.hpp"
 #include "media/graphics_probe.hpp"
@@ -3323,6 +3324,178 @@ class ShellTest : public QObject
             10000));
         QVERIFY(!item(root, "mapPointPanel", true));
         capture(window, "map-unavailable", "План этажа недоступен");
+    }
+
+    void shiftRecovery()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        const auto read = [&](const QString& name) {
+            QFile f(shared.filePath(name));
+            return f.open(QFile::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString{};
+        };
+        const auto put = [&](const QString& name, const QString& value = "ok") {
+            QSaveFile f(shared.filePath(name));
+            const auto bytes = value.toUtf8();
+            return f.open(QFile::WriteOnly) && f.write(bytes) == bytes.size() && f.commit();
+        };
+        const auto address = QStringLiteral("https://localhost:8443");
+        const auto at = QDateTime::fromString(read("at"), Qt::ISODateWithMs);
+        const auto point = read("point"), hidden = read("hidden"), alert = read("alert");
+        QVERIFY(at.isValid() && !point.isEmpty() && !hidden.isEmpty() && !alert.isEmpty());
+        WindowGroup group({QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45}, false);
+        auto* window = group.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* preferences =
+            group.engine().singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences");
+        preferences->setLanguage("ru");
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn(address);
+        QVERIFY(QTest::qWaitFor([&] { return site->ready(); }, 30000));
+        const auto scope = site->alertSites().first();
+        auto* player = window->findChild<ArchivePlayer*>("archivePlayer");
+        const auto exact = [&] {
+            return player->playbackState() == ArchivePlayer::Paused && player->position() == at;
+        };
+        const auto otherWindow = [&](bool wall = false) -> QQuickWindow* {
+            for (auto* candidate : QGuiApplication::topLevelWindows())
+                if (candidate != window && candidate->property("workspace").value<Workspace*>() == site &&
+                    candidate->property("namedWall").toBool() == wall)
+                    return qobject_cast<QQuickWindow*>(candidate);
+            return nullptr;
+        };
+        const auto cardOpen = [&] {
+            auto* other = otherWindow();
+            auto* work = other ? other->findChild<AlertWork*>("alertWork") : nullptr;
+            return work && work->card().value("alert_id") == alert &&
+                   item(other->contentItem(), "alertArchive", true);
+        };
+        auto* cases = window->findChild<InvestigationCases*>("investigationCases");
+        auto* caseEditor = window->findChild<QObject*>("caseEditor");
+        const auto caseReady = [&] {
+            return !cases->busy() && !read("case").isEmpty() && cases->current().value("id") == read("case");
+        };
+        if (qEnvironmentVariable("BACURI_SHIFT_PHASE") == "prepare") {
+            QVERIFY(put("prepare-actions"));
+            QVERIFY(QTest::qWaitFor([&] { return !read("actions-ready").isEmpty(); }, 20000));
+            QVERIFY(
+                QMetaObject::invokeMethod(window, "openPoint", Q_ARG(QVariant, point), Q_ARG(QVariant, false)));
+            player->openAtTime(site, point, at);
+            QVERIFY2(QTest::qWaitFor(exact, 25000), qPrintable(player->position().toString(Qt::ISODateWithMs)));
+            auto* scale = item(window->contentItem(), "archiveSeek", true);
+            QVERIFY(scale && QMetaObject::invokeMethod(scale, "zoom", Q_ARG(QVariant, 0), Q_ARG(QVariant, 8000),
+                                                       Q_ARG(QVariant, at.toMSecsSinceEpoch() - 2500)));
+            scale->forceActiveFocus();
+            QVERIFY(QMetaObject::invokeMethod(window, "newWindow"));
+            auto* other = otherWindow();
+            QVERIFY(other && QTest::qWaitForWindowExposed(other));
+            QVERIFY(
+                QMetaObject::invokeMethod(other, "openAlerts", Q_ARG(QVariant, scope), Q_ARG(QVariant, alert)));
+            QVERIFY(QTest::qWaitFor(cardOpen));
+            QVERIFY(QTest::qWaitFor([&] {
+                return other->findChild<QObject*>("alertWork") &&
+                       item(other->contentItem(), "alertArchive", true)->isEnabled();
+            }));
+            other->requestActivate();
+            QVERIFY(QTest::qWaitForWindowActive(other));
+            QTest::qWait(250);
+            item(other->contentItem(), "alertArchive", true)->forceActiveFocus(Qt::OtherFocusReason);
+            QCOMPARE(other->activeFocusItem(), item(other->contentItem(), "alertArchive", true));
+            QVERIFY(QMetaObject::invokeMethod(window, "newWallWindow",
+                                              Q_ARG(QString, "layout/" + scope + "/" + read("layout")),
+                                              Q_ARG(QString, wallScreenId(window->screen()))));
+            auto* wall = otherWindow(true);
+            QVERIFY(wall && QTest::qWaitForWindowExposed(wall));
+            auto* layout = wall->findChild<WallLayout*>();
+            QVERIFY(layout && layout->count() == 2);
+            layout->setExpanded(1);
+            QVERIFY(QMetaObject::invokeMethod(caseEditor, "show", Q_ARG(QVariant, scope),
+                                              Q_ARG(QVariant, read("case")), Q_ARG(QVariant, QVariantList{}),
+                                              Q_ARG(QVariant, QVariantMap{}), Q_ARG(QVariant, QString{})));
+            QVERIFY(QTest::qWaitFor(caseReady));
+            const auto key = "profiles/" + site->profile({}) + "/windows";
+            QVERIFY(QTest::qWaitFor([&] {
+                const auto windows = QSettings().value(key).toList();
+                if (windows.size() != 3)
+                    return false;
+                auto saved = [&](int i) {
+                    return QJsonDocument::fromJson(windows[i].toMap().value("state").toString().toUtf8()).object();
+                };
+                return saved(0)["scale"].toObject()["span"] == 8000 &&
+                       saved(1)["card"].toObject()["id"] == alert &&
+                       saved(1)["navigation"].toArray().last().toObject()["focus"].toObject()["id"] ==
+                           "alertArchive" &&
+                       saved(0)["caseFile"].toObject()["id"] == read("case") && saved(2)["expanded"] == 1;
+            }));
+            QVERIFY(put("checkpoint-ready"));
+            QTest::qWait(65000);
+            QFAIL("Client process was not terminated by the restart scenario");
+        }
+        QVERIFY2(QTest::qWaitFor(
+                     [&] {
+                         auto* wall = otherWindow(true);
+                         return exact() && cardOpen() && caseReady() && wall && wall->findChild<WallLayout*>() &&
+                                wall->findChild<WallLayout*>()->expanded() == 1;
+                     },
+                     25000),
+                 qPrintable(player->position().toString(Qt::ISODateWithMs)));
+        QVERIFY(put("elapsed",
+                    QString::number(QDateTime::currentMSecsSinceEpoch() - read("restart-ms").toLongLong())));
+        auto* scale = item(window->contentItem(), "archiveSeek", true);
+        QVERIFY(scale);
+        QTRY_COMPARE(scale->property("spanMs").toLongLong(), 8000);
+        QCOMPARE(scale->property("startMs").toLongLong(), at.toMSecsSinceEpoch() - 2500);
+        const QDir report(qEnvironmentVariable("BACURI_SHELL_REPORT"));
+        otherWindow()->requestActivate();
+        QTRY_COMPARE(otherWindow()->activeFocusItem(), item(otherWindow()->contentItem(), "alertArchive", true));
+        QVERIFY(window->grabWindow().save(report.filePath("restored-case.png")));
+        QVERIFY(QMetaObject::invokeMethod(caseEditor, "close"));
+        QVERIFY(QTest::qWaitFor([&] { return !caseEditor->property("visible").toBool(); }));
+        QVERIFY(window->grabWindow().save(report.filePath("restored-archive.png")));
+        QVERIFY(otherWindow()->grabWindow().save(report.filePath("restored-alert.png")));
+        window->setPersistentSceneGraph(false);
+        window->setPersistentGraphics(false);
+        QSignalSpy invalidated(window, &QQuickWindow::sceneGraphInvalidated);
+        window->hide();
+        window->releaseResources();
+        QVERIFY(QTest::qWaitFor([&] { return !invalidated.isEmpty(); }));
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(QTest::qWaitFor(exact, 25000));
+        auto* panel = window->findChild<QObject*>("shiftPanel");
+        auto* shift = window->findChild<ShiftHandover*>("shiftHandover");
+        QVERIFY(panel && shift && QTest::qWaitFor([&] { return !read("actions-ready").isEmpty(); }));
+        QVERIFY(QMetaObject::invokeMethod(panel, "show", Q_ARG(QVariant, scope), Q_ARG(QVariant, QString{}),
+                                          Q_ARG(QVariant, QString{})));
+        auto find = [&](const QString& id) { return item(window->contentItem(), id, true); };
+        QVERIFY2(QTest::qWaitFor([&] {
+                     return find("shiftNote") && !shift->busy() &&
+                            !shift->record().value("items").toList().isEmpty();
+                 }),
+                 qPrintable(shift->property("error").toString()));
+        QVERIFY(find("shiftNote")->setProperty("text", "Проверить северные ворота"));
+        QVERIFY(find("sendShift") && QMetaObject::invokeMethod(find("sendShift"), "click"));
+        QVERIFY2(QTest::qWaitFor([&] { return shift->record().value("mine").toBool(); }),
+                 qPrintable(shift->property("error").toString()));
+        const auto receipt = shift->record().value("id").toString();
+        QVERIFY(put("recipient"));
+        site->signOut();
+        QVERIFY(QTest::qWaitFor([&] { return !site->signedIn(); }));
+        site->signIn(address);
+        QVERIFY(QTest::qWaitFor([&] { return site->ready() && site->username() == "shift"; }, 30000));
+        QVERIFY2(QTest::qWaitFor(
+                     [&] { return find("acceptShift") && find("acceptShift")->isEnabled() && !shift->busy(); }),
+                 qPrintable(shift->property("error").toString()));
+        QCOMPARE(shift->record().value("note").toString(), "Проверить северные ворота");
+        QVERIFY(site->point(hidden).isEmpty());
+        QVERIFY(!cardOpen());
+        for (const auto& row : shift->record().value("items").toList())
+            QCOMPARE(row.toMap().value("point_id").toString(), point);
+        QVERIFY(QTest::qWaitFor([&] { return panel->property("opened").toBool() && exact(); }, 15000));
+        QVERIFY(otherWindow(true) && otherWindow(true)->findChild<WallLayout*>()->expanded() == -1);
+        capture(window, "shift-incoming", "Проверить северные ворота");
+        QVERIFY(QMetaObject::invokeMethod(find("acceptShift"), "click"));
+        QVERIFY(QTest::qWaitFor([&] { return !shift->record().value("accepted_at").toString().isEmpty(); }));
+        QVERIFY(put("receipt", receipt));
     }
 
     void alertHandling()

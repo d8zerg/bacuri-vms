@@ -265,6 +265,9 @@ Json search(postgresql::Database& db, const Request& req, const std::string& sit
         WITH accessible AS NOT MATERIALIZED (
           SELECT e.* FROM bacuri_events.alert_audit e
           WHERE e.site_id=$1 AND ($6::boolean OR
+              (e.action IN ('shift_sent','shift_accepted') AND EXISTS (
+                SELECT FROM bacuri_events.shift_handovers h WHERE h.site_id=e.site_id
+                AND h.id=(e.details->>'handover')::uuid AND $2 IN (h.sender_id,h.recipient_id))) OR
               ((e.outcome='applied' OR e.initiator_id=$2) AND e.point_id=ANY($7::uuid[])))
         )
         SELECT )sql"} +

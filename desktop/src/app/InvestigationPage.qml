@@ -11,6 +11,7 @@ ColumnLayout {
     property var initialPoints: []
     property string initialTime
     property var initialInterval: ({})
+    readonly property real archivePosition: comparisonClock.position
     signal exportRequested(string point, var interval)
     signal exportQueued()
     signal casesRequested(string site, var cameras, var interval, string at)
@@ -39,7 +40,9 @@ ColumnLayout {
     function initialize() {
         refreshSite()
         if (initialInterval.start) {
-            openMaterial(initialPoints[0], initialInterval, initialTime)
+            from.text = initialInterval.start
+            until.text = initialInterval.end
+            if (selected.length) search()
             return
         }
         const at = Date.parse(initialTime)

@@ -42,6 +42,9 @@ const events = {
   recording_storage: "alert.events.recording_storage",
   archive_hold: "alert.events.archive_hold",
   case_change: "alert.events.case_change",
+  bookmark: "alert.events.bookmark",
+  shift_sent: "alert.events.shift_sent",
+  shift_accepted: "alert.events.shift_accepted",
   node_acceleration: "alert.events.node_acceleration",
   camera_control: "alert.events.camera_control",
 } as const satisfies Record<string, MessageKey>;

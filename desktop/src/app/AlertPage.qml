@@ -9,6 +9,7 @@ ColumnLayout {
     id: page
     required property Workspace workspace
     required property string initialTarget
+    signal handoverRequested(string site, string station, string id)
     signal exportRequested(string point, var interval, string alert)
     signal play(string point, var interval, string at)
     property string site
@@ -26,6 +27,25 @@ ColumnLayout {
     readonly property real listHeight: Math.min(Tokens.scaled(470), Math.max(Tokens.scaled(160), (Window.window?.height || 540) * 0.60))
     spacing: Tokens.space2
 
+    function recoveryCard() {
+        if (!drawer.visible && !returnCard) return {}
+        const point = work.card.point_id || rows.find(row => row.id === selectedAlert)?.point_id
+        return point ? {site: site, id: selectedAlert, point: point} : {}
+    }
+    property string recoveryFocus
+    function restoreCardFocus() {
+        if (!recoveryFocus || !drawer.opened || !work.card.alert_id) return
+        const target = page.Window.window.navigation.findTarget(drawer.contentItem, recoveryFocus)
+        recoveryFocus = ""
+        if (target?.enabled) target.forceActiveFocus(Qt.OtherFocusReason)
+    }
+    function restoreCard(id, behind, focusId) {
+        recoveryFocus = behind ? "" : focusId
+        if (!behind) { showCard(id, tabs); return }
+        selectedAlert = id
+        returnCard = true
+        work.select(id)
+    }
     function sync() {
         status = workspace.alertFeedState(site)
         const fresh = workspace.alertFeed(site)
@@ -190,10 +210,13 @@ ColumnLayout {
         controller: work; workspace: page.workspace; site: page.site
         filterAlert: page.journalTarget; query: page.journalQuery; listHeight: page.listHeight
         onSearch: (query,target) => page.search(query,target)
+        onHandoverRequested: (station, id) => page.handoverRequested(page.site, station, id)
         onOpenCard: (id,opener) => page.showCard(id,opener)
     }
     AdminDrawer {
         id: drawer; title: qsTr("Alert"); workspace: page.workspace; preferredWidth: 520
+        onOpened: Qt.callLater(page.restoreCardFocus)
+        Connections { target: work; function onChanged() { if (page.recoveryFocus) Qt.callLater(page.restoreCardFocus) } }
         onClosed: {
             if (page.returnCard || visible) return
             work.dismiss()

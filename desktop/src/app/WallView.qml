@@ -29,6 +29,7 @@ Item {
             return target.site_id === site && (target.can_live ?? target.can_preview) ? replacement.target : id
         })
     }
+    property alias expandedSlot: arrangement.expanded
     property string alertPoint
     property var rectangles: []
     readonly property var quickWindow: Window.window

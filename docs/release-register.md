@@ -48,7 +48,7 @@ The table lists the current VMS interfaces, including local maps (`maps`) and ma
 | holds | REST | listArchiveHolds, createArchiveHold |
 | rules | REST | getVideoRule, setVideoRule, simulateVideoRule |
 | evidence | REST | recordSnapshotCapture, exportFragment, exportInvestigation, listInvestigations, getInvestigation, saveInvestigation, listCaseRecipients, getInvestigationExportOptions |
-| alerts | REST | getAlertSnapshot, openAlertStream, resolveAlertArchive, getAlertWork, applyAlertCommand, searchAlertAudit, issueAlertDelegation, revokeAlertDelegation |
+| alerts | REST | getAlertSnapshot, openAlertStream, resolveAlertArchive, getAlertWork, applyAlertCommand, searchAlertAudit, issueAlertDelegation, revokeAlertDelegation, getStationHandover, sendShiftHandover, previewShiftHandover, getShiftHandover, acceptShiftHandover |
 | maps | REST | getMapScene, getMapManagement, createMapSource, getMapSource, uploadMapChunk, queueMapRegions, setMapDownloadPaused, addFloorPlan, placePoint, previewPlanGeoreference, setPlanGeoreference, calibrateCameraView, setCameraNeighbor, getFloorPlan, getRegionStyle, getRegionTile |
 | identity | Core | initial-admin, enroll-admin, recover-admin |
 | access | Core | create-user, grant-point, revoke-point, grant-export, revoke-export, configure-oidc, bind-identity |

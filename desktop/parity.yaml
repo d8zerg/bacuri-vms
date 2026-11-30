@@ -7,7 +7,7 @@ reference:
   # Revision of the public contracts the register was reconciled with.
   api_version: 1.15.0
   contracts:
-    contracts/v1/openapi.yaml: 06238e4d4aec7648193f154e618b85459438a2bc5b43ace34cdf0fabad2b9b88
+    contracts/v1/openapi.yaml: ef0b839065fae47220c31ccd3a81b92db422858ec309e9c86c8a008c4e2fec70
     contracts/v1/alerts.schema.yaml: 02cfa6ca964a90f60bc6e4c282981010bf7dc09d07c3d009c641af83d82870b7
     contracts/v1/errors.yaml: 53c1575bb6d61d6c91e149c594f7eb0c70052fec3cfb918e61e93e83c25550a2
 
@@ -119,6 +119,7 @@ contract_requests:
     need: Storage of manually adjusted neighbor links between cameras of a plan
     platform: ["7.1"]
   shift-handover:
+    provided: sendShiftHandover and acceptShiftHandover with a scoped journal snapshot
     need: Storage of shift handover records with the summary, the note of the outgoing operator and the acknowledgement of the incoming one in the site journal
     platform: ["7.2"]
   building-model:
@@ -1209,6 +1210,7 @@ scenarios:
     test: desktop/workstation/emergency-live
     material: Frames with masks, the view journal and its record in the site audit
   workstation-shift-handover:
+    status: ready
     function: alerts
     area: workstation
     role: operator
@@ -1218,7 +1220,7 @@ scenarios:
     failure: Objects the incoming operator may not access are neither restored nor shown in the summary
     steps: ["5.8"]
     platform: ["7.2"]
-    operations: [getAlertSnapshot, searchAlertAudit, listMonitorLayouts]
+    operations: [getAlertSnapshot, searchAlertAudit, listMonitorLayouts, getStationHandover, sendShiftHandover, previewShiftHandover, getShiftHandover, acceptShiftHandover]
     web: /audit
     test: desktop/workstation/shift-handover
     material: Time to the restored post, handover record in the journal

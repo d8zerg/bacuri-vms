@@ -34,6 +34,10 @@ elif [[ ${1:-} == export ]]; then
     test_case=exportEpisode
     services=(postgres)
     client_args=(--tmpfs /run/limited-export:size=1m,mode=1777 -e BACURI_EXPORT_DIRECTORY=/run/commission/downloads)
+elif [[ ${1:-} == shift ]]; then
+    scenario=desktop-shift
+    test_case=shiftRecovery
+    services=(postgres)
 elif [[ ${1:-} == cases ]]; then
     scenario=desktop-cases
     test_case=investigationCases
@@ -101,7 +105,22 @@ fi
 transport_point=
 if [[ $test_case == workstationPtz ]]; then transport_point=$(cat "$runtime/point"); fi
 window_command=(build/desktop/gcc/bacuri-vms-client-shell-tests "$test_case")
-if [[ $test_case == manageMaps ]]; then
+if [[ $test_case == shiftRecovery ]]; then
+    window_command=(sh -ec '
+        BACURI_SHIFT_PHASE=prepare "$@" &
+        client_pid=$!
+        for i in $(seq 1 600); do
+            [ ! -f /run/commission/checkpoint-ready ] || break
+            kill -0 "$client_pid" 2>/dev/null || { wait "$client_pid"; exit 1; }
+            sleep 0.1
+        done
+        test -f /run/commission/checkpoint-ready
+        kill -KILL "$client_pid"
+        wait "$client_pid" || test "$?" = 137
+        date +%s%3N > /run/commission/restart-ms
+        exec env BACURI_SHIFT_PHASE=restore "$@"
+    ' sh "${window_command[@]}")
+elif [[ $test_case == manageMaps ]]; then
     window_command=(sh -ec 'BACURI_MAP_PHASE=upload "$@"; exec env BACURI_MAP_PHASE=edit "$@"' sh "${window_command[@]}")
 fi
 rc=0

@@ -14,6 +14,7 @@ ColumnLayout {
     required property string query
     required property real listHeight
     signal search(string query, string target)
+    signal handoverRequested(string station, string id)
     signal openCard(string id, Item opener)
     property string selectedAction
     property string expanded
@@ -71,7 +72,7 @@ ColumnLayout {
             objectName: "auditDetails-" + entry.id
             readonly property string pointName: pane.workspace.points.lookup(entry.point_id || "").name || ""
             readonly property bool hasTransition: !!entry.from_state && !!entry.to_state && entry.from_state !== entry.to_state
-            readonly property bool hasDetails: hasTransition || !!entry.alert_id || !!entry.service || !!entry.export
+            readonly property bool hasDetails: hasTransition || !!entry.alert_id || !!entry.service || !!entry.export || !!entry.details?.handover
             readonly property bool expanded: hasDetails && pane.expanded === entry.id
             selected: pane.selectedAction === entry.id
             Accessible.name: [title.text, stamp.text, summary.text].filter(Boolean).join(" · ")
@@ -120,6 +121,7 @@ ColumnLayout {
                     KitLabel { visible: !!row.entry.service; Layout.fillWidth: true; textFormat: Text.PlainText; text: [row.entry.service,AlertLabels.action(row.entry.delegated_action),row.entry.expires_at && pane.workspace.alertTime(pane.site,row.entry.expires_at)].filter(Boolean).join(" · ") }
                     KitLabel { visible: !!row.entry.export; Layout.fillWidth: true; textFormat: Text.PlainText; text: row.entry.export ? [AlertLabels.action("export"),row.entry.export.case,row.entry.export.id,pane.workspace.alertTime(pane.site,row.entry.export.interval.start),pane.workspace.alertTime(pane.site,row.entry.export.interval.end)].filter(Boolean).join(" · ") : "" }
                     KitLabel { visible: !!row.entry.details?.case; Layout.fillWidth: true; textFormat: Text.PlainText; text: row.entry.details?.case || "" }
+                    KitButton { visible: !!row.entry.details?.handover; text: qsTranslate("ShiftPanel", "Shift handover"); onClicked: pane.handoverRequested(row.entry.details.station,row.entry.details.handover) }
                     KitButton { objectName: "auditAlert-" + row.entry.id; visible: !!row.entry.alert_id; text: qsTr("Open alert"); onClicked: pane.openCard(row.entry.alert_id,this) }
                 }
             }

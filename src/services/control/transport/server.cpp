@@ -218,6 +218,12 @@ void route(const Request& req, Response& res, const std::string& peer, const Ses
         .add("monitor-layouts/{id}", [&](const PathMatch& m) { playback.layouts(req, res, site, m.values[0]); })
         .add("maps", [&](const PathMatch&) { maps(req, res, sessions, site, relative, origin); })
         .add("maps/*", [&](const PathMatch&) { maps(req, res, sessions, site, relative, origin); })
+        .add("workstations/{id}/handover",
+             [&](const PathMatch& m) { shift_handover(req, res, sessions, site, m.values[0], {}); })
+        .add("workstations/{id}/handover/preview",
+             [&](const PathMatch& m) { shift_handover(req, res, sessions, site, m.values[0], "preview"); })
+        .add("workstations/{id}/handover/{id}",
+             [&](const PathMatch& m) { shift_handover(req, res, sessions, site, m.values[0], m.values[1]); })
         .add("alerts", [&](const PathMatch&) { alert_feed(req, res, sessions, key, site, false, origin); })
         .add("alerts/stream", [&](const PathMatch&) { alert_feed(req, res, sessions, key, site, true, origin); })
         .add("alerts/{id}/archive",

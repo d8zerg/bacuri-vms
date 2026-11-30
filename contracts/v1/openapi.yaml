@@ -1595,6 +1595,125 @@ paths:
         schema:
           type: string
           minLength: 1
+  /sites/{siteId}/workstations/{stationId}/handover:
+    parameters:
+      - { $ref: '#/components/parameters/Site' }
+      - { in: path, name: stationId, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      operationId: getStationHandover
+      description: Read the pending or most recent visible transfer for this workstation. An empty object indicates no transfer.
+      responses:
+        '200':
+          description: Permission-filtered shift information.
+          content:
+            application/json:
+              schema: {oneOf: [{$ref: '#/components/schemas/ShiftHandover'}, {type: object, maxProperties: 0}]}
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/RequestFailure' }
+    post:
+      operationId: sendShiftHandover
+      description: Save the outgoing snapshot and note. A matching request ID replays the previous transfer. A pending handover must be accepted before the next one.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShiftSubmission' }
+      responses:
+        '200':
+          description: Permission-filtered shift information.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftHandover'}
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: A transfer is already pending or the request ID was used for a different transfer.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/RequestFailure' }
+  /sites/{siteId}/workstations/{stationId}/handover/preview:
+    parameters:
+      - { $ref: '#/components/parameters/Site' }
+      - { in: path, name: stationId, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      operationId: previewShiftHandover
+      description: Preview open alerts and active delegations plus personal actions since the beginning of the shift.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [since], properties: {since: {$ref: '#/components/schemas/UtcTime'}}}
+      responses:
+        '200':
+          description: Permission-filtered shift information.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftSummary'}
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/RequestFailure' }
+  /sites/{siteId}/workstations/{stationId}/handover/{handoverId}:
+    parameters:
+      - { $ref: '#/components/parameters/Site' }
+      - { in: path, name: stationId, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      - { in: path, name: handoverId, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      operationId: getShiftHandover
+      description: Read a journal transfer with current point permissions.
+      responses:
+        '200':
+          description: Permission-filtered shift information.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftHandover'}
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/RequestFailure' }
+    put:
+      operationId: acceptShiftHandover
+      description: Acknowledge a pending transfer as a different operator. Repeated acknowledgement by that operator returns the receipt.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, maxProperties: 0}
+      responses:
+        '200':
+          description: Permission-filtered shift information.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftHandover'}
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Another operator has already accepted this transfer.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/RequestFailure' }
   /sites/{siteId}/alerts/{alertId}/work:
     parameters:
       - { $ref: '#/components/parameters/Site' }
@@ -4350,6 +4469,42 @@ components:
       - archive
       - thumbnail
       - export
+    ShiftSubmission:
+      type: object
+      additionalProperties: false
+      required: [id, since, note]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        since: { $ref: '#/components/schemas/UtcTime' }
+        note: {type: string, maxLength: 2048}
+    ShiftSummary:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [point_id, kind, object, count]
+            properties:
+              point_id: { $ref: '#/components/schemas/Id' }
+              kind: {enum: [open, claim, close, delegate, bookmark, export, offline]}
+              object: {type: string, description: Alert or export ID, delegated service, bookmark UTC or an empty string for an offline camera.}
+              count: {type: integer, minimum: 1}
+    ShiftHandover:
+      allOf:
+        - { $ref: '#/components/schemas/ShiftSummary' }
+        - type: object
+          required: [id, sender, mine, recipient, sent_at, accepted_at, note]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            sender: {type: string}
+            mine: {type: boolean}
+            recipient: {type: string, description: Empty while pending.}
+            sent_at: { $ref: '#/components/schemas/UtcTime' }
+            accepted_at: {oneOf: [{$ref: '#/components/schemas/UtcTime'}, {const: ''}]}
+            note: {type: string}
     AlertAction: { enum: [claim, record_result, close] }
     AlertState: { enum: [new, in_progress, closed] }
     AlertCommand:
@@ -4402,7 +4557,7 @@ components:
         service: { type: [string, 'null'] }
         delegated_action: { enum: [claim, record_result, close, null] }
         expires_at: { type: [string, 'null'], format: date-time }
-        action: { enum: [claim, record_result, close, delegate, revoke, export, camera_control, recording_policy, manual_recording, recording_storage, node_acceleration, archive_hold, case_change] }
+        action: { enum: [claim, record_result, close, delegate, revoke, export, camera_control, recording_policy, manual_recording, recording_storage, node_acceleration, archive_hold, case_change, bookmark, shift_sent, shift_accepted] }
         outcome: { enum: [applied, denied, conflict, dispatched, unknown, rejected] }
         reason: { type: string }
         owner: { type: [string, 'null'] }
@@ -4844,6 +4999,7 @@ components:
               site_id: { $ref: '#/components/schemas/Id' }
               time_zone: {type: string, description: IANA time zone configured for the site.}
               keymap: {type: object, additionalProperties: {type: string}, description: Site keyboard defaults keyed by command identifier.}
+              capabilities: {type: array, items: {type: string}, description: Optional features supported by this site.}
               keymap_revision: {type: string, pattern: '^[0-9]+$'}
               node_id: {type: string, format: uuid, description: Local media node for this site administrator.}
               role: { type: string, enum: [administrator, operator] }
@@ -4892,6 +5048,7 @@ components:
               site_id: { $ref: '#/components/schemas/Id' }
               time_zone: {type: string, description: IANA time zone configured for the site.}
               keymap: {type: object, additionalProperties: {type: string}, description: Site keyboard defaults keyed by command identifier.}
+              capabilities: {type: array, items: {type: string}, description: Optional features supported by this site.}
               keymap_revision: {type: string, pattern: '^[0-9]+$'}
               node_id: {type: string, format: uuid, description: Local media node for this site administrator.}
               role: { type: string, enum: [administrator, operator] }
