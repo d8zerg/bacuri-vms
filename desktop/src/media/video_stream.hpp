@@ -39,6 +39,8 @@ struct StreamOptions {
     StreamSource transport{StreamSource::file_or_rtsp};
     qint64 archiveOffsetUs{};
     double archiveRate{1};
+    bool wallOutput{};
+    bool wallSoftware{};
 };
 
 // The hardware decoder of a codec on this station: NVDEC, then VA-API, or empty without one.
@@ -108,6 +110,10 @@ class VideoStream
     {
         return native_.size();
     }
+    NativeFrame::Sample picture() const
+    {
+        return wallFrame_.sample();
+    }
     QJsonObject report() const;
     QString error() const;
 
@@ -124,6 +130,7 @@ class VideoStream
     QString decoder_name(bool hardware) const;
 
     NativeFrame native_;
+    NativeFrame wallFrame_;
     int index_;
     StreamOptions options_;
     QString hardware_name_;

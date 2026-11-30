@@ -1,4 +1,5 @@
 #include "app/window_commands.hpp"
+#include "app/wall_layout.hpp"
 #include <QCoreApplication>
 #include "commands/command_time.hpp"
 #include <QGuiApplication>
@@ -83,7 +84,10 @@ void WindowCommands::registerCommands(CommandRegistry& registry)
                   {K("F11")},
                   CommandScope::Video,
                   ParameterType::None,
-                  [](const WindowCommands& w) { return w.playerFullScreen() || !w.camera().isEmpty(); },
+                  [](const WindowCommands& w) {
+                      return w.playerFullScreen() || !w.camera().isEmpty() ||
+                             (w.navigation_ && w.navigation_->page() == Navigation::Layout);
+                  },
                   [](WindowCommands& w) {
                       w.saveView();
                       if (w.playerFullScreen()) {
@@ -422,10 +426,32 @@ QVariantList WindowCommands::screens() const
     QVariantList list;
     for (auto* screen : QGuiApplication::screens()) {
         const auto number = QString::number(list.size() + 1);
-        list.append(
-            QVariantMap{{"value", number}, {"text", groupName("screen") + " " + number + " · " + screen->name()}});
+        list.append(QVariantMap{{"value", number},
+                                {"screenId", wallScreenId(screen)},
+                                {"text", groupName("screen") + " " + number + " · " + screen->name()}});
     }
     return list;
+}
+QString WindowCommands::currentScreen() const
+{
+    return window_ ? wallScreenId(window_->screen()) : QString{};
+}
+
+QString WindowCommands::layoutProfile(const QString& site) const
+{
+    return workspace_ && workspace_->ready() ? workspace_->profileForSite(site) : QString{};
+}
+
+void WindowCommands::moveWall(const QString& target)
+{
+    auto* screen = wallScreen(target);
+    if (!window_ || !screen || window_->screen() == screen)
+        return;
+    saveView();
+    window_->setScreen(screen);
+    window_->setPosition(screen->availableGeometry().topLeft());
+    if (window_->visibility() == QWindow::Windowed)
+        window_->resize(window_->size().boundedTo(screen->availableGeometry().size()));
 }
 QVariantList WindowCommands::search(const QString& query) const
 {

@@ -24,15 +24,21 @@ class WindowGroup final : public QObject
   private slots:
     void openWindow();
     void connectServer(QString address, bool newWindow);
+    void openWallWindow(QString key, QString screen);
 
   private:
     Workspace* workspaceFor(const QUrl& site);
     QQuickWindow* createWindow(Workspace* source, const QVariantList& intents = {});
     void retire(Workspace* source);
+    void restoreWalls(Workspace* source);
+    void saveWalls(Workspace* source, bool clearEmpty = false);
+    void presentWall(QQuickWindow* window, const QString& key, const QString& screen, bool fullScreen = false);
     SignInOptions options_;
     QSet<Workspace*> workspaces_;
     QHash<QQuickWindow*, Workspace*> windows_;
     QSet<Workspace*> signingOut_;
+    QSet<Workspace*> restoredWalls_;
+    QSet<Workspace*> restoringWalls_;
     bool finishing_{};
     QQmlApplicationEngine engine_;
     QQmlComponent shell_;

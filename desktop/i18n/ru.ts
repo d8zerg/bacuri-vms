@@ -598,6 +598,7 @@
         </message>
         <message><source>Synchronized archive</source><translation>Синхронный архив</translation></message>
         <message><source>No connection · %1 s</source><translation>Нет связи · %1 с</translation></message>
+        <message><source>Layouts</source><translation>Раскладки</translation></message>
     </context>
     <context>
         <name>bacuri::vms::client::SignIn</name>
@@ -1636,5 +1637,38 @@
         <message><source>±%1 ms</source><translation>±%1 мс</translation></message>
         <message><source>Reception time</source><translation>Время приёма</translation></message>
         <message><source>Index coverage unavailable</source><translation>Покрытие индекса недоступно</translation></message>
+    </context>
+    <context>
+        <name>WallEditorPanel</name>
+        <message><source>Layouts</source><translation>Раскладки</translation></message>
+        <message><source>Site</source><translation>Площадка</translation></message>
+        <message><source>Edit layout</source><translation>Изменить раскладку</translation></message>
+        <message><source>Copy layout</source><translation>Копировать раскладку</translation></message>
+        <message><source>New layout</source><translation>Новая раскладка</translation></message>
+        <message><source>Layout name</source><translation>Название раскладки</translation></message>
+        <message><source>Shared layout</source><translation>Общая раскладка</translation></message>
+        <message><source>Camera unavailable</source><translation>Камера недоступна</translation></message>
+        <message><source>Move up</source><translation>Выше</translation></message>
+        <message><source>Move down</source><translation>Ниже</translation></message>
+        <message><source>Remove camera</source><translation>Убрать камеру</translation></message>
+        <message><source>Add camera</source><translation>Добавить камеру</translation></message>
+        <message><source>Save</source><translation>Сохранить</translation></message>
+        <message><source>Cancel</source><translation>Отмена</translation></message>
+        <message><source>Delete layout</source><translation>Удалить раскладку</translation></message>
+        <message><source>Delete this layout?</source><translation>Удалить эту раскладку?</translation></message>
+        <message><source>Delete</source><translation>Удалить</translation></message>
+    </context>
+    <context>
+        <name>WallView</name>
+        <message><source>Layouts</source><translation>Раскладки</translation></message>
+        <message><source>Fit cells to camera proportions</source><translation>Укладка по пропорциям камер</translation></message>
+        <message><source>Alarm slot</source><translation>Ячейка тревоги</translation></message>
+        <message><source>Show layout on screen</source><translation>Вывод раскладки на экран</translation></message>
+        <message><source>Move window</source><translation>Перенести окно</translation></message>
+        <message><source>Open in another window</source><translation>Открыть в другом окне</translation></message>
+        <message><source>Synchronized archive</source><translation>Синхронный архив</translation></message>
+        <message><source>Camera unavailable</source><translation>Камера недоступна</translation></message>
+        <message><source>Connecting…</source><translation>Подключение…</translation></message>
+        <message><source>Open camera</source><translation>Открыть камеру</translation></message>
     </context>
 </TS>

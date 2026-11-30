@@ -8,6 +8,7 @@ using namespace bacuri::vms::client;
 
 int main(int argc, char* argv[])
 {
+    QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     QGuiApplication app(argc, argv);
     app.setOrganizationName("bacuri.vms");

@@ -1,4 +1,5 @@
 #include "media/video_stream.hpp"
+#include "media/wall_texture.hpp"
 
 #include "diagnostics/frame_stats.hpp"
 
@@ -11,6 +12,7 @@
 #include <gst/gst.h>
 #include <gst/app/gstappsrc.h>
 #include <gst/video/video.h>
+#include <gst/gl/gl.h>
 
 #include <cstdlib>
 #include <map>
@@ -168,6 +170,23 @@ struct VideoStream::Probe {
             static_cast<VideoStream*>(data)->on_frame(static_cast<std::int64_t>(GST_BUFFER_PTS(frame)));
         return GST_PAD_PROBE_OK;
     }
+    static GstPadProbeReturn wallBuffer(GstPad* pad, GstPadProbeInfo* info, gpointer data)
+    {
+        auto* stream = static_cast<VideoStream*>(data);
+        auto* frame = gst_pad_probe_info_get_buffer(info);
+        if (!frame || !GST_BUFFER_PTS_IS_VALID(frame))
+            return GST_PAD_PROBE_OK;
+        auto* memory = gst_buffer_n_memory(frame) ? gst_buffer_peek_memory(frame, 0) : nullptr;
+        if (memory && gst_is_gl_memory(memory) && !gst_buffer_get_gl_sync_meta(frame)) {
+            auto* context = reinterpret_cast<GstGLBaseMemory*>(memory)->context;
+            frame = gst_buffer_make_writable(frame);
+            GST_PAD_PROBE_INFO_DATA(info) = frame;
+            if (auto* fence = gst_buffer_add_gl_sync_meta(context, frame))
+                gst_gl_sync_meta_set_sync_point(fence, context);
+        }
+        stream->wallFrame_.receive(pad, frame);
+        return buffer(pad, info, data);
+    }
 };
 
 VideoStream::VideoStream(int index, StreamOptions options) : index_{index}, options_{std::move(options)} {}
@@ -196,6 +215,7 @@ void VideoStream::release()
     if (pipeline_ != nullptr) {
         gst_element_set_state(pipeline_, GST_STATE_NULL);
         native_.clear();
+        wallFrame_.clear();
         gst_object_unref(pipeline_);
         pipeline_ = nullptr;
     }
@@ -287,9 +307,16 @@ void VideoStream::build(bool hardware)
         limits += QStringLiteral(" ! videoscale ! video/x-raw,width=[1,%1],height=[1,%2]")
                       .arg(options_.max_size.width())
                       .arg(options_.max_size.height());
+    const bool wallGl = options_.wallOutput && !options_.wallSoftware && wallContextAvailable();
+    const auto output = wallGl ? QStringLiteral("glupload ! glcolorconvert ! "
+                                                "video/x-raw(memory:GLMemory),format=RGBA,texture-target=2D "
+                                                "! fakesink name=sink sync=true")
+                        : options_.wallOutput
+                            ? QStringLiteral("videoconvert ! video/x-raw,format=RGBA ! "
+                                             "fakesink name=sink sync=true")
+                            : QStringLiteral("glupload ! glcolorconvert ! qml6glsink name=sink sync=true");
     const auto description =
-        QStringLiteral("%1 ! %2 name=decoder%3 ! glupload ! glcolorconvert ! qml6glsink name=sink sync=true")
-            .arg(source, decoder_name(hardware), limits);
+        QStringLiteral("%1 ! %2 name=decoder%3 ! %4").arg(source, decoder_name(hardware), limits, output);
     GError* failure{};
     pipeline_ = gst_parse_launch(description.toUtf8().constData(), &failure);
     if (failure != nullptr) {
@@ -301,6 +328,8 @@ void VideoStream::build(bool hardware)
         return;
     }
     sink_ = gst_bin_get_by_name(GST_BIN(pipeline_), "sink");
+    if (wallGl)
+        configureWallContext(pipeline_);
     if (options_.archiveOffsetUs > 0)
         g_object_set(sink_, "ts-offset", -gint64(double(options_.archiveOffsetUs) * 1000 / options_.archiveRate),
                      nullptr);
@@ -314,7 +343,8 @@ void VideoStream::build(bool hardware)
     auto* pad = gst_element_get_static_pad(sink_, "sink");
     if (options_.archiveRate != 1)
         gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, &Probe::archiveSegment, this, nullptr);
-    gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, &Probe::buffer, this, nullptr);
+    gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, options_.wallOutput ? &Probe::wallBuffer : &Probe::buffer,
+                      this, nullptr);
     gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_EVENT_FLUSH, &Probe::flush, this, nullptr);
     gst_object_unref(pad);
     auto* bus = gst_element_get_bus(pipeline_);

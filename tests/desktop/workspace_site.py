@@ -21,7 +21,9 @@ from urllib.parse import parse_qs, urlsplit
 site_id = "00000000-0000-4000-8000-000000000001"
 point = "00000000-0000-4000-8000-000000000003"
 comparison_point = "00000000-0000-4000-8000-000000000009"
+density_points = [f"00000000-0000-4000-8000-{100+i:012d}" for i in range(16)]
 camera_path = f"/api/v1/sites/{site_id}/cameras"
+layout_path = f"/api/v1/sites/{site_id}/monitor-layouts"
 point_path = f"/api/v1/sites/{site_id}/points/{point}"
 second_site = "00000000-0000-4000-8000-000000000004"
 archive_ids = [str(uuid.uuid4()), str(uuid.uuid4())]
@@ -69,10 +71,21 @@ class Site(BaseHTTPRequestHandler):
         subscription = json.loads(bytes(byte ^ mask[i % 4] for i, byte in enumerate(data)))
         if subscription != {"type": "subscribe", "after": "1"}:
             return
-        for event in ({"type": "upsert", "cursor": "2", "alert": {"id": "streamed", "point_id": point, "observed_at": "2000-01-01T12:15:00Z"}},
-                      {"type": "remove", "cursor": "3", "alert_id": "streamed"}):
+        if (files / "wall-layouts").exists():
+            events = [
+                (f"wall-alarm-{i}", {"type": "upsert", "cursor": str(i + 2),
+                 "alert": {"id": f"wall-alarm-{i}", "point_id": camera, "work_state": "in_progress" if i == 1 else "new",
+                           "observed_at": "2000-01-01T12:15:00Z"}})
+                for i, camera in enumerate([comparison_point, point, comparison_point])
+            ]
+        else:
+            events = [
+                ("upsert", {"type": "upsert", "cursor": "2", "alert": {"id": "streamed", "point_id": point, "observed_at": "2000-01-01T12:15:00Z"}}),
+                ("remove", {"type": "remove", "cursor": "3", "alert_id": "streamed"})
+            ]
+        for trigger, event in events:
             deadline = monotonic() + 30
-            while not (files / event["type"]).exists():
+            while not (files / trigger).exists():
                 if monotonic() > deadline:
                     return
                 sleep(.025)
@@ -116,7 +129,11 @@ class Site(BaseHTTPRequestHandler):
             size = int(peer.stdout.readline())
             return self.send_body(200, "application/sdp", peer.stdout.read(size))
         body = json.loads(raw)
-        target = comparison_point if (files / "comparison").exists() and f"/{comparison_point}/" in self.path else point
+        varied = (files / "comparison").exists() or (files / "wall-layouts").exists()
+        available = [point] + ([comparison_point] if varied else [])
+        if (files / "wall-density").exists():
+            available += density_points
+        target = next((camera for camera in available if f"/points/{camera}/" in self.path), point)
         target_path = f"/api/v1/sites/{site_id}/points/{target}"
         if self.path == camera_path and self.authorized():
             key = self.headers.get("Idempotency-Key")
@@ -136,6 +153,8 @@ class Site(BaseHTTPRequestHandler):
             if self.path == target_path + "/media-sessions":
                 if not self.headers.get("Idempotency-Key") or body.get("accept_masked") is not True:
                     return self.respond(400, {})
+                if (files / "wall-density").exists() and len(self.server.media) >= 16:
+                    return self.respond(429, {"code": "rate_limited"})
                 if body.get("quality") == "main" and (files / "main-bandwidth-limit").exists():
                     return self.respond(409, {"code": "video_bandwidth_limit"})
                 sid = str(uuid.uuid4())
@@ -151,6 +170,9 @@ class Site(BaseHTTPRequestHandler):
                 video = {"codec": "h264", "source_codec": "h264", "profile": profile, "width": 320, "height": 180}
                 if profile == "main" and (files / "comparison").exists():
                     video.update(codec="h265", source_codec="h265", width=640, height=360)
+                if body.get("mode") == "live" and (files / "wall-layouts").exists():
+                    with (files / "wall-sessions").open("a") as log:
+                        print(target, profile, file=log)
                 return self.respond(201, {"id": sid, "point_id": target, "selection": body, "video": video, "expires_at":
                                     (datetime.now(UTC) + timedelta(minutes=1)).isoformat()})
             if self.path == point_path + "/snapshot-receipts" and body.get("access_revision") == "1":
@@ -269,7 +291,9 @@ class Site(BaseHTTPRequestHandler):
         if self.path == point_path + "/ptz":
             actions = [{"command": "preset_goto", "target": f"position-{i}", "label": f"Position {i}"} for i in range(1, 10)]
             return self.respond(200, {"device_id": "device", "actions": actions, "inputs": [], "history": []})
-        if self.path == f"/api/v1/sites/{site_id}/monitor-layouts":
+        if self.path == layout_path:
+            if (files / "wall-layouts").exists():
+                return self.respond(200, list(self.server.layouts.values()))
             return self.respond(200, [{"id": "wall", "name": "Entrance wall", "points": [point,None]}])
         if self.path == f"/api/v1/sites/{site_id}/alerts/stream":
             return self.feed()
@@ -318,7 +342,8 @@ class Site(BaseHTTPRequestHandler):
         if self.path != f"/api/v1/sites/{site_id}/points":
             return self.respond(404, {})
         self.server.reads += 1
-        if self.server.reads == 2 and not (files / "operator-controls").exists() and not compare:
+        wall = (files / "wall-layouts").exists()
+        if self.server.reads == 2 and not (files / "operator-controls").exists() and not compare and not wall:
             return self.respond(503, {"code": "dependency_unavailable"})
         controls = {}
         if (files / "operator-controls").exists():
@@ -330,11 +355,27 @@ class Site(BaseHTTPRequestHandler):
             "connection": "offline" if (files / "comparison-camera-offline").exists() else "online",
             "recording": "current",
         }]
-        if compare:
+        if compare or wall:
             rows.append(dict(rows[0], id=comparison_point, name="Gate B"))
+        if (files / "wall-density").exists():
+            rows.extend(dict(rows[0], id=id, name=f"Camera {index + 1:02d}")
+                        for index, id in enumerate(density_points))
+        if wall and (files / "wall-revoked").exists():
+            rows = rows[1:]
         self.respond(200, rows)
 
     def do_PUT(self):
+        if self.authorized() and self.path.startswith(layout_path + "/") and (files / "wall-layouts").exists():
+            id = self.path.rsplit("/", 1)[-1]
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            current = self.server.layouts.get(id, {"editable": True, "revision": "0"})
+            if not current["editable"] or body["shared"]:
+                return self.respond(403, {"code": "forbidden"})
+            if body["revision"] != current["revision"]:
+                return self.respond(409, {"code": "revision_conflict"})
+            rev = str(int(current["revision"]) + 1)
+            self.server.layouts[id] = dict(body, id=id, editable=True, revision=rev)
+            return self.respond(200, {"id": id, "revision": rev})
         if self.authorized() and self.path == point_path + "/recording":
             self.server.manual = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["active"]
             return self.respond(200, {"enabled": True, "active": self.server.manual, "until_us": None})
@@ -342,6 +383,14 @@ class Site(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         sid = self.path.split("/")[-1]
+        if self.authorized() and self.path.startswith(layout_path + "/") and (files / "wall-layouts").exists():
+            row = self.server.layouts.get(sid)
+            if not row or not row["editable"]:
+                return self.respond(404, {"code": "not_found"})
+            if self.headers.get("If-Match") != f'"{row["revision"]}"':
+                return self.respond(409, {"code": "revision_conflict"})
+            del self.server.layouts[sid]
+            return self.respond(204, None)
         if self.authorized() and self.path == f"/api/v1/media-sessions/{sid}" and sid in self.server.media:
             if self.server.archives.pop(sid, None) is not None:
                 (files / ("released-" + sid)).touch()
@@ -363,6 +412,9 @@ with ThreadingHTTPServer(("127.0.0.1", int(sys.argv[3]) if len(sys.argv) > 3 els
     site.token = "d1." + f"{site.server_port:064x}"
     site.media = {}
     site.archives = {}
+    shared_layout = "00000000-0000-4000-8000-000000000070"
+    site.layouts = {shared_layout: dict(id=shared_layout, name="Shared entrance", points=[point, None],
+                                     shared=True, editable=False, revision="1")}
     recording = (files / "recording.mp4").read_bytes()
     offset = 0
     fragments = []

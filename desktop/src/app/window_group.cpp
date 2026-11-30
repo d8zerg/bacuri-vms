@@ -1,6 +1,8 @@
 #include "app/window_group.hpp"
 #include "app/navigation.hpp"
 #include "app/server_directory.hpp"
+#include "app/wall_layout.hpp"
+#include "app/window_commands.hpp"
 #include <QSettings>
 
 #include "settings/preferences.hpp"
@@ -54,6 +56,11 @@ Workspace* WindowGroup::workspaceFor(const QUrl& site)
     connect(source, &Workspace::authenticated, directory, &ServerDirectory::remember);
     connect(
         source->exports(), &ExportJobs::changed, this, [this, source] { retire(source); }, Qt::QueuedConnection);
+    connect(source, &Workspace::layoutsChanged, this, [this, source] { restoreWalls(source); });
+    connect(source, &Workspace::changed, this, [this, source] {
+        if (!source->signedIn() || source->signingOut())
+            restoredWalls_.remove(source);
+    });
     return source;
 }
 
@@ -62,6 +69,7 @@ void WindowGroup::retire(Workspace* source)
     if (!workspaces_.contains(source) || (!finishing_ && windows_.values().contains(source)) ||
         source->exports()->busy() || signingOut_.contains(source))
         return;
+    restoredWalls_.remove(source);
     if (source->signedIn()) {
         signingOut_.insert(source);
         connect(source, &Workspace::changed, this, [this, source] {
@@ -103,6 +111,83 @@ QQuickWindow* WindowGroup::open(const QVariantList& intents)
 void WindowGroup::openWindow()
 {
     createWindow(windows_.value(qobject_cast<QQuickWindow*>(sender())));
+}
+
+void WindowGroup::presentWall(QQuickWindow* window, const QString& key, const QString& screen, bool fullScreen)
+{
+    if (auto* target = wallScreen(screen); target && window->screen() != target) {
+        window->setScreen(target);
+        window->resize(window->size().boundedTo(target->availableGeometry().size()));
+        window->setPosition(target->availableGeometry().topLeft());
+    }
+    QMetaObject::invokeMethod(window, "presentWall", Q_ARG(QVariant, key));
+    if (fullScreen)
+        if (auto* commands = window->findChild<WindowCommands*>())
+            commands->invoke("expand");
+}
+
+void WindowGroup::openWallWindow(QString key, QString screen)
+{
+    auto* source = windows_.value(qobject_cast<QQuickWindow*>(sender()));
+    if (!source || !source->ready() || source->index().object(key).value("kind") != "layout")
+        return;
+    if (auto* window = createWindow(source))
+        presentWall(window, key, screen);
+}
+
+void WindowGroup::restoreWalls(Workspace* source)
+{
+    if (!source->ready() || source->loadingLayouts() || restoredWalls_.contains(source))
+        return;
+    const auto profile = source->profile({});
+    if (profile.isEmpty())
+        return;
+    restoredWalls_.insert(source);
+    const auto layouts = QSettings().value("profiles/" + profile + "/wall-windows").toList();
+    if (layouts.isEmpty())
+        return;
+    QQuickWindow* overview{};
+    for (auto* window : windows_.keys(source)) {
+        const auto* nav = window->property("navigation").value<Navigation*>();
+        if (nav && nav->page() == Navigation::Layout)
+            return;
+        if (nav && nav->page() == Navigation::Overview)
+            overview = window;
+    }
+    if (!overview)
+        return;
+    restoringWalls_.insert(source);
+    for (const auto& entry : layouts) {
+        const auto row = entry.toMap();
+        const auto key = row.value("layout").toString();
+        if (source->index().object(key).value("kind") != "layout")
+            continue;
+        auto* window = overview ? std::exchange(overview, nullptr) : createWindow(source);
+        if (window)
+            presentWall(window, key, row.value("screen").toString(), row.value("fullScreen").toBool());
+    }
+    restoringWalls_.remove(source);
+}
+
+void WindowGroup::saveWalls(Workspace* source, bool clearEmpty)
+{
+    if (!source->ready() || restoringWalls_.contains(source))
+        return;
+    const auto profile = source->profile({});
+    if (profile.isEmpty())
+        return;
+    QVariantList placements;
+    for (auto* window : windows_.keys(source)) {
+        const auto* nav = window->property("navigation").value<Navigation*>();
+        if (!window->isVisible() || !nav || nav->page() != Navigation::Layout ||
+            !validMediaId(source->index().object(nav->currentId()).value("id").toString()))
+            continue;
+        placements.append(QVariantMap{{"layout", nav->currentId()},
+                                      {"screen", wallScreenId(window->screen())},
+                                      {"fullScreen", window->visibility() == QWindow::FullScreen}});
+    }
+    if (!placements.isEmpty() || clearEmpty)
+        QSettings().setValue("profiles/" + profile + "/wall-windows", placements);
 }
 
 void WindowGroup::connectServer(QString address, bool newWindow)
@@ -175,6 +260,31 @@ QQuickWindow* WindowGroup::createWindow(Workspace* source, const QVariantList& i
     }
     window->QObject::setParent(&shell_);
     windows_.insert(window, source);
+    if (!show_catalog_) {
+        if (auto* navigation = window->property("navigation").value<Navigation*>())
+            connect(navigation, &Navigation::changed, this, [this, window, source, navigation] {
+                const bool wall =
+                    navigation->page() == Navigation::Layout && navigation->currentId().startsWith("layout/");
+                const bool wasWall = window->property("namedWall").toBool();
+                window->setProperty("namedWall", wall);
+                if (wall || wasWall)
+                    saveWalls(source, wasWall && !wall);
+            });
+        connect(window, &QWindow::screenChanged, this, [this, source] { saveWalls(source); });
+        connect(window, &QWindow::visibilityChanged, this, [this, source] { saveWalls(source); });
+        connect(qGuiApp, &QGuiApplication::screenRemoved, window, [window](QScreen* removed) {
+            if (!window->property("namedWall").toBool())
+                return;
+            auto* target = QGuiApplication::primaryScreen();
+            if (!target || target == removed)
+                return;
+            if (!window->screen() || window->screen() == removed)
+                window->setScreen(target);
+            if (window->visibility() == QWindow::Windowed &&
+                !window->screen()->availableGeometry().contains(window->geometry().center()))
+                window->setPosition(window->screen()->availableGeometry().topLeft());
+        });
+    }
     connect(window, &QObject::destroyed, this, [this, window, source] {
         windows_.remove(window);
         if (!show_catalog_)
@@ -182,6 +292,8 @@ QQuickWindow* WindowGroup::createWindow(Workspace* source, const QVariantList& i
     });
     connect(window, SIGNAL(connectServer(QString, bool)), this, SLOT(connectServer(QString, bool)));
     connect(window, SIGNAL(newWindow()), this, SLOT(openWindow()));
+    if (!show_catalog_)
+        connect(window, SIGNAL(newWallWindow(QString, QString)), this, SLOT(openWallWindow(QString, QString)));
     connect(window, SIGNAL(closing(QQuickCloseEvent*)), window, SLOT(deleteLater()));
     return window;
 }

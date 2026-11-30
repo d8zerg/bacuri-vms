@@ -10,6 +10,7 @@
 #include "archive/investigation.hpp"
 #include "archive/archive_timeline.hpp"
 #include "live/live_preview.hpp"
+#include "live/wall_preview.hpp"
 #include "live/audio_channel.hpp"
 
 namespace bacuri::vms::client
@@ -63,6 +64,11 @@ struct AudioChannelType {
     Q_GADGET
     QML_FOREIGN(AudioChannel)
     QML_NAMED_ELEMENT(AudioChannel)
+};
+struct WallPreviewType {
+    Q_GADGET
+    QML_FOREIGN(WallPreview)
+    QML_NAMED_ELEMENT(WallPreview)
 };
 struct LivePreviewType {
     Q_GADGET

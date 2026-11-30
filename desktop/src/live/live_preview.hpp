@@ -59,9 +59,15 @@ class LivePreview : public QQuickItem
     }
     Q_INVOKABLE void open(QObject* site, const QString& id, bool thumbnail = false);
     Q_INVOKABLE void close();
+    void enableWallOutput()
+    {
+        wallOutput_ = true;
+    }
+    NativeFrame::Sample wallPicture() const;
     QJsonObject report() const;
   signals:
     void changed();
+    void pictureChanged();
 
   private:
     bool permitted(const QVariantMap& point) const;
@@ -92,6 +98,7 @@ class LivePreview : public QQuickItem
     QElapsedTimer startup_, lastFrame_, reduced_;
     std::optional<std::int64_t> lastPts_;
     bool sent_{}, ready_{}, stale_{};
+    bool wallOutput_{}, wallSoftware_{};
     int secondsSinceFrame_{};
     DecoderChoice decoder_{DecoderChoice::automatic};
 };

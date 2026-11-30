@@ -13,9 +13,12 @@
 #include <QCryptographicHash>
 #include <QProcess>
 #include "app/window_group.hpp"
+#include "app/layout_editor.hpp"
+#include "app/wall_layout.hpp"
 #include "media/stream_group.hpp"
 #include "media/graphics_probe.hpp"
 #include "live/live_preview.hpp"
+#include "live/wall_preview.hpp"
 #include "settings/preferences.hpp"
 
 #include <QAccessible>
@@ -1119,6 +1122,248 @@ class ShellTest : public QObject
         QTest::mouseRelease(window, Qt::LeftButton, {}, center(talk));
         QVERIFY(deny.remove());
         QVERIFY(marker.remove());
+        window->close();
+        group.finish();
+        QDesktopServices::unsetUrlHandler("https");
+    }
+
+    void wallLayouts()
+    {
+        WallLayout shapes;
+        shapes.configure({}, {}, {"wide", "portrait", "panorama"});
+        shapes.observeSize("wide", {1920, 1080});
+        shapes.observeSize("portrait", {720, 1280});
+        shapes.observeSize("panorama", {3840, 960});
+        const QSizeF area(1280, 720);
+        const auto fixed = shapes.geometry(area, 4);
+        shapes.setAdaptive(true);
+        const auto adaptive = shapes.geometry(area, 4);
+        QCOMPARE(adaptive.size(), 3);
+        const auto coverage = [](const QVariantList& positions) {
+            const std::array<double, 3> aspect{16. / 9., 9. / 16., 4.};
+            double sum = 0;
+            for (qsizetype i = 0; i < positions.size(); ++i) {
+                const auto box = positions.at(i).toRectF();
+                const auto ratio = aspect.at(size_t(i));
+                const auto height = std::min(box.height(), box.width() / ratio);
+                sum += height * height * ratio;
+            }
+            return sum;
+        };
+        QVERIFY(coverage(adaptive) >= coverage(fixed));
+        for (qsizetype i = 0; i < adaptive.size(); ++i)
+            for (qsizetype j = i + 1; j < adaptive.size(); ++j)
+                QVERIFY(!adaptive.at(i).toRectF().intersects(adaptive.at(j).toRectF()));
+        QDir files(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        QFile marker(files.filePath("wall-layouts"));
+        QVERIFY(marker.open(QIODevice::WriteOnly));
+        marker.close();
+        const QString camera = "00000000-0000-4000-8000-000000000003";
+        const QString other = "00000000-0000-4000-8000-000000000009";
+        QDesktopServices::setUrlHandler("https", this, "confirm");
+        WindowGroup group({QUrl(qEnvironmentVariable("BACURI_TEST_SITE")), qEnvironmentVariable("BACURI_TEST_CA"),
+                           {}, 90}, false);
+        auto* first = group.open();
+        QVERIFY(first);
+        auto* workspace = first->property("workspace").value<Workspace*>();
+        QVERIFY(workspace);
+        workspace->signIn(workspace->address());
+        QVERIFY(QTest::qWaitFor([&] { return workspace->ready() && workspace->monitorLayouts().size() == 1; }, 8000));
+        const auto shared = workspace->monitorLayouts().first().toMap().value("data").toMap();
+        QVERIFY(shared.value("shared").toBool());
+        QVERIFY(!shared.value("editable").toBool());
+        QCOMPARE(shared.value("points").toList().size(), 2);
+
+        LayoutEditor editor;
+        QSignalSpy saved(&editor, &LayoutEditor::saved);
+        QSignalSpy removed(&editor, &LayoutEditor::removed);
+        const auto site = workspace->point(camera).value("site_id").toString();
+        editor.save(workspace, site, shared, "Forbidden edit", true, {camera});
+        QVERIFY(!editor.error().isEmpty());
+        QVERIFY(!editor.busy());
+        editor.save(workspace, site, {}, "Operator layout", false, {camera, other});
+        QVERIFY(saved.wait(5000));
+        const auto key = saved.first().first().toString();
+        QVERIFY(QTest::qWaitFor([&] { return !workspace->index().object(key).isEmpty(); }));
+        auto read = [&] { return workspace->index().object(key).value("data").toMap(); };
+        const auto v1 = read();
+        QCOMPARE(v1.value("revision").toString(), "1");
+        QCOMPARE(v1.value("points").toStringList(), (QStringList{camera, other}));
+        editor.save(workspace, site, v1, "Operator layout", false, {other, camera});
+        QVERIFY(saved.wait(5000));
+        QVERIFY(QTest::qWaitFor([&] { return read().value("revision") == "2"; }));
+        QCOMPARE(read().value("points").toStringList(), (QStringList{other, camera}));
+        editor.save(workspace, site, v1, "Stale edit", false, {camera});
+        QVERIFY(QTest::qWaitFor([&] { return !editor.busy(); }));
+        QVERIFY(!editor.error().isEmpty());
+        QCOMPARE(read().value("name").toString(), "Operator layout");
+
+        QVERIFY(QMetaObject::invokeMethod(first, "presentWall", Q_ARG(QVariant, key)));
+        const auto present = QGuiApplication::allWindows();
+        QVERIFY(QMetaObject::invokeMethod(first, "newWallWindow", Q_ARG(QString, key),
+                                          Q_ARG(QString, wallScreenId(first->screen()))));
+        QQuickWindow* second{};
+        QVERIFY(QTest::qWaitFor([&] {
+            for (auto* window : QGuiApplication::allWindows())
+                if (!present.contains(window))
+                    if (auto* candidate = qobject_cast<QQuickWindow*>(window); candidate && candidate->isVisible())
+                        second = candidate;
+            return second;
+        }));
+        const auto picture = [](QQuickWindow* window, int index) -> WallPreview* {
+            return qobject_cast<WallPreview*>(item(window->contentItem(), QString("layoutVideo-%1").arg(index)));
+        };
+        QVERIFY(QTest::qWaitFor([&] {
+            return picture(first, 0) && picture(second, 0) && picture(first, 1) && picture(second, 1) &&
+                   picture(first, 0)->ready() && picture(second, 0)->ready() &&
+                   picture(first, 1)->ready() && picture(second, 1)->ready();
+        }, 18000));
+        QFile sessions(files.filePath("wall-sessions"));
+        QVERIFY(sessions.open(QIODevice::ReadOnly));
+        QCOMPARE(sessions.readAll().count("secondary"), 2);
+        sessions.close();
+        const auto havePixels = [](QQuickWindow* window, WallPreview* tile) {
+            const auto screen = window->grabWindow();
+            const auto image = QSizeF(tile->frameSize()).scaled(tile->size(), Qt::KeepAspectRatio);
+            const auto point = tile->mapToScene(QPointF(tile->width() / 2 + image.width() * 0.28,
+                                                        tile->height() / 2 - image.height() * 0.32));
+            const auto pixel = screen.pixelColor((point * window->devicePixelRatio()).toPoint());
+            return pixel.red() > 200 && pixel.green() < 70 && pixel.blue() < 70;
+        };
+        QVERIFY(QTest::qWaitFor([&] { return havePixels(first, picture(first, 0)); }, 4000));
+        QVERIFY(QTest::qWaitFor([&] { return havePixels(second, picture(second, 0)); }, 4000));
+        QVERIFY(picture(first, 0)->videoReport().value("shared_gl_texture").toBool());
+        QVERIFY(picture(second, 0)->videoReport().value("shared_gl_texture").toBool());
+        const auto report = QDir(qEnvironmentVariable("BACURI_SHELL_REPORT"));
+        QVERIFY(first->grabWindow().save(report.filePath("wall.png")));
+        const auto before = picture(second, 0)->videoReport().value("frames").toLongLong();
+        first->close();
+        QVERIFY(QTest::qWaitFor([&] {
+            return picture(second, 0)->videoReport().value("frames").toLongLong() > before;
+        }, 3000));
+        QVERIFY(sessions.open(QIODevice::ReadOnly));
+        QCOMPARE(sessions.readAll().count("secondary"), 2);
+
+        auto* grid = second->findChild<WallLayout*>();
+        QVERIFY(grid);
+        auto* caption = item(second->contentItem(), "wallCell-0");
+        QVERIFY(caption);
+        QVERIFY(QMetaObject::invokeMethod(caption, "clicked"));
+        QCOMPARE(grid->expanded(), 0);
+        QVERIFY(QMetaObject::invokeMethod(caption, "clicked"));
+        QCOMPARE(grid->expanded(), -1);
+        auto* alarm = item(second->contentItem(), "wallAlarmSlot", true);
+        QVERIFY(alarm && QMetaObject::invokeMethod(alarm, "clicked"));
+        QVERIFY(grid->alarmSlot());
+        const auto cellBounds = [](QQuickItem* tile) { return tile->mapRectToScene(tile->boundingRect()); };
+        QVERIFY(picture(second, 0) && picture(second, 1));
+        const auto bounds = cellBounds(picture(second, 0));
+        const auto following = cellBounds(picture(second, 1));
+        for (int i = 0; i < 3; ++i) {
+            const auto id = QString("wall-alarm-%1").arg(i);
+            QFile raised(files.filePath(id));
+            QVERIFY(raised.open(QIODevice::WriteOnly));
+            raised.close();
+            QVERIFY(QTest::qWaitFor([&] {
+                auto* alarmTile = picture(second, 2);
+                return alarmTile && alarmTile->property("camera").toString() == (i == 1 ? camera : other) &&
+                       std::ranges::any_of(workspace->alertFeed(site), [&](const QVariant& value) {
+                           return value.toMap().value("id") == id;
+                       });
+            }, 5000));
+            QCOMPARE(cellBounds(picture(second, 0)), bounds);
+            QCOMPARE(cellBounds(picture(second, 1)), following);
+        }
+        QFile revoked(files.filePath("wall-revoked"));
+        QVERIFY(revoked.open(QIODevice::WriteOnly));
+        revoked.close();
+        QVERIFY(QTest::qWaitFor([&] { return !picture(second, 1)->ready(); }, 6000));
+        QVERIFY(picture(second, 0)->ready());
+        QVERIFY(grid->renderReport().value("frames").toULongLong() > 0);
+        auto* navigation = second->property("navigation").value<Navigation*>();
+        QVERIFY(navigation);
+        const auto screen = wallScreenId(second->screen());
+        workspace->signOut();
+        QVERIFY(QTest::qWaitFor([&] { return !workspace->signedIn() && navigation->page() == Navigation::Overview; }));
+        workspace->signIn(workspace->address());
+        QVERIFY(QTest::qWaitFor([&] {
+            return workspace->ready() && navigation->page() == Navigation::Layout &&
+                   navigation->currentId() == key && wallScreenId(second->screen()) == screen &&
+                   second->findChild<WallLayout*>() && second->findChild<WallLayout*>()->alarmSlot();
+        }, 8000));
+        const auto tested = read();
+        editor.remove(workspace, site, tested);
+        QVERIFY(removed.wait(5000));
+        QVERIFY(QTest::qWaitFor([&] { return workspace->index().object(key).isEmpty(); }));
+        second->close();
+        group.finish();
+        QDesktopServices::unsetUrlHandler("https");
+    }
+
+    void wallDensity()
+    {
+        QDir files(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        for (const auto& mode : {"wall-layouts", "wall-density"}) {
+            QFile marker(files.filePath(mode));
+            QVERIFY(marker.open(QIODevice::WriteOnly));
+        }
+        QDesktopServices::setUrlHandler("https", this, "confirm");
+        WindowGroup group({QUrl(qEnvironmentVariable("BACURI_TEST_SITE")), qEnvironmentVariable("BACURI_TEST_CA"),
+                           {}, 90}, false);
+        auto* window = group.open();
+        QVERIFY(window);
+        auto* workspace = window->property("workspace").value<Workspace*>();
+        QVERIFY(workspace);
+        workspace->signIn(workspace->address());
+        QVERIFY(QTest::qWaitFor([&] { return workspace->ready(); }, 8000));
+        QStringList cameras;
+        for (int index = 0; index < 16; ++index)
+            cameras << QStringLiteral("00000000-0000-4000-8000-%1").arg(100 + index, 12, 10, QChar('0'));
+        LayoutEditor editor;
+        QSignalSpy saved(&editor, &LayoutEditor::saved);
+        editor.save(workspace, workspace->point(cameras.first()).value("site_id").toString(), {}, "16 cameras",
+                    false, cameras);
+        QVERIFY(saved.wait(5000));
+        const auto key = saved.first().first().toString();
+        QVERIFY(QTest::qWaitFor([&] { return !workspace->index().object(key).isEmpty(); }));
+        QElapsedTimer startup;
+        startup.start();
+        QVERIFY(QMetaObject::invokeMethod(window, "presentWall", Q_ARG(QVariant, key)));
+        QList<WallPreview*> tiles;
+        const QDir report(qEnvironmentVariable("BACURI_SHELL_REPORT"));
+        const bool ready = QTest::qWaitFor([&] {
+            tiles.clear();
+            for (int i = 0; i < 16; ++i)
+                if (auto* tile = qobject_cast<WallPreview*>(
+                        item(window->contentItem(), QStringLiteral("layoutVideo-%1").arg(i))))
+                    tiles.append(tile);
+            return tiles.size() == 16 && std::ranges::all_of(tiles, [](WallPreview* tile) { return tile->ready(); });
+        }, 25000);
+        if (!ready) {
+            QFile::copy(files.filePath("wall-sessions"), report.filePath("wall-sessions.log"));
+            window->grabWindow().save(report.filePath("wall-loading.png"));
+        }
+        QVERIFY2(ready, qPrintable(QString("Visible wall tiles %1, ready %2").arg(tiles.size()).arg(
+            std::ranges::count_if(tiles, [](const WallPreview* tile) { return tile->ready(); }))));
+        const auto firstPictureMs = startup.elapsed();
+        auto* grid = window->findChild<WallLayout*>();
+        QVERIFY(grid);
+        QVERIFY(QTest::qWaitFor([&] {
+            return std::ranges::all_of(tiles, [](WallPreview* tile) {
+                return tile->videoReport().value("frames").toLongLong() >= 20;
+            });
+        }, 10000));
+        QFile sessions(files.filePath("wall-sessions"));
+        QVERIFY(sessions.open(QIODevice::ReadOnly));
+        QCOMPARE(sessions.readAll().count("secondary"), 16);
+        QVariantList channels;
+        for (const auto* tile : tiles)
+            channels.append(tile->videoReport());
+        QFile trace(report.filePath("wall-density.json"));
+        QVERIFY(trace.open(QIODevice::WriteOnly));
+        trace.write(QJsonDocument::fromVariant(QVariantMap{{"all_ready_ms", firstPictureMs},
+            {"render", grid->renderReport()}, {"cells", channels}}).toJson());
+        QVERIFY(window->grabWindow().save(report.filePath("wall-density.png")));
         window->close();
         group.finish();
         QDesktopServices::unsetUrlHandler("https");
@@ -3772,6 +4017,11 @@ class ShellTest : public QObject
         QCOMPARE(monitor->screen(), screens[1]);
         QCOMPARE(nav->page(), Navigation::Layout);
         QCOMPARE(layoutCommands->layout()["data"].toMap()["points"].toList().size(), 3);
+        layoutCommands->moveWall(wallScreenId(initialScreen));
+        QCOMPARE(monitor->screen(), initialScreen);
+        QCOMPARE(nav->page(), Navigation::Layout);
+        layoutCommands->invoke("undo");
+        QCOMPARE(monitor->screen(), screens[1]);
         layoutCommands->invoke("undo");
         QCOMPARE(monitor->screen(), initialScreen);
         QCOMPARE(nav->page(), Navigation::Overview);
@@ -3781,6 +4031,7 @@ class ShellTest : public QObject
 
 int main(int argc, char** argv)
 {
+    QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     gst_init(&argc, &argv);
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     QGuiApplication app(argc, argv);

@@ -113,6 +113,9 @@ class WindowCommands : public QObject, private WindowContext
                                  const QString& end = {}, const QString& argument = {});
     Q_INVOKABLE void applyLayout(const QString& key, const QString& screen);
     Q_INVOKABLE QVariantList screens() const;
+    Q_INVOKABLE QString currentScreen() const;
+    Q_INVOKABLE QString layoutProfile(const QString& site) const;
+    Q_INVOKABLE void moveWall(const QString& target);
     Q_INVOKABLE QString ptzName(const QString& command) const
     {
         return LiveCommands::ptzName(command);

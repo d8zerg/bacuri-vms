@@ -37,6 +37,11 @@ ApplicationWindow {
     property string overviewTitle: connected ? qsTr("Observation points") : qsTr("Site sign-in")
     readonly property Flickable viewport: scroll.contentItem as Flickable
     signal newWindow
+    signal newWallWindow(string key, string screen)
+    function presentWall(key) {
+        nav.push(Navigation.Layout, key, currentFocusTarget())
+        backButton.forceActiveFocus()
+    }
     signal connectServer(string address, bool newWindow)
     function requestHelp(article: string, cause: string) {
         const picker = nav.page === Navigation.Settings ? settingsServers.item as ServerPicker : overviewContent?.servers
@@ -193,11 +198,20 @@ ApplicationWindow {
         onInspectPoint: id => win.previewStream.open(win.workspace, id, true)
         onClosed: Qt.callLater(() => { if (!panel.visible) win.previewStream.close(); })
     }
+    WallEditorPanel {
+        id: wallEditor
+        workspace: win.workspace
+        onViewLayout: key => win.presentWall(key)
+        onDeleted: key => {
+            if (nav.page === Navigation.Layout && key === "layout/" + commands.layout.site + "/" + commands.layout.id)
+                nav.back()
+        }
+    }
     CameraMenu { id: radial; parent: win.contentItem; objectName: "cameraMenu"; registry: commands }
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing
+        modal: monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -381,6 +395,7 @@ ApplicationWindow {
     }
     function back() {
         if (commands.playerFullScreen) { commands.leavePlayerFullScreen(); return }
+        if (nav.page === Navigation.Layout && wallView.item?.collapse()) return
         if (working && !wide && cameraOverlay) { cameraOverlay = false; cameraToggle.forceActiveFocus(); return }
         if (overview)
             return;
@@ -630,6 +645,14 @@ ApplicationWindow {
                             commands.invoke(commandId)
                         }
                     }
+                    MenuItem {
+                        objectName: "menu-wall"
+                        text: qsTr("Layouts")
+                        visible: win.workspace.sessionActions && win.workspace.state === Workspace.Ready
+                        height: visible ? implicitHeight : 0
+                        icon.source: "qrc:/design/icons/layers.svg"
+                        onTriggered: wallEditor.show(commands.layout, windowActions, [])
+                    }
                     WindowAction { commandId: "map"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "alerts"; visible: enabled; height: visible ? implicitHeight : 0 }
                     MenuItem {
@@ -774,81 +797,20 @@ ApplicationWindow {
         visible: win.working
         anchors { fill: parent; leftMargin: win.wide && win.cameraPaneOpen ? side.width : 0
                   rightMargin: panel.visible && panel.docked ? panel.width : 0 }
-        GridLayout {
-            id: layoutGrid
-            readonly property bool temporary: commands.layout.temporary === true
-            visible: nav.page === Navigation.Layout
+        Loader {
+            id: wallView
             anchors.fill: parent
-            readonly property int count: temporary ? 4 : (commands.layout.data?.points?.length || 0)
-            columns: Math.max(1, Math.ceil(Math.sqrt(count)))
-            rowSpacing: Tokens.space1
-            columnSpacing: Tokens.space1
-            Repeater {
-                model: layoutGrid.count
-                ColumnLayout {
-                    id: cell
-                    required property int index
-                    readonly property string pointId: commands.layout.data?.points?.[index] || ""
-                    readonly property var point: {
-                        win.workspace.points.version;
-                        return pointId ? win.workspace.points.lookup(pointId) : {};
-                    }
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: 1
-                    Loader {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.preferredHeight: 1
-                        active: layoutGrid.visible
-                        visible: active
-                        sourceComponent: Rectangle {
-                            color: Tokens.canvas
-                            border.color: Tokens.line
-                            LivePreview {
-                                id: tile
-                                objectName: "layoutVideo-" + cell.index
-                                anchors.fill: parent
-                                preferMain: false
-                                surface: GstGLQt6VideoItem {
-                                    id: layoutPrimary
-                                    parent: tile
-                                    width: Math.max(1, tile.width)
-                                    height: Math.max(1, tile.height)
-                                    visible: tile.presentedSurface === layoutPrimary
-                                    opacity: tile.stale ? 0.55 : 1
-                                }
-                                standbySurface: GstGLQt6VideoItem {
-                                    id: layoutStandby
-                                    parent: tile
-                                    width: Math.max(1, tile.width)
-                                    height: Math.max(1, tile.height)
-                                    visible: tile.presentedSurface === layoutStandby
-                                    opacity: tile.stale ? 0.55 : 1
-                                }
-                                Rectangle { anchors.fill: parent; color: Tokens.canvas; visible: !tile.ready }
-                                KitLabel {
-                                    anchors.bottom: parent.bottom
-                                    color: Tokens.textOnVideo
-                                    visible: tile.stale
-                                    text: qsTr("No connection · %1 s").arg(tile.secondsSinceFrame)
-                                }
-                                readonly property string camera: win.workspace.state === Workspace.Ready && (cell.point.can_live ?? cell.point.can_preview) ? cell.pointId : ""
-                                onCameraChanged: open(win.workspace, camera)
-                                Component.onCompleted: open(win.workspace, camera)
-                            }
-                        }
-                    }
-                    KitButton {
-                        Layout.fillWidth: true
-                        visible: !!cell.pointId || !layoutGrid.temporary
-                        text: cell.point.name || qsTr("This observation point is unavailable.")
-                        Layout.minimumWidth: 0
-                        enabled: !!cell.point.id
-                        onClicked: win.openPoint(cell.pointId)
-                    }
-                }
+            active: nav.page === Navigation.Layout
+            visible: active
+            sourceComponent: WallView {
+                workspace: win.workspace
+                registry: commands
+                layout: commands.layout
+                fullScreen: commands.playerFullScreen
+                onOpenEditor: (opener, order) => wallEditor.show(commands.layout, opener, order)
+                onOpenWallWindow: (key, screen) => win.newWallWindow(key, screen)
+                onOpenCamera: point => win.openPoint(point)
+                onInvestigate: win.openInvestigation()
             }
         }
         Item {

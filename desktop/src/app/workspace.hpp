@@ -37,6 +37,7 @@ class Workspace : public SiteAccess
     Q_PROPERTY(bool sessionActions READ sessionActions CONSTANT FINAL)
     Q_PROPERTY(bool retrySignOut READ retrySignOut NOTIFY changed FINAL)
     Q_PROPERTY(bool signedIn READ signedIn NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList monitorLayouts READ monitorLayouts NOTIFY layoutsChanged FINAL)
 
   public:
     enum State { Disconnected, Authorizing, Loading, Ready, Failed, SigningOut };
@@ -93,6 +94,12 @@ class Workspace : public SiteAccess
     Q_INVOKABLE virtual void refresh();
     Q_INVOKABLE void signOut();
     Q_INVOKABLE void cancel();
+    Q_INVOKABLE void refreshLayouts();
+    QVariantList monitorLayouts() const;
+    QNetworkReply* changeLayout(const QString& site, const QString& id, const QByteArray& method,
+                                const QJsonObject& body, const QByteArray& condition = {});
+    void loadLayouts(const QString& site, bool refresh = false);
+    bool loadingLayouts() const { return !layoutReads_.isEmpty(); }
     QString failureText() const;
     ExportJobs* exports()
     {
@@ -176,6 +183,7 @@ class Workspace : public SiteAccess
                                    const QJsonObject& body, const QByteArray& header, const QByteArray& value);
     QVariantMap indexRow(const QString& site, const QString& kind, const QJsonObject& row) const;
     QSet<QString> loaded_;
+    QHash<QString, QNetworkReply*> layoutReads_;
     QHash<QString, QWebSocket*> feeds_;
     quint64 indexGeneration_{};
 

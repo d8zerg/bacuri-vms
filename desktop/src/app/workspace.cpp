@@ -250,6 +250,9 @@ void Workspace::update(State state, const QString& cause)
         clearCommandObjects();
     cause_ = cause;
     emit changed();
+    if (state_ == Ready)
+        for (const auto& site : alertSites())
+            loadLayouts(site);
 }
 
 void Workspace::signIn(const QString& address)
@@ -465,6 +468,7 @@ void Workspace::clearCommandObjects()
 {
     ++indexGeneration_;
     loaded_.clear();
+    layoutReads_.clear();
     alerts_.clear();
     const auto feeds = std::exchange(feeds_, {});
     for (auto* socket : feeds) {
@@ -489,12 +493,13 @@ void Workspace::loadCommandObjects()
         if (site.isEmpty())
             continue;
         loadAlerts(site);
-        for (const QString kind : {"layout", "case"}) {
+        loadLayouts(site);
+        for (const QString kind : {"case"}) {
             const auto slot = site + "/" + kind;
             if (loaded_.contains(slot))
                 continue;
             loaded_.insert(slot);
-            const QString path = kind == "layout" ? "monitor-layouts" : "investigations";
+            const QString path = "investigations";
             auto* reply = network_.get(request("/api/v1/sites/" + QUrl::toPercentEncoding(site) + "/" + path));
             index_requests_.insert(reply);
             connect(reply, &QNetworkReply::finished, this, [this, reply, kind, site] {
@@ -520,8 +525,6 @@ void Workspace::loadCommandObjects()
                     if (!entry.isEmpty())
                         index_.upsert(entry);
                 }
-                if (kind == "layout")
-                    emit layoutsChanged();
                 emit commandObjectsChanged();
             });
         }

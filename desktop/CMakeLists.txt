@@ -13,7 +13,7 @@ add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conver
 include(CTest)
 find_package(Qt6 6.8 REQUIRED COMPONENTS WebSockets Concurrent DBus Gui Network OpenGL Qml Quick QuickControls2)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.26 gstreamer-app-1.0 gstreamer-video-1.0 gstreamer-webrtc-1.0 gstreamer-sdp-1.0)
+pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.26 gstreamer-app-1.0 gstreamer-video-1.0 gstreamer-gl-1.0 gstreamer-webrtc-1.0 gstreamer-sdp-1.0)
 find_package(QMapLibre 3.0 REQUIRED COMPONENTS Core)
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -31,7 +31,7 @@ target_link_libraries(bacuri-vms-client-site PUBLIC Qt6::Core Qt6::Gui Qt6::Netw
 # Media: video streams from the decoder into Qt Quick on a common timeline, the choice of the hardware
 # decoder, the software mode of a station without a GPU and the fallback to software decoding.
 add_library(bacuri-vms-client-media STATIC
-    src/media/native_frame.cpp src/media/graphics_probe.cpp src/media/stream_group.cpp src/media/video_stream.cpp)
+    src/media/native_frame.cpp src/media/wall_texture.cpp src/media/graphics_probe.cpp src/media/stream_group.cpp src/media/video_stream.cpp)
 set_target_properties(bacuri-vms-client-media PROPERTIES AUTOMOC ON)
 target_include_directories(bacuri-vms-client-media PUBLIC src)
 target_link_libraries(bacuri-vms-client-media
@@ -130,6 +130,10 @@ if(BUILD_TESTING)
         $<TARGET_FILE:bacuri-vms-client-shell-tests> 1 ${PROJECT_BINARY_DIR}/../reports/profiles)
     set_tests_properties(workstation.shell.profiles PROPERTIES TIMEOUT 60
         ENVIRONMENT BACURI_SHELL_TEST_CASE=profileAndInvestigation)
+    add_test(NAME workstation.shell.wall COMMAND sh ${PROJECT_SOURCE_DIR}/../tests/desktop/shell.sh
+        $<TARGET_FILE:bacuri-vms-client-shell-tests> 1 ${PROJECT_BINARY_DIR}/../reports/wall)
+    set_tests_properties(workstation.shell.wall PROPERTIES TIMEOUT 60
+        ENVIRONMENT BACURI_SHELL_TEST_CASE=wallLayouts)
     find_package(GTest REQUIRED)
     add_executable(bacuri-vms-client-tests tests/frame_stats_test.cpp tests/sign_in_test.cpp)
     target_link_libraries(bacuri-vms-client-tests PRIVATE

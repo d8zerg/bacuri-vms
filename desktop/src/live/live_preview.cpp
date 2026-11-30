@@ -114,7 +114,8 @@ void LivePreview::reconnect(bool degrade)
         return;
     if (degrade)
         reduced_.start();
-    if (ready_ && standbySurface_ && playback_ && receiving_ == presented_) {
+    if (ready_ && playback_ &&
+        ((wallOutput_ && stream_->picture()) || (standbySurface_ && receiving_ == presented_))) {
         stream_->setPaused(true);
         retained_ = std::move(playback_);
     }
@@ -132,7 +133,8 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
     const auto pointId = id;
     const bool same = workspace == workspace_ && pointId == point_ && !pointId.isEmpty();
     if (same) {
-        if (ready_ && standbySurface_ && playback_ && receiving_ == presented_) {
+        if (ready_ && playback_ &&
+            ((wallOutput_ && stream_->picture()) || (standbySurface_ && receiving_ == presented_))) {
             stream_->setPaused(true);
             retained_ = std::move(playback_);
         }
@@ -143,8 +145,8 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
         }
     } else
         close();
-    if (!workspace || !workspace->sessionActions() || !workspace->ready() || pointId.isEmpty() || !surface_ ||
-        !window())
+    if (!workspace || !workspace->sessionActions() || !workspace->ready() || pointId.isEmpty() ||
+        (!wallOutput_ && (!surface_ || !window())))
         return;
     decoder_ = decoder;
     const auto point = workspace->point(pointId);
@@ -178,12 +180,14 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
     }
     retry_.stop();
     requested_ = requestedQuality();
-    const auto pixels = std::clamp(width() * window()->effectiveDevicePixelRatio(), 1.0, 16384.0);
+    const auto pixels = wallOutput_
+                            ? (requested_ == "main" ? 1920 : 640)
+                            : qRound(std::clamp(width() * window()->effectiveDevicePixelRatio(), 1.0, 16384.0));
     QJsonObject request{{"mode", "live"},
                         {"quality", requested_},
                         {"hevc", true},
                         {"accept_masked", true},
-                        {"cell_width", qRound(pixels)}};
+                        {"cell_width", pixels}};
     auto* reply = workspace->pointRequest(pointId, "media-sessions", {}, request);
     if (!reply) {
         reconnect(false);
@@ -241,10 +245,12 @@ void LivePreview::negotiate(const QString& codec)
     auto stream = std::make_unique<VideoStream>(
         0, StreamOptions{.source = {},
                          .codec = codec,
-                         .decoder = software ? DecoderChoice::software : decoder_,
+                         .decoder = software || wallSoftware_ ? DecoderChoice::software : decoder_,
                          .max_size = software ? QSize(640, 360) : QSize{},
                          .max_rate = software || thumbnail_ || reduced_.isValid() ? 15 : 0,
-                         .transport = StreamSource::webrtc});
+                         .transport = StreamSource::webrtc,
+                         .wallOutput = wallOutput_,
+                         .wallSoftware = wallSoftware_});
     stream->create();
     peer_ = stream->webRtcPeer();
     if (!peer_) {
@@ -252,7 +258,8 @@ void LivePreview::negotiate(const QString& codec)
         return;
     }
     receiving_ = standbySurface_ && presented_ == surface_ ? standbySurface_ : surface_;
-    stream->attach(receiving_, window());
+    if (!wallOutput_)
+        stream->attach(receiving_, window());
     stream->onFirstFrame([this, generation = generation_] {
         QMetaObject::invokeMethod(
             this,
@@ -292,10 +299,17 @@ void LivePreview::negotiate(const QString& codec)
         return;
     }
     gst_object_unref(receiver);
-    playback_->start([this] {
+    const auto offer = [this] {
         auto* promise = gst_promise_new_with_change_func(offerReady, gst_object_ref(peer_), gst_object_unref);
         g_signal_emit_by_name(peer_, "create-offer", nullptr, promise);
-    });
+    };
+    if (wallOutput_) {
+        auto* clock = gst_system_clock_obtain();
+        stream_->play_at(clock, 0);
+        gst_object_unref(clock);
+        offer();
+    } else
+        playback_->start(offer);
     startup_.start();
     connect(&poll_, &QTimer::timeout, this, &LivePreview::tick);
     poll_.start(25);
@@ -306,11 +320,16 @@ void LivePreview::tick()
     if (pts && pts != lastPts_) {
         lastPts_ = pts;
         lastFrame_.start();
+        if (wallOutput_)
+            emit pictureChanged();
     }
     if (!stream_->error().isEmpty() || (!pts && startup_.elapsed() > 12000)) {
         if (decoder_ != DecoderChoice::software && stream_->hardwareActive()) {
             const auto id = point_;
             start(workspace_, id, DecoderChoice::software);
+        } else if (wallOutput_ && !wallSoftware_) {
+            wallSoftware_ = true;
+            start(workspace_, point_, DecoderChoice::software);
         } else
             reconnect(requested_ == "main");
         return;
@@ -347,7 +366,7 @@ void LivePreview::tick()
             if (reply->isRunning())
                 reply->abort();
         });
-        poll_.setInterval(250);
+        poll_.setInterval(wallOutput_ ? 16 : 250);
         connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
         connect(reply, &QNetworkReply::finished, this, [this, reply, generation = generation_] {
             if (generation_ != generation)
@@ -371,6 +390,15 @@ void LivePreview::tick()
         });
     }
 }
+NativeFrame::Sample LivePreview::wallPicture() const
+{
+    if (!ready_)
+        return {};
+    if (retained_)
+        return retained_->streams().front()->picture();
+    return stream_ ? stream_->picture() : NativeFrame::Sample{};
+}
+
 QJsonObject LivePreview::report() const
 {
     auto result = stream_ ? stream_->report() : QJsonObject{};
