@@ -9,6 +9,7 @@ ColumnLayout {
     id: page
     required property Workspace workspace
     required property string initialTarget
+    signal taskRequested(string site, string id)
     signal handoverRequested(string site, string station, string id)
     signal exportRequested(string point, var interval, string alert)
     signal play(string point, var interval, string at)
@@ -190,7 +191,7 @@ ColumnLayout {
                     spacing: 0
                     KitLabel {
                         id: stateLabel; Layout.alignment: Qt.AlignRight; typeSize: Tokens.textControl
-                        text: AlertLabels.state(entry.modelData.work_state || "new"); Accessible.ignored: true
+                        text: [entry.modelData.priority === "critical" && qsTranslate("SiteAdministrationPage","Critical priority"), AlertLabels.state(entry.modelData.work_state || "new")].filter(Boolean).join(" · "); Accessible.ignored: true
                     }
                     KitLabel {
                         id: time; secondary: true; typeSize: Tokens.textCaption
@@ -214,7 +215,7 @@ ColumnLayout {
         onOpenCard: (id,opener) => page.showCard(id,opener)
     }
     AdminDrawer {
-        id: drawer; title: qsTr("Alert"); workspace: page.workspace; preferredWidth: 520
+        id: drawer; objectName: "alertDrawer"; title: qsTr("Alert"); workspace: page.workspace; preferredWidth: 520
         onOpened: Qt.callLater(page.restoreCardFocus)
         Connections { target: work; function onChanged() { if (page.recoveryFocus) Qt.callLater(page.restoreCardFocus) } }
         onClosed: {
@@ -230,6 +231,7 @@ ColumnLayout {
         }
         body: Component {
             AlertCard { Component.onCompleted: drawer.initialFocus = page.focusArchive ? archiveButton : null; controller: work; workspace: page.workspace; site: page.site; archiveNotice: page.archiveNotice; onJournalRequested: page.openJournal(work.alert)
+                onTaskRequested: id => { drawer.close(); page.taskRequested(page.site, id) }
                 onExportRequested: (point, interval, alert) => { drawer.close(); page.exportRequested(point, interval, alert) }
             }
         }

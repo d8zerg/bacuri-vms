@@ -96,6 +96,7 @@
     </context>
     <context>
         <name>AppearancePage</name>
+        <message><source>Single-task alert mode</source><translation>Режим одной задачи при обработке тревог</translation></message>
         <message>
             <source>Theme</source>
             <translation>Тема</translation>
@@ -1026,6 +1027,12 @@
     </context>
     <context>
         <name>SiteAdministrationPage</name>
+        <message><source>Alert procedures</source><translation>Регламенты тревог</translation></message>
+        <message><source>Edit alert procedure</source><translation>Изменить регламент</translation></message>
+        <message><source>Camera</source><translation>Камера</translation></message>
+        <message><source>Critical priority</source><translation>Критический приоритет</translation></message>
+        <message><source>Site procedure</source><translation>Регламент площадки</translation></message>
+        <message><source>Save</source><translation>Сохранить</translation></message>
         <message><source>Site</source><translation>Площадка</translation></message>
         <message><source>Administration section</source><translation>Раздел администрирования</translation></message>
         <message><source>Users</source><translation>Пользователи</translation></message>
@@ -1396,6 +1403,8 @@
     </context>
     <context>
         <name>AlertCard</name>
+        <message><source>Open task</source><translation>Открыть задачу</translation></message>
+        <message><source>Recipient</source><translation>Получатель</translation></message>
         <message><source>Loading alert</source><translation>Загрузка тревоги</translation></message>
         <message><source>Refresh</source><translation>Обновить</translation></message>
         <message><source>Taken for review</source><translation>Принято в работу</translation></message>
@@ -1426,6 +1435,8 @@
     </context>
     <context>
         <name>AlertLabels</name>
+        <message><source>Transfer</source><translation>Передать</translation></message>
+        <message><source>Defer</source><translation>Отложить</translation></message>
         <message><source>Archive protection</source><translation>Защита архива</translation></message>
         <message><source>Investigation case</source><translation>Дело расследования</translation></message>
         <message><source>New</source><translation>Новая</translation></message>
@@ -1807,5 +1818,17 @@
         <message><source>Alert</source><translation>Тревога</translation></message>
         <message><source>Camera event</source><translation>Событие камеры</translation></message>
         <message><source>Mark as reviewed</source><translation>Отметить как просмотренное</translation></message>
+    </context>
+    <context>
+        <name>AlertTask</name>
+        <message><source>Alert task</source><translation>Обработка тревоги</translation></message>
+        <message><source>Queued · %1</source><translation>В очереди · %1</translation></message>
+        <message><source>Leave task mode</source><translation>Выйти из режима задачи</translation></message>
+        <message><source>Critical alert · %1</source><translation>Критическая тревога · %1</translation></message>
+        <message><source>Stay on this task</source><translation>Продолжить текущую</translation></message>
+        <message><source>Take critical alert</source><translation>Принять критическую</translation></message>
+        <message><source>Replay event</source><translation>Повтор момента</translation></message>
+        <message><source>Pause</source><translation>Пауза</translation></message>
+        <message><source>Play</source><translation>Воспроизвести</translation></message>
     </context>
 </TS>

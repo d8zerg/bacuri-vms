@@ -3,6 +3,7 @@
 #include "modules/inventory/operations.hpp"
 #include "modules/access/operations.hpp"
 #include "modules/events/alert_work.hpp"
+#include <algorithm>
 #include <limits>
 
 namespace bacuri::vms::control
@@ -106,20 +107,20 @@ struct Audit {
     std::string site, point, alert, action, request_key;
     Actor actor;
     std::string append(postgresql::Database& db, const std::string& outcome, const std::string& reason,
-                       const std::string& from = {}, const std::string& to = {},
-                       const std::string& version = {}) const
+                       const std::string& from = {}, const std::string& to = {}, const std::string& version = {},
+                       const std::string& recipient = {}) const
     {
         return db
             .exec(R"sql(
             INSERT INTO bacuri_events.alert_audit
             (site_id,point_id,alert_id,initiator_id,delegation_id,actor_kind,action,outcome,reason,from_state,to_state,owner_id,version,request_key)
             VALUES ($1,nullif($2,'')::uuid,nullif($3,'')::uuid,$4,nullif($5,'')::uuid,$6,$7,$8,$9,nullif($10,''),nullif($11,''),
-                    CASE WHEN $11 IN ('in_progress','closed') THEN $4::uuid END,nullif($12,'')::integer,nullif($13,'')::uuid)
+                    CASE WHEN $11 IN ('in_progress','closed') THEN coalesce(nullif($14,'')::uuid,$4::uuid) END,nullif($12,'')::integer,nullif($13,'')::uuid)
             RETURNING event_id
         )sql",
                   {site, point, alert, actor.user, actor.delegation,
                    actor.delegation.empty() || action == "delegate" || action == "revoke" ? "user" : "service",
-                   action, outcome, reason, from, to, version, request_key})
+                   action, outcome, reason, from, to, version, request_key, recipient})
             .get(0);
     }
     [[noreturn]] void reject(postgresql::Database& db, ErrorCode error) const
@@ -135,9 +136,11 @@ void command(postgresql::Database& db, Response& res, const Request& req, const 
 {
     const auto actor = command_actor(db, sessions, key, req, site);
     const bool admin = role(db, site, actor.user) == "administrator";
-    const auto body = object_body(req, {"action", "version", "reason"});
+    const auto body = object_body(req, {"action", "version", "reason", "recipient_id"});
     const auto& transition = work_action(body);
     const std::string action{transition.name};
+    require(body.contains("recipient_id") == (action == "transfer"));
+    const auto recipient = action == "transfer" ? uuid_field(body, "recipient_id") : std::string{};
     const auto expected = integer_field(body, "version", 0, std::numeric_limits<int>::max() - 1);
     const auto reason = string_field(body, "reason", 1024);
     require(reason.find_first_not_of(" \t\n\r") != reason.npos);
@@ -164,14 +167,14 @@ void command(postgresql::Database& db, Response& res, const Request& req, const 
             audit.reject(db, ErrorCode::forbidden);
     }
     const auto replay = db.exec(R"sql(
-        SELECT event_id,version,alert_id,action,reason FROM bacuri_events.alert_audit
+        SELECT event_id,version,alert_id,action,reason,owner_id FROM bacuri_events.alert_audit
         WHERE site_id=$1 AND initiator_id=$2 AND delegation_id IS NOT DISTINCT FROM nullif($3,'')::uuid
         AND request_key=$4 AND outcome='applied'
     )sql",
                                 {site, actor.user, actor.delegation, request_key});
     if (replay.size()) {
         if (replay.get(0, 2) != id || replay.get(0, 3) != action || replay.get(0, 4) != reason ||
-            std::stoi(replay.get(0, 1)) != expected + 1)
+            (action == "transfer" && replay.get(0, 5) != recipient) || std::stoi(replay.get(0, 1)) != expected + 1)
             audit.reject(db, ErrorCode::idempotency_conflict);
         respond(res, {{"event_id", replay.get(0)}, {"version", expected + 1}});
         return;
@@ -187,18 +190,27 @@ void command(postgresql::Database& db, Response& res, const Request& req, const 
     case events::WorkDecision::allowed:
         break;
     }
+    const auto viewers = access::viewer_ids(db, site, audit.point);
+    if (action == "transfer" &&
+        (actor.user == recipient || std::ranges::find(viewers, recipient) == viewers.end()))
+        audit.reject(db, ErrorCode::forbidden);
     const std::string next{transition.to};
-    db.exec(
-        "UPDATE bacuri_events.alerts SET work_version=work_version+1,owner_id=$3,work_state=$4,work_result=CASE "
-        "WHEN $5='record_result' THEN $6 ELSE work_result END WHERE site_id=$1 AND alert_id=$2",
-        {site, id, actor.user, next, action, reason});
-    const auto event = audit.append(db, "applied", reason, work.state, next, std::to_string(expected + 1));
+    db.exec("UPDATE bacuri_events.alerts SET "
+            "work_version=work_version+1,owner_id=nullif($3,'')::uuid,work_state=$4,work_result=CASE "
+            "WHEN $5='record_result' THEN $6 ELSE work_result END WHERE site_id=$1 AND alert_id=$2",
+            {site, id,
+             action == "transfer" ? recipient
+             : action == "defer"  ? ""
+                                  : actor.user,
+             next, action, reason});
+    const auto event =
+        audit.append(db, "applied", reason, work.state, next, std::to_string(expected + 1), recipient);
     db.exec(R"sql(
         INSERT INTO bacuri_events.access_versions(user_id,site_id,revision,work_revision)
         SELECT user_id,$1::uuid,0,1 FROM unnest($2::uuid[]) AS u(user_id) ORDER BY user_id
         ON CONFLICT(user_id,site_id) DO UPDATE SET work_revision=bacuri_events.access_versions.work_revision+1
     )sql",
-            {site, postgresql::array_parameter(access::viewer_ids(db, site, audit.point))});
+            {site, postgresql::array_parameter(viewers)});
     respond(res, {{"event_id", event}, {"version", expected + 1}});
 }
 
@@ -206,7 +218,7 @@ Json detail(postgresql::Database& db, const std::string& site, const Identity& v
 {
     const auto& user = viewer.user;
     auto row = db.exec(R"sql(
-        SELECT point_id,work_state,work_version,owner_id,work_result FROM bacuri_events.alerts
+        SELECT point_id,work_state,work_version,owner_id,work_result,priority,procedure FROM bacuri_events.alerts
         WHERE site_id=$1 AND alert_id=$2
     )sql",
                        {site, id});
@@ -242,15 +254,63 @@ Json detail(postgresql::Database& db, const std::string& site, const Identity& v
         {"version", std::stoi(row.get(0, 2))},
         {"owner", row.get(0, 3).empty() ? Json(nullptr) : Json(access::display_name(db, row.get(0, 3)))},
         {"result", row.get(0, 4)},
+        {"priority", row.get(0, 5)},
+        {"procedure", row.get(0, 6)},
         {"actions", actions},
         {"history", audit_items(db, history, 25)},
         {"delegations", objects(grants)}};
+    if (work.owner == user && work.state == "in_progress") {
+        auto& recipients = details["recipients"] = Json::array();
+        for (const auto& [viewer_id, name] : access::display_names(db, access::viewer_ids(db, site, row.get(0))))
+            if (viewer_id != user)
+                recipients.push_back({{"id", viewer_id}, {"name", name}});
+    }
     if (match.size())
         details["rule"] = {{"revision", match.get(0)},
                            {"binding", match.get(0, 1)},
                            {"source", match.get(0, 2)},
                            {"reaction", match.get(0, 3)}};
     return details;
+}
+
+Json task_queue(postgresql::Database& db, const Request& req, const std::string& site, const std::string& user,
+                const std::string& id)
+{
+    const auto row =
+        db.exec("SELECT point_id,owner_id,work_state FROM bacuri_events.alerts WHERE site_id=$1 AND alert_id=$2",
+                {site, id});
+    if (!row.size())
+        throw Failure{ErrorCode::not_found};
+    const bool admin = access::role_for_existing_point(db, site, row.get(0), user) == "administrator";
+    if (row.get(0, 1) != user || row.get(0, 2) != "in_progress")
+        throw Failure{ErrorCode::alert_state_conflict};
+    const auto body = object_body(req, {"after", "after_critical"});
+    const auto after = body.contains("after") ? uuid_field(body, "after") : "";
+    const auto skipped = body.contains("after_critical") ? uuid_field(body, "after_critical") : "";
+    const auto points = admin ? "{}" : postgresql::array_parameter(access::granted_point_ids(db, site, user));
+    const auto queue = db.exec(R"sql(
+        WITH visible AS NOT MATERIALIZED (
+            SELECT alert_id,point_id,position,work_state,priority FROM bacuri_events.alerts
+            WHERE site_id=$1 AND ($2::boolean OR point_id=ANY($3::uuid[]))
+        ), anchor AS (
+            SELECT alert_id,position FROM visible WHERE ($4='' OR alert_id=nullif($4,'')::uuid)
+            ORDER BY position DESC LIMIT 1
+        ), skipped AS (SELECT position FROM visible WHERE alert_id=nullif($5,'')::uuid)
+        SELECT anchor.alert_id,
+               (SELECT count(*) FROM visible WHERE position>anchor.position AND work_state='new'),
+               critical.alert_id,critical.point_id
+        FROM anchor LEFT JOIN LATERAL (
+            SELECT alert_id,point_id FROM visible WHERE work_state='new' AND priority='critical'
+            AND position>greatest(anchor.position, (SELECT position FROM skipped)) ORDER BY position LIMIT 1
+        ) critical ON true WHERE $5='' OR EXISTS (SELECT FROM skipped)
+    )sql",
+                               {site, admin ? "true" : "false", points, after, skipped});
+    if (!queue.size())
+        throw Failure{ErrorCode::not_found};
+    Json result{{"after", queue.get(0)}, {"count", std::stoll(queue.get(0, 1))}};
+    if (!queue.get(0, 2).empty())
+        result["critical"] = {{"id", queue.get(0, 2)}, {"point_id", queue.get(0, 3)}};
+    return result;
 }
 
 Json search(postgresql::Database& db, const Request& req, const std::string& site, const std::string& user,
@@ -296,6 +356,7 @@ void issue(postgresql::Database& db, Response& res, const Request& req, const Ke
     auto body = object_body(req, {"point_id", "service", "action", "ttl_seconds"});
     const auto point = uuid_field(body, "point_id"), name = string_field(body, "service", 128),
                action = std::string{work_action(body).name};
+    require(action != "transfer" && action != "defer");
     const auto ttl = integer_field(body, "ttl_seconds", 1, 86400);
     require(name.find_first_not_of(" \t\r\n") != name.npos);
     if (!point_access(db, site, user, point, role(db, site, user) == "administrator"))
@@ -338,8 +399,11 @@ void alert_work(const Request& req, Response& res, const Sessions& sessions, con
         throw Failure{ErrorCode::unauthenticated};
     postgresql::Database db;
     const bool read = req.method() == http::verb::get;
-    db.exec(read || path == "alert-audit/search" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
-    if (!read && path != "alert-audit/search")
+    const bool queue = path.starts_with("alerts/") && path.size() == 49 && path.ends_with("/queue") &&
+                       canonical_id(path.substr(7, 36));
+    db.exec(read || queue || path == "alert-audit/search" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                                                          : "BEGIN");
+    if (!read && !queue && path != "alert-audit/search")
         access::lock_policy(db, site, true);
     if (path.starts_with("alerts/") && path.size() == 48 && path.ends_with("/work") &&
         canonical_id(path.substr(7, 36))) {
@@ -349,6 +413,35 @@ void alert_work(const Request& req, Response& res, const Sessions& sessions, con
             respond(res, detail(db, site, sessions.authenticate(db, req, false, false), id));
         else
             command(db, res, req, sessions, key, site, id);
+    } else if (queue) {
+        allow(req, res, {http::verb::post});
+        respond(res, task_queue(db, req, site, sessions.authenticate(db, req, true, false).user,
+                                std::string{path.substr(7, 36)}));
+    } else if (path.starts_with("alert-policies/") && canonical_id(path.substr(15))) {
+        allow(req, res, {http::verb::get, http::verb::put});
+        const std::string point{path.substr(15)};
+        const auto user = sessions.authenticate(db, req, !read, false).user;
+        if (access::site_role(db, site, user, read ? access::RoleLock::read : access::RoleLock::shared) !=
+            "administrator")
+            throw Failure{ErrorCode::forbidden};
+        if (!inventory::point_exists(db, site, point))
+            throw Failure{ErrorCode::not_found};
+        if (read) {
+            const auto row = db.exec(
+                "SELECT priority,procedure FROM bacuri_events.alert_policies WHERE site_id=$1 AND point_id=$2",
+                {site, point});
+            respond(res, {{"priority", row.size() ? row.get(0) : "normal"},
+                          {"procedure", row.size() ? row.get(0, 1) : ""}});
+        } else {
+            const auto body = object_body(req, {"priority", "procedure"});
+            const auto priority = string_field(body, "priority", 8),
+                       procedure = string_field(body, "procedure", 2048, true);
+            require(priority == "normal" || priority == "critical");
+            db.exec("INSERT INTO bacuri_events.alert_policies VALUES ($1,$2,$3,$4) ON CONFLICT(site_id,point_id) "
+                    "DO UPDATE SET priority=excluded.priority,procedure=excluded.procedure",
+                    {site, point, priority, procedure});
+            res.result(http::status::no_content);
+        }
     } else if (path == "alert-audit/search") {
         allow(req, res, {http::verb::post});
         const auto user = sessions.authenticate(db, req, true, false).user;

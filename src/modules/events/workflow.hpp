@@ -15,7 +15,9 @@ struct WorkAction {
 inline constexpr WorkAction claim{"claim", "new", "in_progress"};
 inline constexpr WorkAction record_result{"record_result", "in_progress", "in_progress"};
 inline constexpr WorkAction close{"close", "in_progress", "closed"};
-inline constexpr std::array work_actions{claim, record_result, close};
+inline constexpr WorkAction transfer{"transfer", "in_progress", "in_progress"};
+inline constexpr WorkAction defer{"defer", "in_progress", "new"};
+inline constexpr std::array work_actions{claim, record_result, close, transfer, defer};
 
 struct AlertWork {
     std::string state, owner;

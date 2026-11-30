@@ -3327,6 +3327,181 @@ class ShellTest : public QObject
         capture(window, "map-unavailable", "План этажа недоступен");
     }
 
+    void alertTaskMode()
+    {
+        const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));
+        auto read = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString{};
+        };
+        auto mark = [&](const QString& name) {
+            QFile file(shared.filePath(name));
+            return file.open(QFile::WriteOnly);
+        };
+        WindowGroup group(
+            {QUrl("https://localhost:8443"), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45},
+            false);
+        auto* window = group.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* prefs = group.engine().singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences");
+        prefs->setLanguage("ru");
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn("https://localhost:8443");
+        QVERIFY(QTest::qWaitFor([&] { return site->ready() && !site->monitorLayouts().isEmpty(); }, 30000));
+        const auto scope = site->alertSites().first(), layout = "layout/" + scope + "/" + read("layout");
+        auto wall = [&](QQuickWindow* w) {
+            return QMetaObject::invokeMethod(w, "presentWall", Q_ARG(QVariant, layout));
+        };
+        auto* other = group.open();
+        QVERIFY(other && QTest::qWaitForWindowExposed(other) && wall(other) && wall(window));
+        auto* second = qobject_cast<WallPreview*>(item(other->contentItem(), "layoutVideo-0", true));
+        QVERIFY(second && QTest::qWaitFor([&] { return second->property("ready").toBool(); }, 30000));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* task = window->findChild<QObject*>("alertTask");
+        auto* handling = window->findChild<AlertWork*>("taskWork");
+        auto* nav = window->property("navigation").value<Navigation*>();
+        QVERIFY(task && handling && nav);
+        auto find = [&](const QString& name) {
+            auto* content = task->property("visible").toBool() ? task->property("contentItem").value<QQuickItem*>()
+                                                               : window->contentItem();
+            return content ? item(content, name, true) : nullptr;
+        };
+        auto click = [&](const QString& name) {
+            auto* button = find(name);
+            return button && button->isEnabled() && QMetaObject::invokeMethod(button, "click");
+        };
+        auto enter = [&](const QString& id) {
+            auto* focus = find("wallCell-0");
+            if (!focus)
+                return false;
+            focus->forceActiveFocus(Qt::TabFocusReason);
+            window->findChild<WindowCommands*>("commandRegistry")->choose("alert/" + scope + "/" + id);
+            return QTest::qWaitFor([&] {
+                       auto* b = find("claimAlert");
+                       return b && b->isEnabled();
+                   }) &&
+                   click("claimAlert");
+        };
+        auto note = [&](const QString& text) {
+            auto* field = find("alertNote");
+            if (!field)
+                return false;
+            field->forceActiveFocus(Qt::TabFocusReason);
+            return field->setProperty("text", text);
+        };
+        auto returned = [&] {
+            return !task->property("visible").toBool() && nav->page() == Navigation::Layout &&
+                   nav->currentId() == layout && find("wallCell-0") &&
+                   window->activeFocusItem() == find("wallCell-0");
+        };
+        auto archiveAtEvent = [&](ArchivePlayer* player) {
+            return player &&
+                   QTest::qWaitFor(
+                       [&] {
+                           return player->hasPicture() &&
+                                  player->position() == QDateTime::fromString(read("at"), Qt::ISODateWithMs);
+                       },
+                       20000);
+        };
+        site->watchAlerts(scope);
+        QVERIFY(QTest::qWaitFor([&] { return site->alertFeedState(scope) == "online"; }));
+        for (const auto& name : {QString("baseline"), QString("task")}) {
+            const bool enabled = name == "task";
+            if (enabled) {
+                QVERIFY(QMetaObject::invokeMethod(window, "settings"));
+                QVERIFY(click("alertTaskSetting"));
+                QVERIFY(QMetaObject::invokeMethod(window, "back"));
+            }
+            QCOMPARE(prefs->taskMode(), enabled);
+            QElapsedTimer elapsed;
+            elapsed.start();
+            QVERIFY(enter(read(name)));
+            if (!enabled) {
+                QVERIFY(QTest::qWaitFor([&] { return find("alertNote") && click("alertArchive"); }));
+                QVERIFY(archiveAtEvent(window->findChild<ArchivePlayer*>("archivePlayer")));
+                QVERIFY(QMetaObject::invokeMethod(window, "back"));
+                auto* drawer = window->findChild<QObject*>("alertDrawer");
+                QVERIFY(drawer && QTest::qWaitFor([&] { return drawer->property("opened").toBool(); }));
+            } else {
+                QVERIFY(QTest::qWaitFor([&] { return task->property("opened").toBool(); }));
+                QVERIFY(archiveAtEvent(window->findChild<ArchivePlayer*>("taskPlayer")));
+                auto* preview = find("taskNeighbor-" + read("neighbor"));
+                QVERIFY(preview && QTest::qWaitFor([&] { return preview->property("ready").toBool(); }, 15000));
+                QCOMPARE(handling->card().value("procedure").toString(),
+                         QStringLiteral("Проверить вход по записи"));
+            }
+            QVERIFY(QTest::qWaitFor([&] { return note("Verified recording"); }));
+            auto* input = window->activeFocusItem();
+            QVERIFY(mark("incoming-" + name));
+            QVERIFY(QTest::qWaitFor(
+                [&] {
+                    const auto id = read("critical-" + name);
+                    return !id.isEmpty() && !site->alertFeed(scope).isEmpty() &&
+                           site->alertFeed(scope).first().toMap().value("id") == id;
+                },
+                15000));
+            QCOMPARE(window->activeFocusItem(), input);
+            QCOMPARE(input->property("text").toString(), QString("Verified recording"));
+            if (enabled) {
+                QCOMPARE(task->property("current").toString(), read(name));
+                QVERIFY(QTest::qWaitFor([&] {
+                    return find("taskQueue")->property("text").toString() == QStringLiteral("В очереди · 3");
+                }));
+                QVERIFY(click("stayOnTask"));
+                QVERIFY(!find("switchTask"));
+            }
+            QVERIFY(QTest::qWaitFor([&] { return click("alert-record_result"); }));
+            QVERIFY(
+                QTest::qWaitFor([&] { return find("alert-close") && note("Complete") && click("alert-close"); }));
+            if (!enabled) {
+                auto* ordinary = window->findChild<AlertWork*>("alertWork");
+                QVERIFY(QTest::qWaitFor([&] { return ordinary->card().value("state") == "closed"; }));
+                QTest::keyClick(window, Qt::Key_Escape);
+                QVERIFY(QTest::qWaitFor([&] { return ordinary->alert().isEmpty(); }));
+                QVERIFY(QMetaObject::invokeMethod(window, "back"));
+            }
+            QVERIFY(QTest::qWaitFor(returned));
+            qInfo() << "alert-handling" << name << elapsed.elapsed() << "ms";
+        }
+        QVERIFY(enter(read("handoff")));
+        QVERIFY(QTest::qWaitFor([&] { return task->property("opened").toBool() && note("Draft"); }));
+        const auto otherFrames = second->videoReport().value("frames").toLongLong();
+        QVERIFY(mark("incoming-switch"));
+        QVERIFY(QTest::qWaitFor([&] { return find("switchTask") && !handling->busy(); }, 15000));
+        QCOMPARE(find("alertNote")->property("text").toString(), QString("Draft"));
+        QVERIFY(QTest::qWaitFor([&] { return second->videoReport().value("frames").toLongLong() > otherFrames; }));
+        capture(window, "task-critical", "Критическая тревога");
+        QVERIFY(click("switchTask"));
+        QVERIFY(QTest::qWaitFor([&] {
+            return handling->alert() == read("critical-switch") &&
+                   handling->card().value("priority") == "critical";
+        }));
+        QVERIFY(find("alertNote")->property("text").toString().isEmpty());
+        auto* choice = find("alertRecipient");
+        QVERIFY(choice);
+        auto rows = handling->card().value("recipients").toList();
+        int peer = 0;
+        while (peer < rows.size() && rows[peer].toMap().value("name") != "peer")
+            ++peer;
+        QVERIFY(peer < rows.size());
+        selectOption(window, choice, peer + 1);
+        QVERIFY(note("Hand over") && click("alert-transfer"));
+        QVERIFY(QTest::qWaitFor(returned));
+        QVERIFY(enter(read("postpone")));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return task->property("opened").toBool() && note("Review later") && click("alert-defer"); }));
+        QVERIFY(QTest::qWaitFor(returned));
+        QVERIFY(second == item(other->contentItem(), "layoutVideo-0", true) &&
+                second->property("ready").toBool() && !second->property("stale").toBool());
+        QVERIFY(!other->findChild<QObject*>("alertTask")->property("visible").toBool());
+        QVERIFY(enter(read("leave")));
+        QVERIFY(QTest::qWaitFor([&] { return task->property("opened").toBool() && click("leaveTask"); }));
+        QVERIFY(QTest::qWaitFor(returned));
+        QVERIFY(!prefs->taskMode());
+        QVERIFY(mark("completed"));
+    }
+
     void missedEvents()
     {
         const QDir shared(qEnvironmentVariable("BACURI_COMMISSION_RUNTIME"));

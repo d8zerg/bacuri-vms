@@ -7,6 +7,7 @@ import Bacuri.Vms.Client.Ui
 KitPanel {
     id: page
     required property WindowCommands registry
+    required property bool supportsAlertTasks
     readonly property alias capturing: shortcuts.capturing
     function openShortcuts() { shortcuts.openSection(); }
     readonly property var themes: ["system", "light", "dark"]
@@ -25,7 +26,7 @@ KitPanel {
 
     contentItem: Item {
         implicitWidth: Math.ceil(grid.pairedWidth)
-        implicitHeight: grid.implicitHeight + Tokens.space3 + shortcuts.implicitHeight
+        implicitHeight: shortcuts.y + shortcuts.implicitHeight
         GridLayout {
             id: grid
             readonly property real pairedWidth: Math.max(languageLabel.implicitWidth, themeLabel.implicitWidth, scaleLabel.implicitWidth)
@@ -74,9 +75,18 @@ KitPanel {
             }
         }
 
+        AdminCheck {
+            id: taskSetting; objectName: "alertTaskSetting"
+            y: grid.implicitHeight + Tokens.space2
+            width: Math.min(page.availableWidth, implicitWidth)
+            visible: page.supportsAlertTasks
+            text: qsTr("Single-task alert mode")
+            checked: Preferences.taskMode
+            onToggled: Preferences.taskMode = checked
+        }
         ShortcutSettings {
             id: shortcuts
-            y: grid.implicitHeight + Tokens.space3
+            y: (taskSetting.visible ? taskSetting.y + taskSetting.height : grid.implicitHeight) + Tokens.space3
             width: page.availableWidth
             registry: page.registry
         }

@@ -29,11 +29,15 @@ const actions = {
   claim: "alert.actions.claim",
   record_result: "alert.actions.record_result",
   close: "alert.actions.close",
+  transfer: "alert.actions.transfer",
+  defer: "alert.actions.defer",
 } as const satisfies Record<string, MessageKey>;
 const events = {
   claim: "alert.events.claim",
   record_result: "alert.events.record_result",
   close: "alert.events.close",
+  transfer: "alert.actions.transfer",
+  defer: "alert.actions.defer",
   delegate: "alert.events.delegate",
   revoke: "alert.events.revoke",
   export: "alert.events.export",
@@ -394,11 +398,13 @@ function Delegations({
         <label>
           {t("alert.allowedAction")}
           <select name="action" defaultValue="record_result">
-            {Object.entries(actions).map(([id, label]) => (
-              <option key={id} value={id}>
-                {t(label)}
-              </option>
-            ))}
+            {Object.entries(actions)
+              .filter(([id]) => id !== "transfer" && id !== "defer")
+              .map(([id, label]) => (
+                <option key={id} value={id}>
+                  {t(label)}
+                </option>
+              ))}
           </select>
         </label>
         <label>
@@ -462,6 +468,7 @@ export function AlertWorkPanel({
   const [work, setWork] = useState<AlertWork | null>(null),
     [failed, fail] = useState(false),
     [refresh, update] = useState(0);
+  const [recipient, setRecipient] = useState("");
   const [note, setNote] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
@@ -553,6 +560,23 @@ export function AlertWorkPanel({
               {t("alert.events.record_result")} · {work.result}
             </p>
           )}
+          {work.procedure && <p>{work.procedure}</p>}
+          {work.actions.includes("transfer") && !!work.recipients?.length && (
+            <label>
+              {t("alert.recipient")}
+              <select
+                value={recipient}
+                onChange={(e) => setRecipient(e.target.value)}
+              >
+                <option value="">{t("alert.recipient")}</option>
+                {work.recipients.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {work.actions.includes("record_result") && (
             <label>
               {t("alert.resultOrReason")}
@@ -586,12 +610,19 @@ export function AlertWorkPanel({
                 key={action}
                 variant={action === "close" ? "secondary" : "primary"}
                 disabled={
-                  busy || !!retry || (action !== "claim" && !note.trim())
+                  busy ||
+                  !!retry ||
+                  (action !== "claim" && !note.trim()) ||
+                  (action === "transfer" &&
+                    !work.recipients?.some((r) => r.id === recipient))
                 }
                 onClick={() =>
                   void send(
                     {
                       action,
+                      ...(action === "transfer"
+                        ? { recipient_id: recipient }
+                        : {}),
                       version: work.version,
                       reason:
                         action === "claim" ? t("alert.claimed") : note.trim(),

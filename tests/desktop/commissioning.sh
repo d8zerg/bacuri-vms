@@ -34,6 +34,11 @@ elif [[ ${1:-} == export ]]; then
     test_case=exportEpisode
     services=(postgres)
     client_args=(--tmpfs /run/limited-export:size=1m,mode=1777 -e BACURI_EXPORT_DIRECTORY=/run/commission/downloads)
+elif [[ ${1:-} == task ]]; then
+    scenario=desktop-task
+    test_case=alertTaskMode
+    services=(postgres)
+    compose+=(-f compose.yaml -f tests/desktop/maps.compose.yaml)
 elif [[ ${1:-} == missed ]]; then
     scenario=desktop-missed
     test_case=missedEvents

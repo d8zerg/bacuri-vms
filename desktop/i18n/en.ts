@@ -96,6 +96,7 @@
     </context>
     <context>
         <name>AppearancePage</name>
+        <message><source>Single-task alert mode</source><translation>Single-task alert mode</translation></message>
         <message>
             <source>Theme</source>
             <translation>Theme</translation>
@@ -1008,6 +1009,12 @@
     </context>
     <context>
         <name>SiteAdministrationPage</name>
+        <message><source>Alert procedures</source><translation>Alert procedures</translation></message>
+        <message><source>Edit alert procedure</source><translation>Edit alert procedure</translation></message>
+        <message><source>Camera</source><translation>Camera</translation></message>
+        <message><source>Critical priority</source><translation>Critical priority</translation></message>
+        <message><source>Site procedure</source><translation>Site procedure</translation></message>
+        <message><source>Save</source><translation>Save</translation></message>
         <message><source>Site</source><translation>Site</translation></message>
         <message><source>Administration section</source><translation>Administration section</translation></message>
         <message><source>Users</source><translation>Users</translation></message>
@@ -1378,6 +1385,8 @@
     </context>
     <context>
         <name>AlertCard</name>
+        <message><source>Open task</source><translation>Open task</translation></message>
+        <message><source>Recipient</source><translation>Recipient</translation></message>
         <message><source>Loading alert</source><translation>Loading alert</translation></message>
         <message><source>Refresh</source><translation>Refresh</translation></message>
         <message><source>Taken for review</source><translation>Taken for review</translation></message>
@@ -1408,6 +1417,8 @@
     </context>
     <context>
         <name>AlertLabels</name>
+        <message><source>Transfer</source><translation>Transfer</translation></message>
+        <message><source>Defer</source><translation>Defer</translation></message>
         <message><source>New</source><translation>New</translation></message>
         <message><source>In progress</source><translation>In progress</translation></message>
         <message><source>Closed</source><translation>Closed</translation></message>
@@ -1618,5 +1629,17 @@
         <message><source>Alert</source><translation>Alert</translation></message>
         <message><source>Camera event</source><translation>Camera event</translation></message>
         <message><source>Mark as reviewed</source><translation>Mark as reviewed</translation></message>
+    </context>
+    <context>
+        <name>AlertTask</name>
+        <message><source>Alert task</source><translation>Alert task</translation></message>
+        <message><source>Queued · %1</source><translation>Queued · %1</translation></message>
+        <message><source>Leave task mode</source><translation>Leave task mode</translation></message>
+        <message><source>Critical alert · %1</source><translation>Critical alert · %1</translation></message>
+        <message><source>Stay on this task</source><translation>Stay on this task</translation></message>
+        <message><source>Take critical alert</source><translation>Take critical alert</translation></message>
+        <message><source>Replay event</source><translation>Replay event</translation></message>
+        <message><source>Pause</source><translation>Pause</translation></message>
+        <message><source>Play</source><translation>Play</translation></message>
     </context>
 </TS>

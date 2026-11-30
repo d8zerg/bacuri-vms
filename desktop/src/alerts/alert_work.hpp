@@ -65,7 +65,9 @@ class AlertWork : public QObject
     Q_INVOKABLE void select(const QString& id);
     Q_INVOKABLE void dismiss();
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE void apply(const QString& action, const QString& reason, int version);
+    Q_INVOKABLE void apply(const QString& action, const QString& reason, int version,
+                           const QString& recipient = {});
+    Q_INVOKABLE void readTaskQueue(const QString& task, const QString& after, const QString& skipped);
     Q_INVOKABLE void retry();
     Q_INVOKABLE void issue(const QString& service, const QString& action, int seconds);
     Q_INVOKABLE void revoke(const QString& id);
@@ -78,7 +80,8 @@ class AlertWork : public QObject
   signals:
     void changed();
     void journalChanged();
-    void actionDone();
+    void actionDone(QString action);
+    void taskQueueReady(QString after, qint64 count, QVariantMap critical);
     void exportReady(QString point, QVariantMap interval, QString alert);
     void archiveReady(QString point, QVariantMap interval, QString at);
     void archiveStatus(QString state, QString reason);

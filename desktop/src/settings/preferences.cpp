@@ -55,6 +55,17 @@ QString Preferences::language() const
 {
     return language_;
 }
+bool Preferences::taskMode() const
+{
+    return settings_.value("alerts/taskMode", false).toBool();
+}
+void Preferences::setTaskMode(bool enabled)
+{
+    if (enabled != taskMode()) {
+        settings_.setValue("alerts/taskMode", enabled);
+        emit taskModeChanged();
+    }
+}
 QString Preferences::theme() const
 {
     return theme_;

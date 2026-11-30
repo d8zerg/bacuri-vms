@@ -141,7 +141,7 @@ class Workspace : public SiteAccess
                                const QJsonObject& body = {}) override;
     QVariantMap siteRole(const QString& pointId) const;
     void publishKeymap(const QString& pointId, const QVariantMap& overrides);
-    bool supportsCapability(const QString& site, const QString& capability) const;
+    Q_INVOKABLE bool supportsCapability(const QString& site, const QString& capability) const;
     QString profileForSite(const QString& site) const;
     QString profile(const QString& pointId) const override;
     QString exportOwner() const override;

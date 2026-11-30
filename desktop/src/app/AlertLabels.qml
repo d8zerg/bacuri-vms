@@ -7,7 +7,7 @@ QtObject {
     }
     function action(a) {
         return ({claim:qsTr("Take ownership"),record_result:qsTr("Record result"),close:qsTr("Close alert"),
-                 delegate:qsTr("Issue delegation"),revoke:qsTr("Revoke delegation"),export:qsTr("Export"),
+                 transfer:qsTr("Transfer"),defer:qsTr("Defer"),delegate:qsTr("Issue delegation"),revoke:qsTr("Revoke delegation"),export:qsTr("Export"),
                  camera_control:qsTr("Camera control"),recording_policy:qsTr("Recording policy"),
                  manual_recording:qsTr("Manual recording"),recording_storage:qsTr("Archive storage"),
                  node_acceleration:qsTr("Node acceleration"),archive_hold:qsTr("Archive protection"),

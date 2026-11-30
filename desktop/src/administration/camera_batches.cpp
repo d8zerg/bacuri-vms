@@ -31,6 +31,9 @@ void SiteAdministration::refreshRecorder()
 
 void SiteAdministration::readPolicy(const QString& id)
 {
+    if (editable() && section_ == "alert-policies" && validMediaId(id))
+        request("alert-policies/" + id, "GET", {}, {},
+                [this](const auto& doc) { emit policyReady(doc.object().toVariantMap()); });
     if (editable() && section_ == "recording" && validMediaId(id))
         request("recording-policies/" + id, "GET", {}, {}, [this, id](const auto& doc) {
             if (doc.object().value("id") != id)

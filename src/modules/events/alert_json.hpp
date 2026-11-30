@@ -10,6 +10,7 @@ inline void to_json(Json& j, const Alert& a)
          {"point_id", a.point_id},
          {"type", a.type},
          {"work_state", a.work_state},
+         {"priority", a.priority},
          {"time_basis", a.time_basis},
          {"observed_at", utc_text(a.observed_at)},
          {"archive_interval", alert_window(a.observed_at)}};

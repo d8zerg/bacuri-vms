@@ -7,7 +7,7 @@ reference:
   # Revision of the public contracts the register was reconciled with.
   api_version: 1.15.0
   contracts:
-    contracts/v1/openapi.yaml: bffd8554f1588877815168d8427b195c476c712dc93b6123dcca858c9d3a23c5
+    contracts/v1/openapi.yaml: ac7df46eb1983b7e8a0bd64cc0e984d3d444cd7268a5e236f86118aa549e930e
     contracts/v1/alerts.schema.yaml: 02cfa6ca964a90f60bc6e4c282981010bf7dc09d07c3d009c641af83d82870b7
     contracts/v1/errors.yaml: 53c1575bb6d61d6c91e149c594f7eb0c70052fec3cfb918e61e93e83c25550a2
 
@@ -1252,6 +1252,7 @@ scenarios:
     test: desktop/workstation/missed-summary
     material: Episodes found against the reference, summary build time
   alerts-task-mode:
+    status: ready
     function: alerts
     area: alerts
     role: operator
@@ -1261,7 +1262,7 @@ scenarios:
     failure: The wall on other monitors keeps running and never loses its layout
     steps: ["5.10"]
     platform: ["7.2"]
-    operations: [getAlertWork, applyAlertCommand, openAlertStream]
+    operations: [getAlertWork, applyAlertCommand, openAlertStream, getAlertPolicy, setAlertPolicy, readAlertTaskQueue]
     web: /monitor
     test: desktop/alerts/task-mode
     material: Handling time and errors with and without the task mode

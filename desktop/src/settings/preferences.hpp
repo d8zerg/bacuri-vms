@@ -16,6 +16,7 @@ class Preferences final : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged FINAL)
+    Q_PROPERTY(bool taskMode READ taskMode WRITE setTaskMode NOTIFY taskModeChanged FINAL)
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged FINAL)
     Q_PROPERTY(bool dark READ dark NOTIFY appearanceChanged FINAL)
     Q_PROPERTY(bool highContrast READ highContrast NOTIFY appearanceChanged FINAL)
@@ -29,6 +30,8 @@ class Preferences final : public QObject
     explicit Preferences(QQmlEngine* engine);
     ~Preferences() override;
     QString language() const;
+    bool taskMode() const;
+    void setTaskMode(bool enabled);
     QString theme() const;
     bool dark() const;
     bool motion() const;
@@ -43,6 +46,7 @@ class Preferences final : public QObject
   signals:
     void languageChanged();
     void themeChanged();
+    void taskModeChanged();
     void appearanceChanged();
 
   private:

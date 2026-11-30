@@ -9,6 +9,7 @@ struct Alert {
     std::string id, point_id, type, work_state, time_basis;
     std::int64_t observed_at{};
     std::optional<std::int64_t> uncertainty;
+    std::string priority{"normal"};
 };
 struct AlertSnapshot {
     std::vector<Alert> items;

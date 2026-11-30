@@ -57,7 +57,8 @@ void migrate()
                                     "0037_shared_oidc_grants.sql",
                                     "0038_access_audit_client.sql",
                                     "0039_camera_neighbors.sql",
-                                    "0040_shift_handovers.sql"};
+                                    "0040_shift_handovers.sql",
+                                    "0041_alert_tasks.sql"};
     if (version > static_cast<int>(migrations.size())) {
         throw std::runtime_error("Unsupported database schema");
     }

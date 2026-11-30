@@ -1719,6 +1719,43 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/Unavailable' }
         default: { $ref: '#/components/responses/RequestFailure' }
+  /sites/{siteId}/alert-policies/{pointId}:
+    parameters:
+      - { $ref: '#/components/parameters/Site' }
+      - { in: path, name: pointId, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      operationId: getAlertPolicy
+      description: Read the point's alert priority and instructions as a site administrator.
+      responses:
+        '200':
+          description: Current settings for future alerts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertPolicy' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/RequestFailure' }
+    put:
+      operationId: setAlertPolicy
+      description: Configure the priority and instructions copied into new alerts at this point as a site administrator.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlertPolicy' }
+      responses:
+        '204': {description: Settings saved.}
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/RequestFailure' }
   /sites/{siteId}/alerts/{alertId}/work:
     parameters:
       - { $ref: '#/components/parameters/Site' }
@@ -1767,6 +1804,53 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /sites/{siteId}/alerts/{alertId}/queue:
+    parameters:
+      - { $ref: '#/components/parameters/Site' }
+      - { in: path, name: alertId, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      operationId: readAlertTaskQueue
+      description: Count permitted new alerts published after the anchor and return the earliest pending critical alert after the last operator choice. Omitting the anchor starts at the latest visible alert. Only the current task owner can read this queue.
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                after: { $ref: '#/components/schemas/Id' }
+                after_critical: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: The anchor and the pending queue in the same site snapshot.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [after, count]
+                properties:
+                  after: { $ref: '#/components/schemas/Id' }
+                  count: {type: integer, minimum: 0}
+                  critical:
+                    type: object
+                    required: [id, point_id]
+                    properties:
+                      id: { $ref: '#/components/schemas/Id' }
+                      point_id: { $ref: '#/components/schemas/Id' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The operator no longer owns an active task for this alert.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        default: { $ref: '#/components/responses/RequestFailure' }
   /sites/{siteId}/alert-audit/search:
     parameters:
       - { $ref: '#/components/parameters/Site' }
@@ -4521,14 +4605,26 @@ components:
             sent_at: { $ref: '#/components/schemas/UtcTime' }
             accepted_at: {oneOf: [{$ref: '#/components/schemas/UtcTime'}, {const: ''}]}
             note: {type: string}
-    AlertAction: { enum: [claim, record_result, close] }
+    AlertPolicy:
+      type: object
+      additionalProperties: false
+      required: [priority, procedure]
+      properties:
+        priority: {enum: [normal, critical]}
+        procedure: {type: string, maxLength: 2048}
+    AlertAction: { enum: [claim, record_result, close, transfer, defer] }
+    DelegatedAlertAction: { enum: [claim, record_result, close] }
     AlertState: { enum: [new, in_progress, closed] }
     AlertCommand:
       type: object
       additionalProperties: false
       required: [action, version, reason]
+      if: {properties: {action: {const: transfer}}}
+      then: {required: [recipient_id]}
+      else: {not: {required: [recipient_id]}}
       properties:
         action: { $ref: '#/components/schemas/AlertAction' }
+        recipient_id: { $ref: '#/components/schemas/Id' }
         version: { type: integer, minimum: 0, maximum: 2147483646 }
         reason: { type: string, minLength: 1, maxLength: 1024 }
     AlertReceipt:
@@ -4573,7 +4669,7 @@ components:
         service: { type: [string, 'null'] }
         delegated_action: { enum: [claim, record_result, close, null] }
         expires_at: { type: [string, 'null'], format: date-time }
-        action: { enum: [claim, record_result, close, delegate, revoke, export, camera_control, recording_policy, manual_recording, recording_storage, node_acceleration, archive_hold, case_change, bookmark, shift_sent, shift_accepted] }
+        action: { enum: [claim, record_result, close, transfer, defer, delegate, revoke, export, camera_control, recording_policy, manual_recording, recording_storage, node_acceleration, archive_hold, case_change, bookmark, shift_sent, shift_accepted] }
         outcome: { enum: [applied, denied, conflict, dispatched, unknown, rejected] }
         reason: { type: string }
         owner: { type: [string, 'null'] }
@@ -4590,6 +4686,16 @@ components:
       additionalProperties: false
       required: [alert_id, point_id, state, version, owner, result, actions, history, delegations]
       properties:
+        priority: {enum: [normal, critical]}
+        procedure: {type: string, maxLength: 2048}
+        recipients:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { $ref: '#/components/schemas/Id' }
+              name: {type: string}
         rule:
           type: object
           required: [revision, binding, source, reaction]
@@ -4614,7 +4720,7 @@ components:
       properties:
         id: { $ref: '#/components/schemas/Id' }
         service: { type: string }
-        action: { $ref: '#/components/schemas/AlertAction' }
+        action: { $ref: '#/components/schemas/DelegatedAlertAction' }
         expires_at: { $ref: '#/components/schemas/UtcTime' }
     IssueAlertDelegation:
       type: object
@@ -4622,7 +4728,7 @@ components:
       required: [service, action, point_id, ttl_seconds]
       properties:
         service: { type: string, minLength: 1, maxLength: 128 }
-        action: { $ref: '#/components/schemas/AlertAction' }
+        action: { $ref: '#/components/schemas/DelegatedAlertAction' }
         point_id: { $ref: '#/components/schemas/Id' }
         ttl_seconds: { type: integer, minimum: 1, maximum: 86400 }
     IssuedAlertDelegation:
@@ -5521,6 +5627,7 @@ components:
           properties:
             id: { $ref: '#/components/schemas/Id' }
             point_id: { $ref: '#/components/schemas/Id' }
+            priority: {enum: [normal, critical]}
             work_state: { $ref: '#/components/schemas/AlertState' }
             observed_at: { $ref: '#/components/schemas/UtcTime' }
             type:

@@ -6,8 +6,8 @@ namespace bacuri::vms::control
 {
 namespace
 {
-constexpr std::string_view fields =
-    "d.alert_id,d.point_id,d.observed_at_utc_us,d.type,d.time_basis,d.uncertainty_us,d.position,d.work_state";
+constexpr std::string_view fields = "d.alert_id,d.point_id,d.observed_at_utc_us,d.type,d.time_basis,d.uncertainty_"
+                                    "us,d.position,d.work_state,d.priority";
 Alert alert(const postgresql::Rows& rows, int row)
 {
     const auto uncertainty = rows.get(row, 5);
@@ -17,7 +17,8 @@ Alert alert(const postgresql::Rows& rows, int row)
             rows.get(row, 7),
             rows.get(row, 4),
             std::stoll(rows.get(row, 2)),
-            uncertainty.empty() ? std::nullopt : std::optional<std::int64_t>(std::stoll(uncertainty))};
+            uncertainty.empty() ? std::nullopt : std::optional<std::int64_t>(std::stoll(uncertainty)),
+            rows.get(row, 8)};
 }
 FeedBatch resync(std::string_view reason)
 {
@@ -128,7 +129,7 @@ FeedBatch AlertFeed::poll(std::string_view after)
     }
     for (int i = 0; i < std::min(rows.size(), 8); ++i) {
         const auto seq = std::stoll(rows.get(i, 6));
-        if (auto removed = rows.get(i, 8); !removed.empty() && !(pending_ && position_ == seq)) {
+        if (auto removed = rows.get(i, 9); !removed.empty() && !(pending_ && position_ == seq)) {
             batch.frames.emplace_back(AlertRemoved{cursor(rights, seq, true), removed});
         }
         batch.frames.emplace_back(AlertUpdated{cursor(rights, seq), alert(rows, i)});

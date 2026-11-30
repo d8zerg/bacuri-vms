@@ -22,7 +22,7 @@ OBJECTS = {
     "investigations": "investigations",
     "media_sessions": "media_sessions monitor_layouts",
     "events": """video_rules video_matches observations feed_heads alerts alert_outbox alert_details access_versions touch_alert_scope
-        alert_delegations alert_audit protect_alert_audit shift_handovers""",
+        alert_delegations alert_audit protect_alert_audit shift_handovers alert_policies""",
     "maps": "map_regions map_tiles floor_plans point_placements map_jobs map_sources map_catalog_settings camera_neighbors",
     "database": "schema_migrations",
     "retired": "visible_points visible_plans media_rights alert_audit_details",

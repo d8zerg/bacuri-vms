@@ -161,15 +161,39 @@ void AlertWork::loadCard()
         card_ = row.toVariantMap();
     });
 }
-void AlertWork::apply(const QString& action, const QString& reason, int version)
+void AlertWork::apply(const QString& action, const QString& reason, int version, const QString& recipient)
 {
     const auto note = reason.trimmed();
     if (busy() || card_.isEmpty() || retryPending() || note.isEmpty() || note.size() > 1024 ||
-        !validAction(action) || !card_.value("actions").toStringList().contains(action))
+        (!validAction(action) && action != "transfer" && action != "defer") ||
+        (action == "transfer" && !validMediaId(recipient)) ||
+        !card_.value("actions").toStringList().contains(action))
         return;
     pending_[alert_] = {{{"action", action}, {"reason", note}, {"version", version}},
                         QUuid::createUuid().toByteArray(QUuid::WithoutBraces)};
+    if (action == "transfer")
+        pending_[alert_].body["recipient_id"] = recipient;
     command();
+}
+void AlertWork::readTaskQueue(const QString& task, const QString& after, const QString& skipped)
+{
+    if (busy() || !validMediaId(task))
+        return;
+    QJsonObject body;
+    if (!after.isEmpty())
+        body["after"] = after;
+    if (!skipped.isEmpty())
+        body["after_critical"] = skipped;
+    cause_.clear();
+    request("alerts/" + task + "/queue", "POST", body, {}, [this](const QJsonObject& result) {
+        const auto anchor = result.value("after").toString();
+        const auto count = result.value("count").toInteger(-1);
+        if (!validMediaId(anchor) || count < 0) {
+            cause_ = "invalid_request";
+            return;
+        }
+        emit taskQueueReady(anchor, count, result.value("critical").toObject().toVariantMap());
+    });
 }
 void AlertWork::retry()
 {
@@ -180,15 +204,16 @@ void AlertWork::command()
 {
     const auto op = pending_.value(alert_);
     cause_.clear();
-    request("alerts/" + alert_ + "/work", "POST", op.body, op.key, [this](const QJsonObject& receipt) {
-        if (!validMediaId(receipt.value("event_id").toString()) || !receipt.value("version").isDouble()) {
-            cause_ = "invalid_request";
-            return;
-        }
-        pending_.remove(alert_);
-        refreshNeeded_ = true;
-        emit actionDone();
-    });
+    request("alerts/" + alert_ + "/work", "POST", op.body, op.key,
+            [this, action = op.body.value("action").toString()](const QJsonObject& receipt) {
+                if (!validMediaId(receipt.value("event_id").toString()) || !receipt.value("version").isDouble()) {
+                    cause_ = "invalid_request";
+                    return;
+                }
+                pending_.remove(alert_);
+                refreshNeeded_ = true;
+                emit actionDone(action);
+            });
 }
 void AlertWork::issue(const QString& service, const QString& action, int seconds)
 {

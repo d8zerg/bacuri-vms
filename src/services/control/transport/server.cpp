@@ -229,6 +229,7 @@ void route(const Request& req, Response& res, const std::string& peer, const Ses
         .add("alerts/{id}/archive",
              [&](const PathMatch& m) { playback.alert_archive(req, res, site, m.values[0]); })
         .add("alerts/*", [&](const PathMatch&) { alert_work(req, res, sessions, key, site, relative); })
+        .add("alert-policies/*", [&](const PathMatch&) { alert_work(req, res, sessions, key, site, relative); })
         .add("alert-audit/search", [&](const PathMatch&) { alert_work(req, res, sessions, key, site, relative); })
         .add("alert-delegations", [&](const PathMatch&) { alert_work(req, res, sessions, key, site, relative); })
         .add("alert-delegations/*", [&](const PathMatch&) { alert_work(req, res, sessions, key, site, relative); })

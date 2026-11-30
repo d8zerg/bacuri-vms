@@ -363,6 +363,14 @@ In monitoring an alarm appears when an event from the source is received. The fi
 
 In the "Service delegations at this point" section, give the service name, one permitted action and the term in minutes. Copy the token shown at issue and pass it to the service over a protected channel. A command of the service runs on behalf of the user who issued the delegation. Recording the result and closing are available when that user is the owner. To end access before the term, press "Revoke". The card shows the active delegations of the current user on the selected point.
 
+### Single-task alert mode
+
+Turn on “Single-task alert mode” in workstation settings and take ownership of an alert. The current window shows the recording at the event, available live views from neighboring cameras and the site procedure. Choose “Open task” to resume an alert you already own.
+
+The counter tracks new alerts at the site during the task. For a higher-priority critical alert, choose “Stay on this task” or “Take critical alert”. Switching keeps the previous alert assigned to you. Closing, transferring to a selected recipient or deferring with a reason restores the previous view and keyboard focus. A deferred alert returns to the queue for another claim. “Leave task mode” turns off the workstation setting and keeps the current owner.
+
+In site administration, open “Alert procedures” to set a camera’s priority and instructions for new alerts. The action journal records transfers and reasons.
+
 ## Fragment export
 
 In "Monitoring" choose a point and open the archive, or go to the archive from an alarm. Expand "Export a fragment", set the start and end in UTC, press "Prepare the package", then "Save the package". The end of the interval is excluded. When coming from an alarm, the recording of its binding and a window of 15 seconds on each side of the alarm moment are available.

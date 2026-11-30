@@ -155,6 +155,29 @@ ApplicationWindow {
                 win.closeDisplayedStream()
         }
     }
+    property string alertOrigin
+    function enterTask(site, id) {
+        if (!Preferences.taskMode || !workspace.supportsCapability(site, "alert_tasks")) return
+        if (!alertOrigin) {
+            const state = JSON.parse(workstationState())
+            delete state.monitor
+            delete state.card
+            state.navigation[state.navigation.length - 1].focus = {role:"control", id:nav.page === Navigation.Alerts ? "alert-" + id : "cameraInput"}
+            alertOrigin = JSON.stringify(state)
+        }
+        task.begin(site, id, alertOrigin)
+    }
+    AlertTask {
+        id: task
+        workspace: win.workspace
+        onRestore: state => {
+            if (state && win.workspace.state === Workspace.Ready) {
+                win.restoreWorkstation(state)
+                win.leftWall = false
+                resumeReview.stop()
+            }
+        }
+    }
     AlertWork {
         id: monitorWork
         onInvalidated: monitorCard.close()
@@ -171,6 +194,7 @@ ApplicationWindow {
         onClosed: { notice = ""; monitorWork.dismiss() }
         body: Component {
             AlertCard {
+                onTaskRequested: id => { monitorCard.close(); win.enterTask(site, id) }
                 controller: monitorWork; workspace: win.workspace
                 site: win.selected.site_id || ""; archiveNotice: monitorCard.notice
                 onExportRequested: (point, interval, alert) => { monitorCard.close(); win.exportEpisode(point, interval, alert) }
@@ -254,7 +278,7 @@ ApplicationWindow {
     Connections {
         target: win.workspace
         function onPointsChanged() { missed.accessChanged(); win.syncMissedLayout() }
-        function onLeavingReady() { missed.clear(); missedPanel.close(); win.leftWall = false }
+        function onLeavingReady() { win.alertOrigin = ""; missed.clear(); missedPanel.close(); win.leftWall = false }
     }
     Timer {
         interval: 250
@@ -271,7 +295,7 @@ ApplicationWindow {
             if (surfaces.length) {
                 for (const item of win.Overlay.overlay.children)
                     if (item.visible && item instanceof Control) obstructions.push(item)
-                for (const popup of [missedPanel, shiftPanel, caseEditor, monitorCard, wallEditor, windowMenu, panel]) {
+                for (const popup of [task, missedPanel, shiftPanel, caseEditor, monitorCard, wallEditor, windowMenu, panel]) {
                     const visual = popup.visible && popup.contentItem?.parent
                     if (visual && !obstructions.includes(visual)) obstructions.push(visual)
                 }
@@ -324,7 +348,7 @@ ApplicationWindow {
     WindowCommands {
         id: commands
         objectName: "commandRegistry"
-        modal: missedPanel.visible || shiftPanel.visible || monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
+        modal: task.visible || missedPanel.visible || shiftPanel.visible || monitorCard.visible || helpNotice.visible || panel.visible || windowMenu.visible || radial.visible || !!win.appearance?.capturing || !!administrationPage.item?.editing || !!fleetPage.item?.editing || !!alertPage.item?.editing || wallEditor.visible
         frame: win.viewer ? win.viewer.frame : null
         onPointChosen: (id, live) => {
             if (live || nav.page !== Navigation.Point || nav.pointId !== id)
@@ -648,6 +672,7 @@ ApplicationWindow {
             if (id) alertPage.item.openTarget(target,id)
             return
         }
+        alertOrigin = workstationState()
         nav.push(Navigation.Alerts, target + (id ? "/" + id : ""), currentFocusTarget())
         viewport.contentY = 0
         if (!id) backButton.forceActiveFocus(Qt.TabFocusReason)
@@ -1013,6 +1038,7 @@ ApplicationWindow {
                     workspace: win.workspace
                     onMonitorMarker: (point, origin) => win.openMapCamera(point, origin)
                     onMonitor: (point, event, site, live, interval, at) => {
+                        if (event) win.alertOrigin = win.workstationState()
                         win.openPoint(point, live)
                         if (!live && at) archivePlayer.openAt(win.workspace, point, interval, at)
                         if (event) {
@@ -1029,6 +1055,7 @@ ApplicationWindow {
                 visible: nav.page === Navigation.Alerts
                 sourceComponent: AlertPage {
                     workspace: win.workspace; initialTarget: nav.alertTarget
+                    onTaskRequested: (site, id) => win.enterTask(site, id)
                     onHandoverRequested: (site, station, id) => shiftPanel.show(site, station, id)
                     onExportRequested: (point, interval, alert) => win.exportEpisode(point, interval, alert)
                     onPlay: (id,interval,at) => {
@@ -1060,7 +1087,10 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 active: nav.page === Navigation.Settings
                 visible: active
-                sourceComponent: AppearancePage { registry: commands }
+                sourceComponent: AppearancePage {
+                    registry: commands
+                    supportsAlertTasks: win.workspace.alertSites.some(site => win.workspace.supportsCapability(site, "alert_tasks"))
+                }
             }
             Loader {
                 id: settingsServers

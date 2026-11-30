@@ -9,6 +9,7 @@ namespace bacuri::vms::client
 namespace
 {
 const QMap<QString, QStringList> sections{
+    {"alert-policies", {"points"}},
     {"users", {"users"}},
     {"groups", {"points", "resource-groups"}},
     {"grants", {"points", "users", "resource-groups", "grants"}},
@@ -168,6 +169,9 @@ void SiteAdministration::save(const QString& op, const QString& id, const QVaria
         method = id.isEmpty() ? "POST" : "PATCH";
         if (!id.isEmpty())
             path += "/" + id;
+    } else if (section_ == "alert-policies" && op == "alert-policy" && !id.isEmpty()) {
+        path = "alert-policies/" + id;
+        condition.clear();
     } else if (section_ == "groups" && op == "group") {
         path = "resource-groups";
         if (id.isEmpty())

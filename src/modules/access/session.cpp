@@ -86,7 +86,7 @@ Json session_body(postgresql::Database& db, const Key& key, const Identity& iden
     const auto preferences = inventory::site_preferences(db, site_ids);
     for (auto& role : roles) {
         const auto id = role.at("site_id").get<std::string>();
-        role["capabilities"] = Json::array({"shift_handover", "archive_event_pages"});
+        role["capabilities"] = Json::array({"shift_handover", "archive_event_pages", "alert_tasks"});
         if (auto it = preferences.find(id); it != preferences.end()) {
             role["time_zone"] = it->second.time_zone;
             role["keymap"] = Json::parse(it->second.keymap);
