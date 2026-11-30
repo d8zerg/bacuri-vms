@@ -50,6 +50,12 @@ def fragment(interval, point_id):
 
 
 class Site(BaseHTTPRequestHandler):
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError, ssl.SSLError):
+            pass
+
     def feed(self):
         accept = b64encode(sha1((self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
         self.protocol_version = "HTTP/1.1"
@@ -129,10 +135,13 @@ class Site(BaseHTTPRequestHandler):
             size = int(peer.stdout.readline())
             return self.send_body(200, "application/sdp", peer.stdout.read(size))
         body = json.loads(raw)
-        varied = (files / "comparison").exists() or (files / "wall-layouts").exists()
+        queue_fixture = (files / "export-queue").exists()
+        varied = (files / "comparison").exists() or (files / "wall-layouts").exists() or queue_fixture
         available = [point] + ([comparison_point] if varied else [])
         if (files / "wall-density").exists():
             available += density_points
+        elif queue_fixture:
+            available.append(density_points[0])
         target = next((camera for camera in available if f"/points/{camera}/" in self.path), point)
         target_path = f"/api/v1/sites/{site_id}/points/{target}"
         if self.path == camera_path and self.authorized():
@@ -209,13 +218,21 @@ class Site(BaseHTTPRequestHandler):
                     with (files / "ptz.log").open("a") as log:
                         print(body["command"], body.get("target", ""), file=log)
                     return self.respond(204, None)
-            if self.path == point_path + "/exports":
+            if self.path == target_path + "/exports" and (target == point or queue_fixture):
+                if queue_fixture:
+                    with (files / "export-requests").open("a") as log:
+                        print(target, file=log)
+                    deadline = monotonic() + 10
+                    while (files / "hold-exports").exists() and monotonic() < deadline:
+                        sleep(.05)
+                    if (files / "export-denied").exists() and target == density_points[0]:
+                        return self.respond(403, {"code": "forbidden"})
                 interval = body.get("interval", {})
                 if body.get("mode") == "selection" and interval.get("start", "") < interval.get("end", ""):
                     if interval.get("start", "").startswith("2001-"): sleep(.35)
                     fault = files / "invalid-export"
                     kind = fault.read_text() if fault.exists() else ""
-                    payload = fragment(interval, second_site if kind == "wrong-point" else point)
+                    payload = fragment(interval, second_site if kind == "wrong-point" else target)
                     if kind in ("truncated", "oversize"):
                         self.send_response(200)
                         self.send_header("Content-Type", "application/x-tar")
@@ -343,7 +360,8 @@ class Site(BaseHTTPRequestHandler):
             return self.respond(404, {})
         self.server.reads += 1
         wall = (files / "wall-layouts").exists()
-        if self.server.reads == 2 and not (files / "operator-controls").exists() and not compare and not wall:
+        queue_fixture = (files / "export-queue").exists()
+        if self.server.reads == 2 and not (files / "operator-controls").exists() and not compare and not wall and not queue_fixture:
             return self.respond(503, {"code": "dependency_unavailable"})
         controls = {}
         if (files / "operator-controls").exists():
@@ -355,8 +373,11 @@ class Site(BaseHTTPRequestHandler):
             "connection": "offline" if (files / "comparison-camera-offline").exists() else "online",
             "recording": "current",
         }]
-        if compare or wall:
+        if compare or wall or queue_fixture:
             rows.append(dict(rows[0], id=comparison_point, name="Gate B"))
+        if queue_fixture:
+            rows.append(dict(rows[0], id=density_points[0], name="Gate C",
+                             can_export=not (files / "export-denied").exists()))
         if (files / "wall-density").exists():
             rows.extend(dict(rows[0], id=id, name=f"Camera {index + 1:02d}")
                         for index, id in enumerate(density_points))

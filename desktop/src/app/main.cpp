@@ -1,6 +1,7 @@
 #include "app/window_group.hpp"
 
 #include <QCommandLineParser>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 
@@ -21,6 +22,8 @@ int main(int argc, char* argv[])
         {"site", "HTTPS origin of the site.", "url"},
         {"ca", "Certificates trusted for the site.", "file"},
         {"browser", "Command that opens site links in the system browser.", "command"},
+        {"export", "Open a local export package without connecting to a server.", "file"},
+        {"export-key", "Trusted site key for the local export package.", "file"},
     });
     parser.process(app);
 #ifdef BACURI_COMPONENT_CATALOG
@@ -31,7 +34,12 @@ int main(int argc, char* argv[])
     WindowGroup windows({QUrl(parser.value("site")), parser.value("ca"), parser.value("browser")}, catalog);
     app.setQuitOnLastWindowClosed(false);
     QObject::connect(&app, &QGuiApplication::lastWindowClosed, &windows, &WindowGroup::finish);
-    if (!windows.open())
+    auto local = [&](const QString& option) {
+        return parser.isSet(option) ? QUrl::fromLocalFile(QFileInfo(parser.value(option)).absoluteFilePath())
+                                    : QUrl{};
+    };
+    const bool offline = parser.isSet("export") || parser.isSet("export-key");
+    if (!(offline ? windows.openExport(local("export"), local("export-key")) : windows.open()))
         return 1;
     return app.exec();
 }

@@ -38,6 +38,7 @@ ApplicationWindow {
     readonly property Flickable viewport: scroll.contentItem as Flickable
     signal newWindow
     signal newWallWindow(string key, string screen)
+    signal offlineExport(url bundle)
     function presentWall(key) {
         nav.push(Navigation.Layout, key, currentFocusTarget())
         backButton.forceActiveFocus()
@@ -189,6 +190,7 @@ ApplicationWindow {
         workspace: win.workspace
         showPreview: !!win.previewStream.point
         onHelpRequested: article => win.requestHelp(article, "")
+        onOfflineRequested: bundle => win.offlineExport(bundle)
         onPlayRecording: (id, interval) => {
             panel.close()
             win.openPoint(id, false)
@@ -664,6 +666,13 @@ ApplicationWindow {
                         icon.source: "qrc:/design/icons/archive.svg"
                         onTriggered: win.openInvestigation()
                     }
+                    WindowAction { commandId: "exports"; visible: enabled; height: visible ? implicitHeight : 0 }
+                    MenuItem {
+                        objectName: "menu-offline-export"
+                        text: qsTr("Offline export viewer")
+                        icon.source: "qrc:/design/icons/archive.svg"
+                        onTriggered: win.offlineExport("")
+                    }
                     WindowAction { commandId: "administration"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "camera-setup"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "settings" }
@@ -694,6 +703,7 @@ ApplicationWindow {
             initialPoints: win.investigationPoints
             initialTime: win.investigationTime
             onExportRequested: (point, interval) => win.exportEpisode(point, interval, "")
+            onExportQueued: panel.show("exports", {})
         }
     }
     ScrollView {

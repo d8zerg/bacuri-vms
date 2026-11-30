@@ -220,6 +220,14 @@ QString Workspace::profileForSite(const QString& site) const
                                  QCryptographicHash::Sha256)
             .toHex());
 }
+QString Workspace::exportOwner() const
+{
+    if (session_.user_id.isEmpty())
+        return {};
+    const auto origin = options_.site.adjusted(QUrl::RemovePath).toEncoded();
+    return QString::fromLatin1(
+        QCryptographicHash::hash(origin + '/' + session_.user_id.toUtf8(), QCryptographicHash::Sha256).toHex());
+}
 QTimeZone Workspace::timeZone(const QString& pointId) const
 {
     const auto site = points_.lookup(pointId).value("site_id").toString();
@@ -411,12 +419,12 @@ void Workspace::signOut()
         pending_.clear();
         previous->abort();
     }
-    points_.apply({});
     received_.clear();
     retry_sign_out_ = false;
     auto* reply = network_.deleteResource(request("/api/v1/session"));
     pending_ = reply;
     update(SigningOut);
+    points_.apply({});
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         pending_.clear();

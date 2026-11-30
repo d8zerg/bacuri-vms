@@ -14,6 +14,14 @@ include(CTest)
 find_package(Qt6 6.8 REQUIRED COMPONENTS WebSockets Concurrent DBus Gui Network OpenGL Qml Quick QuickControls2)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.26 gstreamer-app-1.0 gstreamer-video-1.0 gstreamer-gl-1.0 gstreamer-webrtc-1.0 gstreamer-sdp-1.0)
+pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
+find_package(nlohmann_json 3.11.3 QUIET CONFIG)
+if(NOT TARGET nlohmann_json::nlohmann_json)
+    find_path(bacuri_json_headers nlohmann/json.hpp HINTS /opt/bacuri/desktop-sdk/include REQUIRED)
+    add_library(nlohmann_json::nlohmann_json INTERFACE IMPORTED)
+    target_include_directories(nlohmann_json::nlohmann_json SYSTEM INTERFACE "${bacuri_json_headers}")
+endif()
+include(../src/archive/verify_targets.cmake)
 find_package(QMapLibre 3.0 REQUIRED COMPONENTS Core)
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -134,6 +142,10 @@ if(BUILD_TESTING)
         $<TARGET_FILE:bacuri-vms-client-shell-tests> 1 ${PROJECT_BINARY_DIR}/../reports/wall)
     set_tests_properties(workstation.shell.wall PROPERTIES TIMEOUT 60
         ENVIRONMENT BACURI_SHELL_TEST_CASE=wallLayouts)
+    add_test(NAME workstation.shell.export-queue COMMAND sh ${PROJECT_SOURCE_DIR}/../tests/desktop/shell.sh
+        $<TARGET_FILE:bacuri-vms-client-shell-tests> 1 ${PROJECT_BINARY_DIR}/../reports/export-queue)
+    set_tests_properties(workstation.shell.export-queue PROPERTIES TIMEOUT 60
+        ENVIRONMENT BACURI_SHELL_TEST_CASE=exportQueue)
     find_package(GTest REQUIRED)
     add_executable(bacuri-vms-client-tests tests/frame_stats_test.cpp tests/sign_in_test.cpp)
     target_link_libraries(bacuri-vms-client-tests PRIVATE

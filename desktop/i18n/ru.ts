@@ -202,6 +202,13 @@
     </context>
     <context>
         <name>Shell</name>
+        <message><source>Offline export viewer</source><translation>Автономный просмотр экспорта</translation></message>
+        <message><source>Could not open the export queue.</source><translation>Не удалось открыть очередь экспорта.</translation></message>
+        <message><source>Could not save the export queue.</source><translation>Не удалось сохранить очередь экспорта.</translation></message>
+        <message><source>The export queue is open in another client.</source><translation>Очередь экспорта открыта в другом клиенте.</translation></message>
+        <message><source>The destination file is already queued.</source><translation>Файл назначения уже в очереди.</translation></message>
+        <message><source>Choose a destination folder.</source><translation>Выберите папку назначения.</translation></message>
+        <message><source>Select a valid interval and up to 64 cameras.</source><translation>Укажите допустимый интервал и выберите до 64 камер.</translation></message>
         <message><source>There is not enough space at the destination.</source><translation>Недостаточно места для сохранения файла.</translation></message>
         <message><source>Choose a destination file.</source><translation>Выберите файл для сохранения.</translation></message>
         <message><source>The destination file already exists.</source><translation>Файл назначения уже существует.</translation></message>
@@ -732,6 +739,8 @@
     </context>
     <context>
         <name>CommandPanel</name>
+        <message><source>Pause export queue</source><translation>Приостановить очередь экспорта</translation></message>
+        <message><source>Resume export queue</source><translation>Возобновить очередь экспорта</translation></message>
         <message><source>Choose destination</source><translation>Выбрать файл</translation></message>
         <message><source>Destination</source><translation>Файл назначения</translation></message>
         <message><source>Uncertain time</source><translation>Неопределённое время</translation></message>
@@ -1596,11 +1605,15 @@
     </context>
     <context>
         <name>ExportJobCard</name>
+        <message><source>Open package</source><translation>Открыть комплект</translation></message>
+        <message><source>Export group %1</source><translation>Группа экспорта %1</translation></message>
         <message><source>Recorded interval (UTC)</source><translation>Границы записи (UTC)</translation></message>
         <message><source>Requested interval (UTC)</source><translation>Запрошенный интервал (UTC)</translation></message>
     </context>
     <context>
         <name>InvestigationPage</name>
+        <message><source>Export selected cameras</source><translation>Экспорт выбранных камер</translation></message>
+        <message><source>Choose a destination folder</source><translation>Выберите папку назначения</translation></message>
         <message><source>Enter a UTC interval of up to one hour.</source><translation>Укажите интервал UTC длительностью до часа.</translation></message>
         <message><source>Site</source><translation>Площадка</translation></message>
         <message><source>Cameras (%1)</source><translation>Камеры (%1)</translation></message>
@@ -1619,6 +1632,30 @@
         <message><source>Next frame</source><translation>Следующий кадр</translation></message>
         <message><source>Common UTC timeline</source><translation>Общая шкала UTC</translation></message>
         <message><source>Playback speed</source><translation>Скорость воспроизведения</translation></message>
+    </context>
+    <context>
+        <name>OfflineExportWindow</name>
+        <message><source>Offline export viewer</source><translation>Автономный просмотр экспорта</translation></message>
+        <message><source>Open export package</source><translation>Открыть комплект экспорта</translation></message>
+        <message><source>Export packages (*.tar)</source><translation>Комплекты экспорта (*.tar)</translation></message>
+        <message><source>Choose trusted site key</source><translation>Выбрать доверенный ключ площадки</translation></message>
+        <message><source>JSON files (*.json)</source><translation>Файлы JSON (*.json)</translation></message>
+        <message><source>Use a key obtained separately from the package.</source><translation>Используйте ключ, полученный отдельно от комплекта.</translation></message>
+        <message><source>Verify and open</source><translation>Проверить и открыть</translation></message>
+        <message><source>Verifying export…</source><translation>Проверка комплекта…</translation></message>
+        <message><source>Signature verified</source><translation>Подпись проверена</translation></message>
+        <message><source>Gap in recording</source><translation>Пропуск записи</translation></message>
+        <message><source>Export timeline (UTC)</source><translation>Шкала экспорта (UTC)</translation></message>
+        <message><source>Pause playback</source><translation>Пауза</translation></message>
+        <message><source>Resume playback</source><translation>Продолжить</translation></message>
+        <message><source>Next period</source><translation>Следующий период</translation></message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::OfflineExport</name>
+        <message><source>Could not unpack the export package safely.</source><translation>Не удалось безопасно распаковать комплект экспорта.</translation></message>
+        <message><source>Export verification failed. Check the package and the trusted site key.</source><translation>Комплект не прошёл проверку. Проверьте комплект и доверенный ключ площадки.</translation></message>
+        <message><source>Choose a local package and trusted site key.</source><translation>Выберите локальный комплект и доверенный ключ площадки.</translation></message>
+        <message><source>Could not play the verified video.</source><translation>Не удалось воспроизвести проверенное видео.</translation></message>
     </context>
     <context>
         <name>InvestigationCell</name>

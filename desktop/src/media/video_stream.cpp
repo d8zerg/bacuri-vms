@@ -4,6 +4,7 @@
 #include "diagnostics/frame_stats.hpp"
 
 #include <QCoreApplication>
+#include <QFile>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRunnable>
@@ -114,7 +115,9 @@ struct VideoStream::Probe {
     {
         auto* stream = static_cast<VideoStream*>(data);
         auto* frame = gst_pad_probe_info_get_buffer(info);
-        if (stream->options_.transport == StreamSource::archive_block && frame && GST_BUFFER_PTS_IS_VALID(frame)) {
+        const auto transport = stream->options_.transport;
+        if ((transport == StreamSource::archive_block || transport == StreamSource::archive_file) && frame &&
+            GST_BUFFER_PTS_IS_VALID(frame)) {
             std::scoped_lock lock{stream->mutex_};
             const auto pts = qint64(GST_BUFFER_PTS(frame));
             if (!stream->archiveFirstPts_)
@@ -122,7 +125,10 @@ struct VideoStream::Probe {
             const auto duration = GST_BUFFER_DURATION_IS_VALID(frame) ? qint64(GST_BUFFER_DURATION(frame)) : 1;
             if (duration > 1)
                 stream->frameDurationUs_ = duration / 1000;
-            if (pts - *stream->archiveFirstPts_ + duration <= stream->options_.archiveOffsetUs * 1000)
+            const auto relative = pts - *stream->archiveFirstPts_;
+            if (relative < stream->options_.archiveBeginUs * 1000 ||
+                relative + duration <= stream->options_.archiveOffsetUs * 1000 ||
+                (stream->options_.archiveEndUs > 0 && relative >= stream->options_.archiveEndUs * 1000))
                 return GST_PAD_PROBE_DROP;
         }
         stream->native_.receive(pad, frame);
@@ -292,6 +298,8 @@ void VideoStream::build(bool hardware)
                 .arg(options_.codec);
     } else if (options_.transport == StreamSource::archive_block) {
         source = QStringLiteral("appsrc name=block format=bytes ! qtdemux ! %1parse").arg(options_.codec);
+    } else if (options_.transport == StreamSource::archive_file) {
+        source = QStringLiteral("filesrc name=verified_file ! qtdemux ! %1parse").arg(options_.codec);
     } else if (live()) {
         source = QStringLiteral("rtspsrc location=\"%1\" protocols=tcp latency=0%2 ! rtp%3depay ! %3parse")
                      .arg(options_.source, camera_credentials(), options_.codec);
@@ -328,6 +336,11 @@ void VideoStream::build(bool hardware)
         return;
     }
     sink_ = gst_bin_get_by_name(GST_BIN(pipeline_), "sink");
+    if (auto* file = gst_bin_get_by_name(GST_BIN(pipeline_), "verified_file")) {
+        const auto path = QFile::encodeName(options_.source);
+        g_object_set(file, "location", path.constData(), nullptr);
+        gst_object_unref(file);
+    }
     if (wallGl)
         configureWallContext(pipeline_);
     if (options_.archiveOffsetUs > 0)

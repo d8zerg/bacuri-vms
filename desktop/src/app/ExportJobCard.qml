@@ -11,6 +11,7 @@ Rectangle {
     signal cancel()
     signal retry()
     signal help()
+    signal openPackage()
     readonly property bool running: job.state === "running" || job.state === "queued"
     implicitHeight: info.implicitHeight + Tokens.space2 * 2
     color: Tokens.raised
@@ -38,7 +39,14 @@ Rectangle {
                 symbol: card.running ? "circle-x" : "rotate-cw"
                 onClicked: card.running ? card.cancel() : card.retry()
             }
+            KitButton {
+                visible: card.job.state === "complete"
+                text: qsTr("Open package")
+                symbol: "archive"
+                onClicked: card.openPackage()
+            }
         }
+        Detail { visible: !!card.job.group; text: qsTr("Export group %1").arg(card.job.group.slice(0, 8)); secondary: true }
         Detail { text: card.job.actualStart ? qsTr("Recorded interval (UTC)") : qsTr("Requested interval (UTC)"); secondary: true }
         Detail {
             function stamp(value: string): string { return value.replace("T", " ").replace(/(?:\.0+)?Z$/, "").replace(/(\.\d*?[1-9])0+$/, "$1") }

@@ -8,6 +8,7 @@
 #include "archive/archive_player.hpp"
 #include "archive/archive_timeline.hpp"
 #include "archive/investigation.hpp"
+#include "export/offline_export.hpp"
 #include "app/window_commands.hpp"
 #include "commands/command_time.hpp"
 #include <QCryptographicHash>
@@ -48,6 +49,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 
 #include <gst/gst.h>
 
@@ -2268,6 +2270,180 @@ class ShellTest : public QObject
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(QTest::qWaitFor([&] { return !page->property("editing").toBool(); }));
         QVERIFY(save("node", "", {{"mode", "cpu_only"}}));
+    }
+
+    void offlineExport()
+    {
+        const QDir files(qEnvironmentVariable("BACURI_OFFLINE_EXPORT_FILES"));
+        const auto local = [&](const QString& name) { return QUrl::fromLocalFile(files.filePath(name)); };
+        const auto trust = local("trusted-key.json");
+        WindowGroup group({}, false);
+        group.engine().singletonInstance<Preferences*>("Bacuri.Vms.Client.Settings", "Preferences")->setLanguage("ru");
+        auto* window = group.openExport(local("h264.tar"), trust);
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* player = window->findChild<OfflineExport*>("offlineExportPlayer");
+        QVERIFY(player);
+        const QDir report(qEnvironmentVariable("BACURI_SHELL_REPORT"));
+        for (const auto& codec : {QString("h264"), QString("h265")}) {
+            if (codec == "h265") {
+                window->setProperty("bundle", local("h265.tar"));
+                player->open(local("h265.tar"), trust);
+            }
+            QVERIFY2(QTest::qWaitFor([&] { return player->frame() || !player->error().isEmpty(); }, 20000),
+                     qPrintable(player->status()));
+            QCOMPARE(player->error(), QString{});
+            QCOMPARE(player->status(), "verified");
+            QCOMPARE(player->codec(), codec);
+            QCOMPARE(player->position(), player->begin());
+            QTest::qWait(120);
+            QVERIFY(window->grabWindow().save(report.filePath(codec + ".png")));
+            player->toggle();
+            QVERIFY(QTest::qWaitFor([&] { return player->position() >= player->begin() + 100; }));
+            QVERIFY(QTest::qWaitFor([&] { return player->gap(); }));
+            QVERIFY(!player->playing() && !player->frame());
+            const auto split = player->begin() + (codec == "h264" ? 1000 : 600);
+            QCOMPARE(player->position(), split);
+            if (codec == "h265")
+                QVERIFY(window->grabWindow().save(report.filePath("gap.png")));
+            player->seek(split + 200);
+            QVERIFY(player->gap());
+            player->next();
+            QVERIFY(QTest::qWaitFor([&] { return player->frame(); }));
+            QCOMPARE(player->position(), split + 700);
+            player->seek(player->begin() + 400);
+            QVERIFY(QTest::qWaitFor([&] { return player->frame(); }));
+            QCOMPARE(player->position(), player->begin() + 400);
+        }
+        for (const auto& name : {"signature", "media", "extra", "missing", "traversal", "h265"}) {
+            const auto bundle = local(QString(name) + ".tar");
+            const auto key = QByteArrayView(name) == "h265" ? local("wrong-key.json") : trust;
+            window->setProperty("bundle", bundle);
+            window->setProperty("trustedKey", key);
+            player->open(bundle, key);
+            QVERIFY(QTest::qWaitFor([&] { return player->status() == "failed"; }));
+            QVERIFY(!player->frame() && player->point().isEmpty() && !player->error().isEmpty());
+        }
+        QVERIFY(window->grabWindow().save(report.filePath("refused.png")));
+        window->close();
+    }
+
+    void exportQueue()
+    {
+        const auto phase = qEnvironmentVariable("BACURI_QUEUE_PHASE");
+        QVERIFY(phase == "prepare" || phase == "interrupt" || phase == "restore");
+        const QDir files(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        const auto marker = [&](const QString& name) {
+            QFile file(files.filePath(name));
+            return file.open(QIODevice::WriteOnly | QIODevice::NewOnly);
+        };
+        const auto requests = [&] {
+            QFile log(files.filePath("export-requests"));
+            return log.open(QIODevice::ReadOnly) ? log.readAll().count('\n') : 0;
+        };
+        if (phase == "interrupt")
+            QVERIFY(marker("export-denied"));
+        if (phase == "restore")
+            QVERIFY(QFile::remove(files.filePath("hold-exports")));
+        const auto address = qEnvironmentVariable("BACURI_TEST_SITE");
+        WindowGroup group({QUrl(address), qEnvironmentVariable("BACURI_TEST_CA"), {}, 90}, false);
+        QDesktopServices::setUrlHandler("https", this, "confirm");
+        auto* window = group.open();
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* site = window->property("workspace").value<Workspace*>();
+        site->signIn(address);
+        QVERIFY2(QTest::qWaitFor([&] { return site->ready(); }, 8000), qPrintable(site->failureText()));
+        auto* queue = site->exports();
+        const QStringList cameras{"00000000-0000-4000-8000-000000000003", "00000000-0000-4000-8000-000000000009",
+                                  "00000000-0000-4000-8000-000000000100"};
+        const QString from = "2000-01-01T12:00:00.000Z", to = "2000-01-01T12:00:06.000Z";
+        const auto state = [&](qsizetype index) { return queue->rows().at(index).toMap().value("state").toString(); };
+        const auto count = [&](const QString& wanted) {
+            return std::ranges::count_if(queue->rows(), [&](const auto& row) { return row.toMap().value("state") == wanted; });
+        };
+        const auto archives = [&] { return files.entryList({"*.tar"}, QDir::Files); };
+        const auto partials = [&] { return files.entryList({".bacuri-export-*"}, QDir::Files | QDir::Hidden); };
+        const auto first = files.filePath("first.tar");
+        if (phase == "prepare") {
+            QCOMPARE(queue->rows().size(), 0);
+            QVERIFY(queue->submit(cameras[0], from, to, QUrl::fromLocalFile(first), {}).isEmpty());
+            QVERIFY(QTest::qWaitFor([&] { return !queue->busy(); }));
+            QCOMPARE(state(0), "complete");
+            const auto originalStamp = QFileInfo(first).lastModified();
+            QFile stamp(files.filePath("first-written"));
+            QVERIFY(stamp.open(QIODevice::WriteOnly));
+            const auto bytes = QByteArray::number(originalStamp.toMSecsSinceEpoch());
+            QCOMPARE(stamp.write(bytes), bytes.size());
+            stamp.close();
+            queue->setPaused(true);
+            QVERIFY(queue->paused());
+            auto* nav = window->property("navigation").value<Navigation*>();
+            window->setProperty("investigationPoints", cameras);
+            window->setProperty("investigationTime", from);
+            nav->push(Navigation::Investigation, {}, {{"id", "back"}, {"role", "control"}});
+            const auto find = [&](const QString& name) { return item(window->contentItem(), name, true); };
+            QVERIFY(QTest::qWaitFor([&] { return find("investigationStart") && find("investigationEnd"); }));
+            find("investigationStart")->setProperty("text", from);
+            find("investigationEnd")->setProperty("text", to);
+            QVERIFY(QMetaObject::invokeMethod(find("investigationSearch"), "click"));
+            QVERIFY(QTest::qWaitFor([&] {
+                const auto* button = find("investigationExportGroup");
+                return button && button->isEnabled();
+            }));
+            auto* folder = window->findChild<QObject*>("groupExportFolder");
+            QVERIFY(folder && folder->setProperty("currentFolder", QUrl::fromLocalFile(files.path())));
+            QVERIFY(QMetaObject::invokeMethod(find("investigationExportGroup"), "click"));
+            QVERIFY(QTest::qWaitFor([&] { return folder->property("visible").toBool(); }));
+            QVERIFY(folder->setProperty("selectedFolder", QUrl::fromLocalFile(files.path())));
+            QVERIFY(QMetaObject::invokeMethod(folder, "accept"));
+            QVERIFY(QTest::qWaitFor([&] { return queue->rows().size() == 4; }));
+            QCOMPARE(count("queued"), 3);
+            const auto last = queue->rows().last().toMap();
+            QCOMPARE(last.value("group"), queue->rows().at(1).toMap().value("group"));
+            QVERIFY(!last.value("group").toString().isEmpty());
+            QCOMPARE(last.value("start").toString(), from);
+            QCOMPARE(last.value("end").toString(), to);
+            queue->cancel(last.value("id").toString());
+            QCOMPARE(state(3), "cancelled");
+            queue->retry(last.value("id").toString());
+            QCOMPARE(state(3), "queued");
+            QVERIFY(marker("hold-exports"));
+            queue->setPaused(false);
+            QCOMPARE(count("running"), 2);
+            QVERIFY(QTest::qWaitFor([&] { return requests() == 3; }));
+            queue->setPaused(true);
+            QCOMPARE(count("queued"), 3);
+            QCOMPARE(archives(), QStringList{"first.tar"});
+            QVERIFY(partials().isEmpty());
+            QVERIFY(window->grabWindow().save(QDir(qEnvironmentVariable("BACURI_SHELL_REPORT")).filePath("queue-paused.png")));
+            site->signOut();
+            QVERIFY(QTest::qWaitFor([&] { return site->state() == Workspace::Disconnected; }));
+            QVERIFY(queue->rows().isEmpty());
+        } else {
+            QCOMPARE(queue->rows().size(), 4);
+            QCOMPARE(state(0), "complete");
+            QCOMPARE(state(3), "cancelled");
+            if (phase == "interrupt") {
+                QVERIFY(queue->paused());
+                QCOMPARE(count("queued"), 2);
+                queue->setPaused(false);
+                QCOMPARE(count("running"), 2);
+                QVERIFY(QTest::qWaitFor([&] { return requests() == 5; }));
+                QCOMPARE(partials().size(), 2);
+                QVERIFY(marker("client-interrupted"));
+                // Leave the journal and staging files exactly as after an interrupted client process.
+                std::_Exit(EXIT_SUCCESS);
+            }
+            QVERIFY(!queue->paused());
+            QVERIFY(QTest::qWaitFor([&] { return !queue->busy(); }));
+            QCOMPARE(count("complete"), 3);
+            QCOMPARE(requests(), 7);
+            QCOMPARE(archives().size(), 3);
+            QVERIFY(partials().isEmpty());
+            QFile stamp(files.filePath("first-written"));
+            QVERIFY(stamp.open(QIODevice::ReadOnly));
+            QCOMPARE(QFileInfo(first).lastModified().toMSecsSinceEpoch(), stamp.readAll().toLongLong());
+        }
+        QDesktopServices::unsetUrlHandler("https");
     }
 
     void exportEpisode()

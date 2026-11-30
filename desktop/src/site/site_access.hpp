@@ -24,6 +24,10 @@ class SiteAccess : public QObject
     virtual bool sessionActions() const = 0;
     virtual QVariantMap point(const QString& id) const = 0;
     virtual QString profile(const QString& id) const = 0;
+    virtual QString exportOwner() const
+    {
+        return {};
+    }
     virtual QTimeZone timeZone(const QString& id) const = 0;
     virtual quint64 accessGeneration() const = 0;
     virtual QNetworkReply* listPoints(const QString& site) = 0;

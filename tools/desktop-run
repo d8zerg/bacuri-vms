@@ -4,8 +4,9 @@ set -eu
 client=$1
 shift
 prefs=${XDG_CONFIG_HOME:-$HOME/.config}
+data=${XDG_DATA_HOME:-$HOME/.local/share}
 runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
-mkdir -p "$prefs/bacuri.vms"
+mkdir -p "$prefs/bacuri.vms" "$data/bacuri.vms"
 service=desktop-workstation-cpu
 if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
     service=desktop-workstation
@@ -71,5 +72,5 @@ if [ -f /etc/ssl/certs/ca-certificates.crt ]; then
 fi
 docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" \
     -e DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/bacuri-session-bus -v "$bus_dir/bus:/tmp/bacuri-session-bus" \
-    -e XDG_CONFIG_HOME=/tmp/bacuri-config -e XDG_CURRENT_DESKTOP \
-    -v "$prefs/bacuri.vms:/tmp/bacuri-config/bacuri.vms" "$@"
+    -e XDG_CONFIG_HOME=/tmp/bacuri-config -e XDG_DATA_HOME=/tmp/bacuri-data -e XDG_CURRENT_DESKTOP \
+    -v "$prefs/bacuri.vms:/tmp/bacuri-config/bacuri.vms" -v "$data/bacuri.vms:/tmp/bacuri-data/bacuri.vms" "$@"

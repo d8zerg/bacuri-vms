@@ -3,17 +3,24 @@
 #include "export/fragment_manifest.hpp"
 #include "site/utc_time.hpp"
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
+#include <QScopedValueRollback>
 #include <QTemporaryFile>
 #include <QUuid>
+#include <algorithm>
 #include <cerrno>
+#include <utility>
 #ifdef Q_OS_LINUX
 #include <fcntl.h>
 #include <stdio.h>
+#include <sys/file.h>
 #include <unistd.h>
 #endif
 
@@ -23,6 +30,12 @@ namespace
 {
 // Selection contains at most 256 MiB of media plus the manifest, signature and tar padding.
 constexpr qint64 packageLimit = (256 + 4 + 1) * 1024 * 1024;
+constexpr int concurrentJobs = 2;
+constexpr int journalLimit = 8 * 1024 * 1024;
+QString stagingPrefix(const QString& id)
+{
+    return ".bacuri-export-" + id + '-';
+}
 QString label(const char* text)
 {
     return QCoreApplication::translate("Shell", text);
@@ -50,40 +63,212 @@ bool flush(QTemporaryFile& file)
 }
 bool publish(QTemporaryFile& file, const QString& path)
 {
-#ifdef Q_OS_LINUX
     const auto source = QFile::encodeName(file.fileName()), destination = QFile::encodeName(path);
     if (::renameat2(AT_FDCWD, source.constData(), AT_FDCWD, destination.constData(), RENAME_NOREPLACE) != 0)
         return false;
-#else
-    if (!file.rename(path))
-        return false;
-#endif
     file.setAutoRemove(false);
     return true;
+}
+bool matchesDigest(const QString& path, const QString& expected)
+{
+    const QFileInfo info(path);
+    if (expected.size() != 64 || info.isSymLink() || !info.isFile() || info.size() > packageLimit)
+        return false;
+    QFile file(path);
+    QCryptographicHash digest(QCryptographicHash::Sha256);
+    return file.open(QIODevice::ReadOnly) && digest.addData(&file) &&
+           digest.result().toHex() == expected.toLatin1();
 }
 } // namespace
 ExportJobs::ExportJobs(SiteAccess* workspace) : QObject(workspace), workspace_(workspace)
 {
-    const auto refresh = [this] {
-        if (!workspace_->signedIn() || workspace_->signingOut()) {
-            const auto jobs = std::exchange(jobs_, {});
-            for (const auto& job : jobs) {
-                job->state = "cancelled";
-                if (job->reply)
-                    job->reply->abort();
+    connect(workspace, &SiteAccess::accessChanged, this, &ExportJobs::refresh);
+    connect(workspace, &SiteAccess::pointsChanged, this, &ExportJobs::refresh);
+}
+ExportJobs::~ExportJobs() = default;
+
+void ExportJobs::refresh()
+{
+    if (updating_)
+        return;
+    {
+        QScopedValueRollback guard(updating_, true);
+        const auto owner = workspace_->signedIn() && !workspace_->signingOut() ? workspace_->exportOwner() : QString{};
+        if (owner_ != owner) {
+            interrupt();
+            jobs_.clear();
+            lock_.reset();
+            owner_.clear();
+            journal_.clear();
+            paused_ = false;
+            storageError_.clear();
+            if (!owner.isEmpty() && !restore(owner)) {
+                emit changed();
+                return;
             }
-            emit changed();
-        } else if (workspace_->ready()) {
+        }
+        if (workspace_->ready()) {
             for (const auto& job : std::as_const(jobs_))
                 if ((job->state == "running" || job->state == "queued") && !allowed(*job)) {
                     job->error = workspace_->describeError("forbidden");
                     cancel(job->id);
                 }
-            next();
         }
-    };
-    connect(workspace, &SiteAccess::accessChanged, this, refresh);
-    connect(workspace, &SiteAccess::pointsChanged, this, refresh);
+    }
+    next();
+}
+
+bool ExportJobs::restore(const QString& owner)
+{
+    storageError_ = label("Could not open the export queue.");
+    const auto directory = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if (directory.isEmpty() || !QDir().mkpath(directory + "/exports"))
+        return false;
+    const auto path = directory + "/exports/" + owner + ".json";
+    auto lock = std::make_unique<QFile>(path + ".lock");
+    if (!lock->open(QIODevice::ReadWrite))
+        return false;
+    if (::flock(lock->handle(), LOCK_EX | LOCK_NB) != 0) {
+        storageError_ = label("The export queue is open in another client.");
+        return false;
+    }
+    QList<std::shared_ptr<Job>> loaded;
+    bool paused = false;
+    QFile file(path);
+    if (file.exists()) {
+        if (!file.open(QIODevice::ReadOnly) || file.size() > journalLimit)
+            return false;
+        const auto data = QJsonDocument::fromJson(file.readAll()).object();
+        if (data.value("version").toInt() != 1 || !data.value("jobs").isArray())
+            return false;
+        paused = data.value("paused").toBool();
+        QSet<QString> ids;
+        for (const auto& value : data.value("jobs").toArray()) {
+            const auto entry = value.toObject();
+            auto j = std::make_shared<Job>();
+            j->id = entry.value("id").toString();
+            j->group = entry.value("group").toString();
+            j->site = entry.value("site").toString();
+            j->point = entry.value("point").toString();
+            j->name = entry.value("pointName").toString();
+            j->profile = entry.value("profile").toString();
+            j->alert = entry.value("alert").toString();
+            j->start = entry.value("start").toString();
+            j->end = entry.value("end").toString();
+            j->actualStart = entry.value("actualStart").toString();
+            j->actualEnd = entry.value("actualEnd").toString();
+            j->state = entry.value("state").toString();
+            j->path = entry.value("path").toString();
+            j->staging = entry.value("staging").toString();
+            j->digest = entry.value("digest").toString();
+            j->error = entry.value("error").toString();
+            j->revision = entry.value("revision").toVariant();
+            const auto first = micros(j->start), last = micros(j->end);
+            const QUuid id(j->id);
+            if (id.isNull() || id.toString(QUuid::WithoutBraces) != j->id || ids.contains(j->id) ||
+                !first || !last || *last <= *first || *last - *first > 3600000000LL ||
+                !QDir::isAbsolutePath(j->path) || QFileInfo(j->path).fileName().isEmpty() ||
+                (!j->staging.isEmpty() &&
+                 (QFileInfo(j->staging).absolutePath() != QFileInfo(j->path).absolutePath() ||
+                  !QFileInfo(j->staging).fileName().startsWith(stagingPrefix(j->id)))) ||
+                !QStringList{"queued", "running", "failed", "cancelled", "complete"}.contains(j->state))
+                return false;
+            ids.insert(j->id);
+            loaded.append(std::move(j));
+        }
+    }
+    owner_ = owner;
+    journal_ = path;
+    lock_ = std::move(lock);
+    jobs_ = std::move(loaded);
+    paused_ = paused;
+    storageError_.clear();
+    bool recovered = false;
+    for (const auto& j : jobs_) {
+        if (j->state == "running") {
+            if (!j->staging.isEmpty() && !exists(j->staging) && matchesDigest(j->path, j->digest))
+                j->state = "complete";
+            else {
+                j->state = "queued";
+                j->actualStart.clear();
+                j->actualEnd.clear();
+                j->error.clear();
+            }
+        }
+        if (!j->staging.isEmpty()) {
+            QFile::remove(std::exchange(j->staging, {}));
+            recovered = true;
+        }
+        j->digest.clear();
+    }
+    if (recovered)
+        save();
+    return storageError_.isEmpty();
+}
+
+bool ExportJobs::save()
+{
+    if (journal_.isEmpty())
+        return owner_.isEmpty() && storageError_.isEmpty();
+    QJsonArray entries;
+    for (const auto& j : std::as_const(jobs_))
+        entries.append(QJsonObject{{"id", j->id}, {"group", j->group}, {"site", j->site}, {"point", j->point},
+                                   {"pointName", j->name}, {"profile", j->profile}, {"alert", j->alert},
+                                   {"start", j->start}, {"end", j->end}, {"actualStart", j->actualStart},
+                                   {"actualEnd", j->actualEnd}, {"state", j->state}, {"path", j->path},
+                                   {"staging", j->staging}, {"digest", j->digest}, {"error", j->error},
+                                   {"revision", QJsonValue::fromVariant(j->revision)}});
+    const auto data = QJsonDocument(QJsonObject{{"version", 1}, {"paused", paused_}, {"jobs", entries}})
+                          .toJson(QJsonDocument::Compact);
+    QSaveFile journal(journal_);
+    if (data.size() <= journalLimit && journal.open(QIODevice::WriteOnly) &&
+        journal.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) &&
+        journal.write(data) == data.size() &&
+        journal.commit()) {
+        storageError_.clear();
+        return true;
+    }
+    storageError_ = label("Could not save the export queue.");
+    return false;
+}
+
+void ExportJobs::interrupt()
+{
+    bool changed = false;
+    for (const auto& j : std::as_const(jobs_))
+        if (j->state == "running") {
+            j->state = "queued";
+            j->received = 0;
+            j->total = -1;
+            j->error.clear();
+            j->actualStart.clear();
+            j->actualEnd.clear();
+            changed = true;
+        }
+    if (!changed)
+        return;
+    save();
+    for (const auto& j : std::as_const(jobs_))
+        if (j->state == "queued" && j->reply && !j->reply->isFinished())
+            j->reply->abort();
+}
+
+void ExportJobs::setPaused(bool paused)
+{
+    if (paused_ == paused || !workspace_->ready())
+        return;
+    {
+        QScopedValueRollback guard(updating_, true);
+        paused_ = paused;
+        if (!save()) {
+            paused_ = !paused;
+            emit changed();
+            return;
+        }
+        if (paused_)
+            interrupt();
+    }
+    next();
 }
 bool ExportJobs::allowed(const Job& job) const
 {
@@ -94,13 +279,17 @@ bool ExportJobs::allowed(const Job& job) const
 }
 bool ExportJobs::busy() const
 {
-    return std::ranges::any_of(jobs_, [](const auto& j) { return j->state == "queued" || j->state == "running"; });
+    return std::ranges::any_of(jobs_, [this](const auto& j) {
+        return j->state == "running" ||
+               (j->state == "queued" && workspace_->ready() && !paused_ && storageError_.isEmpty());
+    });
 }
 QVariantList ExportJobs::rows() const
 {
     QVariantList result;
     for (const auto& j : jobs_)
         result.append(QVariantMap{{"id", j->id},
+                                  {"group", j->group},
                                   {"point", j->name},
                                   {"start", j->start},
                                   {"end", j->end},
@@ -114,10 +303,15 @@ QVariantList ExportJobs::rows() const
                                   {"canRetry", !j->reply && allowed(*j)}});
     return result;
 }
-QUrl ExportJobs::suggestedFile() const
+QUrl ExportJobs::suggestedFolder() const
 {
     const auto dir = qEnvironmentVariable("BACURI_EXPORT_DIRECTORY",
                                           QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    return dir.isEmpty() ? QUrl{} : QUrl::fromLocalFile(dir);
+}
+QUrl ExportJobs::suggestedFile() const
+{
+    const auto dir = suggestedFolder().toLocalFile();
     if (dir.isEmpty())
         return {};
     return QUrl::fromLocalFile(
@@ -126,9 +320,45 @@ QUrl ExportJobs::suggestedFile() const
 QString ExportJobs::submit(const QString& point, const QString& startTime, const QString& endTime,
                            const QUrl& destination, const QString& alert)
 {
+    auto job = std::make_shared<Job>();
+    if (auto error = prepare(*job, point, startTime, endTime, destination, alert); !error.isEmpty())
+        return error;
+    return enqueue({job});
+}
+
+QString ExportJobs::submitGroup(const QStringList& points, const QString& startTime, const QString& endTime,
+                                const QUrl& directory)
+{
+    if (!directory.isLocalFile() || !QDir::isAbsolutePath(directory.toLocalFile()) ||
+        !QFileInfo(directory.toLocalFile()).isDir())
+        return label("Choose a destination folder.");
+    if (points.isEmpty() || points.size() > 64 || !startTime.endsWith('Z') || !endTime.endsWith('Z'))
+        return label("Select a valid interval and up to 64 cameras.");
+    const auto group = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QDir folder(directory.toLocalFile());
+    QList<std::shared_ptr<Job>> jobs;
+    QSet<QString> selected;
+    for (const auto& point : points) {
+        if (selected.contains(point))
+            continue;
+        selected.insert(point);
+        auto job = std::make_shared<Job>();
+        job->group = group;
+        const auto file = folder.filePath(QString("Bacuri-%1-%2.tar").arg(group).arg(jobs.size() + 1));
+        if (auto error = prepare(*job, point, startTime, endTime, QUrl::fromLocalFile(file), {});
+            !error.isEmpty())
+            return error;
+        jobs.append(std::move(job));
+    }
+    return enqueue(jobs);
+}
+
+QString ExportJobs::prepare(Job& job, const QString& point, const QString& startTime, const QString& endTime,
+                            const QUrl& destination, const QString& alert)
+{
+    auto* j = &job;
     const auto range =
         commandInterval(startTime + "/" + endTime, workspace_->timeZone(point), QDateTime::currentDateTimeUtc());
-    auto j = std::make_shared<Job>();
     j->start = startTime.endsWith('Z') ? startTime : range.start.toString(Qt::ISODateWithMs);
     j->end = endTime.endsWith('Z') ? endTime : range.end.toString(Qt::ISODateWithMs);
     const auto begin = micros(j->start), end = micros(j->end);
@@ -144,13 +374,34 @@ QString ExportJobs::submit(const QString& point, const QString& startTime, const
     j->profile = workspace_->profile(point);
     j->revision = p.value("access_revision");
     j->alert = alert;
-    j->path = destination.toLocalFile();
+    j->path = QDir::cleanPath(destination.toLocalFile());
     if (!workspace_->ready() || !allowed(*j) || (!alert.isEmpty() && !validMediaId(alert)))
         return label("This action is unavailable.");
     if (!destination.isLocalFile() || !QDir::isAbsolutePath(j->path) || QFileInfo(j->path).fileName().isEmpty())
         return label("Choose a destination file.");
     j->state = "queued";
-    jobs_.append(j);
+    return {};
+}
+
+QString ExportJobs::enqueue(const QList<std::shared_ptr<Job>>& jobs)
+{
+    if (owner_.isEmpty() && !workspace_->exportOwner().isEmpty())
+        refresh();
+    if (!storageError_.isEmpty())
+        return storageError_;
+    for (const auto& job : jobs) {
+        if (std::ranges::any_of(jobs_, [&](const auto& existing) {
+                return existing->path == job->path &&
+                       (existing->state == "running" || existing->state == "queued");
+            }))
+            return label("The destination file is already queued.");
+    }
+    jobs_.append(jobs);
+    if (!save()) {
+        jobs_.remove(jobs_.size() - jobs.size(), jobs.size());
+        emit changed();
+        return storageError_;
+    }
     next();
     return {};
 }
@@ -159,9 +410,10 @@ void ExportJobs::cancel(const QString& id)
     for (const auto& j : jobs_)
         if (j->id == id && (j->state == "queued" || j->state == "running")) {
             j->state = "cancelled";
+            save();
             if (j->reply)
                 j->reply->abort();
-            emit changed();
+            next();
             return;
         }
 }
@@ -173,22 +425,35 @@ void ExportJobs::retry(const QString& id)
             j->error.clear();
             j->received = 0;
             j->total = -1;
+            save();
             next();
             return;
         }
 }
 void ExportJobs::next()
 {
-    if (workspace_->ready() && !std::ranges::any_of(jobs_, [](const auto& j) { return !j->reply.isNull(); })) {
-        for (const auto& j : jobs_)
-            if (j->state == "queued") {
+    if (updating_)
+        return;
+    {
+        QScopedValueRollback guard(updating_, true);
+        if (workspace_->ready() && !paused_ && storageError_.isEmpty()) {
+            auto active = std::ranges::count_if(jobs_, [](const auto& j) { return !j->reply.isNull(); });
+            for (const auto& j : jobs_) {
+                if (active >= concurrentJobs || !storageError_.isEmpty())
+                    break;
+                if (j->state != "queued" || j->reply)
+                    continue;
                 if (!allowed(*j)) {
                     j->state = "cancelled";
+                    j->error = workspace_->describeError("forbidden");
+                    save();
                     continue;
                 }
                 start(j);
-                break;
+                if (j->reply)
+                    ++active;
             }
+        }
     }
     emit changed();
 }
@@ -197,15 +462,16 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
     auto fail = [this, &j](const QString& message) {
         j->state = "failed";
         j->error = message;
+        j->staging.clear();
+        save();
         emit feedback(message);
-        QMetaObject::invokeMethod(this, &ExportJobs::next, Qt::QueuedConnection);
     };
     if (exists(j->path)) {
         fail(label("The destination file already exists."));
         return;
     }
     const auto dir = QFileInfo(j->path).absoluteDir();
-    auto file = std::make_shared<QTemporaryFile>(dir.filePath(".bacuri-export-XXXXXX"));
+    auto file = std::make_shared<QTemporaryFile>(dir.filePath(stagingPrefix(j->id) + "XXXXXX"));
     if (!QDir().mkpath(dir.path()) || !file->open()) {
         fail(writeFailure(*file));
         return;
@@ -213,15 +479,22 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
     QJsonObject body{{"mode", "selection"}, {"interval", QJsonObject{{"start", j->start}, {"end", j->end}}}};
     if (!j->alert.isEmpty())
         body["alert_id"] = j->alert;
+    j->state = "running";
+    j->staging = file->fileName();
+    if (!save()) {
+        j->state = "queued";
+        j->staging.clear();
+        return;
+    }
     auto* reply = workspace_->pointRequest(j->point, "exports", {}, body);
     if (!reply) {
         fail(label("This action is unavailable."));
         return;
     }
-    j->state = "running";
     j->reply = reply;
     reply->setReadBufferSize(256 * 1024);
-    auto drain = [this, reply, file, j] {
+    auto digest = std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256);
+    auto drain = [this, reply, file, j, digest] {
         if (j->state != "running" || !j->error.isEmpty())
             return;
         if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
@@ -242,6 +515,7 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
                     reply->abort();
                 break;
             }
+            digest->addData(bytes);
             if (first) {
                 j->total = size;
                 j->received = file->pos();
@@ -253,11 +527,13 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
     };
     connect(reply, &QIODevice::readyRead, this, drain);
     connect(reply, &QNetworkReply::downloadProgress, this, [this, j](qint64 received, qint64 total) {
+        if (j->state != "running")
+            return;
         j->received = received;
         j->total = total;
         emit changed();
     });
-    connect(reply, &QNetworkReply::finished, this, [this, j, reply, file, drain] {
+    connect(reply, &QNetworkReply::finished, this, [this, j, reply, file, drain, digest] {
         reply->deleteLater();
         if (j->state == "running" && allowed(*j) && reply->error() == QNetworkReply::NoError)
             drain();
@@ -274,6 +550,7 @@ void ExportJobs::start(const std::shared_ptr<Job>& j)
                          recordedBounds(*file, j->site, j->point, j->alert, *micros(j->start), *micros(j->end))) {
                 j->actualStart = bounds->start;
                 j->actualEnd = bounds->end;
+                j->digest = QString::fromLatin1(digest->result().toHex());
                 confirm(j, file);
                 return;
             }
@@ -286,6 +563,10 @@ void ExportJobs::confirm(const std::shared_ptr<Job>& j, const std::shared_ptr<QT
 {
     // Qt can already have buffered the last bytes when the site revokes the original grant.
     auto* reply = workspace_->listPoints(j->site);
+    if (!reply) {
+        finish(j, file, label("This action is unavailable."));
+        return;
+    }
     j->reply = reply;
     connect(reply, &QNetworkReply::finished, this, [this, j, file, reply] {
         reply->deleteLater();
@@ -301,6 +582,8 @@ void ExportJobs::confirm(const std::shared_ptr<Job>& j, const std::shared_ptr<QT
         });
         if (!permitted || !allowed(*j)) {
             finish(j, file, workspace_->describeError("forbidden"));
+        } else if (j->state == "running" && !save()) {
+            finish(j, file, storageError_);
         } else if (j->state == "running" && !publish(*file, j->path)) {
             finish(j, file,
                    exists(j->path) ? label("The destination file already exists.")
@@ -315,15 +598,25 @@ void ExportJobs::finish(const std::shared_ptr<Job>& j, const std::shared_ptr<QTe
                         const QString& error)
 {
     j->reply.clear();
+    const bool report = j->state == "running";
     if (j->state == "running") {
         j->state = error.isEmpty() ? "complete" : "failed";
         j->error = error;
-        emit feedback(error.isEmpty() ? label("Saved to %1").arg(j->path) : error);
     }
     if (j->state != "complete") {
         j->actualStart.clear();
         j->actualEnd.clear();
         file->remove();
+    }
+    if (jobs_.contains(j)) {
+        const auto staging = std::exchange(j->staging, {});
+        const auto digest = std::exchange(j->digest, {});
+        if (!save() && j->state == "complete") {
+            j->staging = staging;
+            j->digest = digest;
+        }
+        if (report)
+            emit feedback(error.isEmpty() ? label("Saved to %1").arg(j->path) : error);
     }
     next();
 }

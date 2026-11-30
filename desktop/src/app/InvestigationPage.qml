@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import Bacuri.Vms.Client.Ui
 
@@ -10,6 +11,7 @@ ColumnLayout {
     property var initialPoints: []
     property string initialTime
     signal exportRequested(string point, var interval)
+    signal exportQueued()
     property string site
     property var selected: []
     property var cameras: []
@@ -20,6 +22,10 @@ ColumnLayout {
     readonly property real start: Date.parse(query.interval?.start || "")
     readonly property real end: Date.parse(query.interval?.end || "")
     readonly property bool hasSearch: cameras.length > 0
+    readonly property bool canExportGroup: {
+        workspace.points.version
+        return cameras.length > 0 && cameras.every(id => workspace.points.lookup(id).can_export)
+    }
     spacing: Tokens.space2
 
     function refreshSite() {
@@ -79,6 +85,18 @@ ColumnLayout {
 
     MapScene { id: scene }
     InvestigationClock { id: comparisonClock }
+    FolderDialog {
+        id: exportFolder
+        objectName: "groupExportFolder"
+        title: qsTr("Choose a destination folder")
+        currentFolder: page.workspace.exports.suggestedFolder()
+        property var points: []
+        property var interval: ({})
+        onAccepted: {
+            page.error = page.workspace.exports.submitGroup(points, interval.start, interval.end, selectedFolder)
+            if (!page.error) page.exportQueued()
+        }
+    }
 
     Flow {
         id: filters
@@ -183,6 +201,19 @@ ColumnLayout {
             display: AbstractButton.TextBesideIcon
             enabled: page.selected.length > 0
             onClicked: page.search()
+        }
+        KitButton {
+            objectName: "investigationExportGroup"
+            text: qsTr("Export selected cameras")
+            display: AbstractButton.TextBesideIcon
+            symbol: "file-down"
+            visible: page.hasSearch
+            enabled: page.canExportGroup
+            onClicked: {
+                exportFolder.points = page.cameras.slice()
+                exportFolder.interval = page.query.interval
+                exportFolder.open()
+            }
         }
     }
 

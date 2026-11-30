@@ -103,7 +103,7 @@ rc=0
 docker run --rm --name "$client" --network "container:$server" "${client_args[@]}" --user "$(id -u):$(id -g)" \
     -v "$PWD:/workspace" -v "$runtime:/run/commission" -w /workspace "${graphics[@]}" \
     -e BACURI_TEST_SITE=https://localhost:8443 -e BACURI_TEST_CA=/run/commission/site.crt -e BACURI_COMMAND_FILES=/run/commission -e BACURI_TRANSPORT_POINT="$transport_point" -e BACURI_DEVELOPMENT_CAMERA_NETWORK -e BACURI_COMMISSION_RUNTIME=/run/commission -e BACURI_SHELL_REPORT="$inside" -e BACURI_SIGNIN_URL_FILE=/run/commission/url \
-    -e XDG_RUNTIME_DIR=/run/commission -e XDG_CONFIG_HOME=/run/commission/config "$desktop_image" \
+    -e XDG_RUNTIME_DIR=/run/commission -e XDG_CONFIG_HOME=/run/commission/config -e XDG_DATA_HOME=/run/commission/data "$desktop_image" \
     sh -ec '
         if ! getent passwd "$(id -u)" >/dev/null; then
             export NSS_WRAPPER_PASSWD="$XDG_RUNTIME_DIR/passwd" NSS_WRAPPER_GROUP="$XDG_RUNTIME_DIR/group"

@@ -22,6 +22,7 @@ Popup {
     signal helpRequested(string article)
     signal inspectPoint(string point)
     signal playRecording(string point, var interval)
+    signal offlineRequested(url bundle)
     readonly property var peripheralIcons: ({focus_near:"focus-near", focus_far:"focus-far", focus_stop:"ptz-stop",
         light_on:"sun",light_off:"sun",wiper_on:"wiper",wiper_off:"wiper",relay_on:"relay",relay_off:"relay",
         preset_goto:"bookmark",tour_start:"tour",tour_stop:"ptz-stop"})
@@ -376,6 +377,21 @@ Popup {
                     Layout.fillWidth: true
                     text: panel.data.data?.notes || qsTr("No notes.")
                 }
+                KitButton {
+                    objectName: "exportQueuePause"
+                    visible: panel.mode === "exports"
+                    text: panel.workspace.exports.paused ? qsTr("Resume export queue") : qsTr("Pause export queue")
+                    symbol: panel.workspace.exports.paused ? "play" : "pause"
+                    display: AbstractButton.TextBesideIcon
+                    enabled: !!panel.workspace.exports.rows.length && !panel.workspace.exports.storageError
+                    onClicked: panel.workspace.exports.paused = !panel.workspace.exports.paused
+                }
+                KitLabel {
+                    visible: panel.mode === "exports" && !!panel.workspace.exports.storageError
+                    text: panel.workspace.exports.storageError
+                    color: Tokens.danger
+                    Layout.fillWidth: true
+                }
                 Repeater {
                     model: panel.mode === "exports" ? panel.workspace.exports.rows.slice().reverse() : []
                     ExportJobCard {
@@ -386,6 +402,7 @@ Popup {
                         onCancel: panel.workspace.exports.cancel(job.id)
                         onRetry: panel.workspace.exports.retry(job.id)
                         onHelp: panel.helpRequested("export-fragment")
+                        onOpenPackage: panel.offlineRequested(panel.workspace.exports.fileUrl(job.path))
                     }
                 }
                 KitButton {

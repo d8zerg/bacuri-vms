@@ -177,18 +177,6 @@ RUN sed -i '/^add_subdirectory(test)$/d' /src/maplibre-native-qt/CMakeLists.txt 
     && cp -r /src/maplibre-native-qt/LICENSES /opt/maplibre-native-qt/LICENSES \
     && rm -rf /tmp/maplibre-build
 
-FROM desktop-base AS desktop
-RUN --mount=from=maintenance-build,source=/sdk/xml-dev,target=/packages \
-    dpkg --path-include='*' -i /packages/*.deb
-COPY --from=maintenance-build /sdk/xml-dev/provenance.json /usr/share/bacuri/maintenance/xml-dev.json
-RUN apt-get -o Acquire::Retries=3 update \
-    && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-        at-spi2-core libarchive-dev libnss-mdns libnss-wrapper python3-dbus python3-gi gir1.2-atspi-2.0 libicu76 libqt6sql6-sqlite osmium-tool pulseaudio python3-pil python3-pyosmium qt6-l10n-tools qt6-svg-plugins \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=maplibre-qt /opt/maplibre-native-qt /opt/maplibre-native-qt
-ENV QMapLibre_DIR=/opt/maplibre-native-qt \
-    LD_LIBRARY_PATH=/opt/maplibre-native-qt/lib
-
 FROM node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS api-types
 WORKDIR /opt/bacuri-api-tools
 COPY tools/api-client/package.json tools/api-client/package-lock.json ./
@@ -196,7 +184,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 ENV PATH=/opt/bacuri-api-tools/node_modules/.bin:$PATH
 WORKDIR /workspace
 
-FROM toolchain AS dev
+FROM toolchain AS conan-dependencies
 COPY conanfile.py conan.lock /opt/bacuri/
 COPY conan/profiles/ /opt/bacuri/profiles/
 RUN export CONAN_HOME=/opt/bacuri/conan-cache && \
@@ -208,6 +196,7 @@ RUN export CONAN_HOME=/opt/bacuri/conan-cache && \
             --lockfile=/opt/bacuri/conan.lock --build=missing -of "$generators" \
             --format=json --out-file="$generators/graph.json" || exit 1; \
     done && conan cache clean '*' --source --build --download --temp
+FROM conan-dependencies AS dev
 # Use the headers and linker name from the same build as the maintained XML runtime.
 RUN --mount=from=maintenance-build,source=/sdk/xml-dev,target=/packages \
     dpkg --path-include='*' -i /packages/*.deb
@@ -218,6 +207,22 @@ RUN (dpkg-query -W && sha256sum /opt/bacuri/deps/*/graph.json /opt/bacuri/profil
         > /tmp/bacuri-build-inputs && \
     sha256sum /tmp/bacuri-build-inputs > /opt/bacuri/deps/toolchain.sha256 && \
     rm /tmp/bacuri-build-inputs
+
+FROM desktop-base AS desktop
+RUN --mount=from=maintenance-build,source=/sdk/xml-dev,target=/packages \
+    dpkg --path-include='*' -i /packages/*.deb
+COPY --from=maintenance-build /sdk/xml-dev/provenance.json /usr/share/bacuri/maintenance/xml-dev.json
+RUN apt-get -o Acquire::Retries=3 update \
+    && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+        at-spi2-core libarchive-dev libnss-mdns libnss-wrapper python3-dbus python3-gi gir1.2-atspi-2.0 libicu76 libqt6sql6-sqlite osmium-tool pulseaudio python3-pil python3-pyosmium qt6-l10n-tools qt6-svg-plugins \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=maplibre-qt /opt/maplibre-native-qt /opt/maplibre-native-qt
+RUN --mount=from=conan-dependencies,source=/opt/bacuri/conan-cache,target=/conan-cache,ro \
+    headers=$(find /conan-cache/p -path '*/p/include/nlohmann/json.hpp' -print -quit) && \
+    test -n "$headers" && install -d /opt/bacuri/desktop-sdk/include && \
+    cp -r "$(dirname "$headers")" /opt/bacuri/desktop-sdk/include/
+ENV QMapLibre_DIR=/opt/maplibre-native-qt \
+    LD_LIBRARY_PATH=/opt/maplibre-native-qt/lib
 
 FROM dev AS acceleration-vaapi
 RUN apt-get -o Acquire::Retries=2 update \

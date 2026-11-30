@@ -14,6 +14,7 @@ class WindowGroup final : public QObject
   public:
     WindowGroup(SignInOptions options, bool catalog);
     QQuickWindow* open(const QVariantList& intents = {});
+    QQuickWindow* openExport(const QUrl& bundle = {}, const QUrl& trustedKey = {});
     ~WindowGroup() override;
     void finish();
     QQmlApplicationEngine& engine()
@@ -25,6 +26,7 @@ class WindowGroup final : public QObject
     void openWindow();
     void connectServer(QString address, bool newWindow);
     void openWallWindow(QString key, QString screen);
+    void openOfflineExport(QUrl bundle);
 
   private:
     Workspace* workspaceFor(const QUrl& site);

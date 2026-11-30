@@ -1,9 +1,9 @@
 #include "archive/mp4.hpp"
-#include <boost/endian/conversion.hpp>
 #include <unistd.h>
 #include <sodium.h>
 #include <array>
 #include <cerrno>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
@@ -16,6 +16,14 @@ struct Box {
     std::string type;
     std::uint64_t content, end;
 };
+
+std::uint64_t read_big_endian(std::span<const unsigned char> bytes)
+{
+    std::uint64_t value{};
+    for (const auto byte : bytes)
+        value = (value << 8) | byte;
+    return value;
+}
 
 Box read_box(int fd, std::uint64_t offset, std::uint64_t limit)
 {
@@ -30,13 +38,14 @@ Box read_box(int fd, std::uint64_t offset, std::uint64_t limit)
     if (count < 8) {
         throw std::invalid_argument("Truncated MP4 header");
     }
-    std::uint64_t length = boost::endian::load_big_u32(header.data());
+    const std::span bytes(header);
+    std::uint64_t length = read_big_endian(bytes.first<4>());
     const std::uint64_t prefix = length == 1 ? 16 : 8;
     if (prefix == 16) {
         if (count < 16) {
             throw std::invalid_argument("Truncated MP4 extended size");
         }
-        length = boost::endian::load_big_u64(header.data() + 8);
+        length = read_big_endian(bytes.last<8>());
     }
     if (length < prefix || length > limit - offset) {
         throw std::invalid_argument("Invalid MP4 box size");

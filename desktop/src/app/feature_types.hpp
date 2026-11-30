@@ -6,6 +6,7 @@
 #include "administration/camera_setup.hpp"
 #include "administration/site_administration.hpp"
 #include "export/export_jobs.hpp"
+#include "export/offline_export.hpp"
 #include "archive/archive_player.hpp"
 #include "archive/investigation.hpp"
 #include "archive/archive_timeline.hpp"
@@ -79,5 +80,10 @@ struct ExportJobsType {
     Q_GADGET
     QML_FOREIGN(ExportJobs)
     QML_ANONYMOUS
+};
+struct OfflineExportType {
+    Q_GADGET
+    QML_FOREIGN(OfflineExport)
+    QML_NAMED_ELEMENT(OfflineExport)
 };
 } // namespace bacuri::vms::client

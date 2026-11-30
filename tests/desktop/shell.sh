@@ -24,7 +24,7 @@ reference_mode=${1:-}
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 export XDG_CURRENT_DESKTOP=KDE
-export XDG_CONFIG_HOME="$temp/config" XDG_RUNTIME_DIR="$temp" GSETTINGS_BACKEND=memory
+export XDG_CONFIG_HOME="$temp/config" XDG_DATA_HOME="$temp/data" XDG_RUNTIME_DIR="$temp" GSETTINGS_BACKEND=memory
 export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_QPA_PLATFORM=xcb
 result="$out/$scale"
 export BACURI_SHELL_REPORT="$temp/report" BACURI_SHELL_VIDEO="$temp/reference.mp4"
@@ -79,6 +79,14 @@ if [ "$scale" = 1 ] || [ "$scale" = operator ] || [ -n "${BACURI_SHELL_TEST_CASE
     for iteration in $(seq 100); do [ -s "$temp/origin" ] && break; sleep 0.05; done
     BACURI_TEST_SITE=$(cat "$temp/origin")
     export BACURI_TEST_SITE
+    if [ "${BACURI_SHELL_TEST_CASE:-}" = exportQueue ]; then
+        touch "$BACURI_COMMAND_FILES/export-queue"
+        BACURI_QUEUE_PHASE=prepare run exportQueue
+        BACURI_QUEUE_PHASE=interrupt run exportQueue
+        test -f "$BACURI_COMMAND_FILES/client-interrupted"
+        BACURI_QUEUE_PHASE=restore run exportQueue
+        exit
+    fi
     if [ -n "${BACURI_SHELL_TEST_CASE:-}" ]; then
         run "$BACURI_SHELL_TEST_CASE"
         exit

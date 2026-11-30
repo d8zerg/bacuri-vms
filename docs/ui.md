@@ -368,6 +368,12 @@ docker compose exec -T core /opt/bacuri/bacuri-vms-core revoke-export "$user" "$
 
 One request can get up to an hour of recording, up to 256 original blocks and up to 256 MiB of media. A whole block is kept in the original MP4. For a part of a block the core selects frames by presentation time and encodes them again in H.264. Each continuous segment is a separate MP4. The description contains the intervals, the reasons of known gaps, the segments with unknown coverage, the identifiers of the point, the camera, the channel, the profile and the block, the time basis and the checksums.
 
+### Desktop export queue
+
+In "Synchronized archive", select the cameras and the UTC interval, run the search and choose "Export selected cameras". Choose a folder. The client adds one TAR package per camera and opens the export queue. The queue is also available from the window menu. The client transfers up to two packages at a time.
+
+The queue is saved on this workstation and restored when you sign in to the same account on the same server. You can pause the queue, cancel a job or retry it while export permission is active. The client requests interrupted packages again and checks access before saving. If a destination file already exists, the client preserves it and reports a job failure.
+
 ### Offline verification
 
 The administrator passes the public site key to the recipient in advance over a trusted channel. Get the key with the command
@@ -376,7 +382,15 @@ The administrator passes the public site key to the recipient in advance over a 
 docker compose exec -T core /opt/bacuri/bacuri-vms-core export-public-key > trusted-key.json
 ```
 
-The verifying machine needs `tar` and `bacuri-vms-verify-export` from a trusted build for the target system. Unpack the package without elevated privileges into a new empty directory. Before viewing, check the package and keep the verified description.
+Choose "Offline export viewer" from the desktop window menu or open a completed package from the queue. Select the TAR file and the trusted site key, then choose "Verify and open". After verification, play H.264 or H.265 video on the UTC timeline. Playback pauses at a gap. Use the next-period control to continue.
+
+To open the viewer without connecting to a site, pass the package and key at startup.
+
+```sh
+bacuri-vms-client --export "$package" --export-key trusted-key.json
+```
+
+For command-line verification, use `tar` and `bacuri-vms-verify-export` from a trusted build for the target system. Unpack the package without elevated privileges into a new empty directory. Before viewing, check the package and keep the verified description.
 
 ```sh
 mkdir episode

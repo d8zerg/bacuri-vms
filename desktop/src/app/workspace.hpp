@@ -133,6 +133,7 @@ class Workspace : public SiteAccess
     void publishKeymap(const QString& pointId, const QVariantMap& overrides);
     QString profileForSite(const QString& site) const;
     QString profile(const QString& pointId) const override;
+    QString exportOwner() const override;
     quint64 accessGeneration() const override
     {
         return indexGeneration_;

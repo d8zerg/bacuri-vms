@@ -22,7 +22,7 @@ class QQuickWindow;
 
 namespace bacuri::vms::client
 {
-enum class StreamSource { file_or_rtsp, webrtc, archive_block };
+enum class StreamSource { file_or_rtsp, webrtc, archive_block, archive_file };
 
 enum class DecoderChoice { automatic, hardware, software };
 
@@ -41,6 +41,8 @@ struct StreamOptions {
     double archiveRate{1};
     bool wallOutput{};
     bool wallSoftware{};
+    qint64 archiveBeginUs{};
+    qint64 archiveEndUs{};
 };
 
 // The hardware decoder of a codec on this station: NVDEC, then VA-API, or empty without one.

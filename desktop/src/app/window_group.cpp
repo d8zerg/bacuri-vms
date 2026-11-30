@@ -108,6 +108,28 @@ QQuickWindow* WindowGroup::open(const QVariantList& intents)
     return createWindow(show_catalog_ ? nullptr : workspaceFor(ServerDirectory::origin(site.toString())), intents);
 }
 
+QQuickWindow* WindowGroup::openExport(const QUrl& bundle, const QUrl& trustedKey)
+{
+    QQmlComponent component(&engine_);
+    component.loadFromModule("Bacuri.Vms.Client.App", "OfflineExportWindow");
+    auto* object = component.createWithInitialProperties({{"bundle", bundle}, {"trustedKey", trustedKey}});
+    auto* window = qobject_cast<QQuickWindow*>(object);
+    if (!window) {
+        qWarning() << component.errors();
+        delete object;
+        return nullptr;
+    }
+    window->QObject::setParent(&engine_);
+    connect(window, SIGNAL(closing(QQuickCloseEvent*)), window, SLOT(deleteLater()));
+    window->show();
+    return window;
+}
+
+void WindowGroup::openOfflineExport(QUrl bundle)
+{
+    openExport(bundle);
+}
+
 void WindowGroup::openWindow()
 {
     createWindow(windows_.value(qobject_cast<QQuickWindow*>(sender())));
@@ -292,8 +314,10 @@ QQuickWindow* WindowGroup::createWindow(Workspace* source, const QVariantList& i
     });
     connect(window, SIGNAL(connectServer(QString, bool)), this, SLOT(connectServer(QString, bool)));
     connect(window, SIGNAL(newWindow()), this, SLOT(openWindow()));
-    if (!show_catalog_)
+    if (!show_catalog_) {
         connect(window, SIGNAL(newWallWindow(QString, QString)), this, SLOT(openWallWindow(QString, QString)));
+        connect(window, SIGNAL(offlineExport(QUrl)), this, SLOT(openOfflineExport(QUrl)));
+    }
     connect(window, SIGNAL(closing(QQuickCloseEvent*)), window, SLOT(deleteLater()));
     return window;
 }
