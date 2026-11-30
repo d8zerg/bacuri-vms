@@ -7,7 +7,7 @@ reference:
   # Revision of the public contracts the register was reconciled with.
   api_version: 1.15.0
   contracts:
-    contracts/v1/openapi.yaml: 6c228df6f2f832a40f181edf42e4a8e9fd62e17a1939aa2732b6e7438fe460ff
+    contracts/v1/openapi.yaml: 06238e4d4aec7648193f154e618b85459438a2bc5b43ace34cdf0fabad2b9b88
     contracts/v1/alerts.schema.yaml: 02cfa6ca964a90f60bc6e4c282981010bf7dc09d07c3d009c641af83d82870b7
     contracts/v1/errors.yaml: 53c1575bb6d61d6c91e149c594f7eb0c70052fec3cfb918e61e93e83c25550a2
 
@@ -784,7 +784,7 @@ scenarios:
     failure: A recipient without permission is refused
     steps: ["5.6"]
     platform: ["10.5"]
-    operations: [listInvestigations, getInvestigation, saveInvestigation, listCaseRecipients]
+    operations: [listInvestigations, getInvestigation, saveInvestigation, listCaseRecipients, getInvestigationExportOptions]
     web: /investigations
     test: desktop/archive/case
     material: Case revision opened on two workstations
@@ -1125,9 +1125,10 @@ scenarios:
     failure: A camera without placement offers no neighbors
     steps: ["5.7"]
     platform: ["7.1"]
-    operations: [getMapScene]
+    operations: [getMapScene, setCameraNeighbor]
     test: desktop/workstation/spatial-navigation
     material: Transition path and frame times
+    status: ready
   workstation-diagnostics:
     function: operations
     area: workstation

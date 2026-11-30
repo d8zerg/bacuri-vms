@@ -42,6 +42,7 @@ def run():
         stack.callback(c.stop, subprocess.Popen([playback.MEDIA]))
         admin, viewer = c.login("installer"), c.login("desk")
         cam = camera("Вход", admin)
+        neighbor = camera("Соседняя камера", admin)["point_id"]
         point = cam["point_id"]
         subprocess.run([c.CORE, "grant-point", "desk", point], check=True)
         install("current")
@@ -50,6 +51,7 @@ def run():
             assert code == status, (code, result)
             return result
         api("PUT", "/placement", {"plan_id": None, "point_id": point, "x": 7.405, "y": 43.726}, 204)
+        api("PUT", "/placement", {"plan_id": None, "point_id": neighbor, "x": 7.406, "y": 43.726}, 204)
         offline = package("local.mbtiles", "North", "2020-01-01T00:00:00Z", large=True)
         shutil.copyfile(offline,shared/"north.mbtiles")
         with zipfile.ZipFile(shared / "regions.zip", "w") as bundle:
@@ -76,6 +78,7 @@ def run():
         stack.callback(server.shutdown)
         put("catalog",f"https://localhost:{server.server_port}/catalog.json")
         put("point",point)
+        put("neighbor", neighbor)
         shutil.copyfile(os.environ["BACURI_TLS_CERT"],shared/"site.crt")
         put("ready")
         checks = {}

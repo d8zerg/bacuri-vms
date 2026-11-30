@@ -1,4 +1,5 @@
 #pragma once
+#include "archive/archive_query.hpp"
 
 #include "media/video_stream.hpp"
 #include "site/site_access.hpp"
@@ -52,6 +53,7 @@ class ArchivePlayer : public QQuickItem
     }
     Q_INVOKABLE void open(QObject* site, const QString& point, const QVariantMap& interval);
     Q_INVOKABLE void openAt(QObject* site, const QString& point, const QVariantMap& interval, const QString& at);
+    Q_INVOKABLE void openAtTime(QObject* site, const QString& point, const QDateTime& at);
     Q_INVOKABLE void openSynchronized(QObject* site, const QString& point, const QVariantMap& interval,
                                       qint64 utcMs, double rate, bool playing, bool preview);
     Q_INVOKABLE void synchronize(qint64 utcMs, double rate, bool playing, bool exact, bool preview);
@@ -89,6 +91,7 @@ class ArchivePlayer : public QQuickItem
     void startArchive(QObject* site, const QString& point, const QVariantMap& interval, const QString& binding,
                       bool fresh);
     void requestSession(const QString& binding, bool fresh);
+    void watchPoint();
     QElapsedTimer recordingWait_;
     void manifest(bool recheck);
     void loadPart(bool initialization);
@@ -127,6 +130,8 @@ class ArchivePlayer : public QQuickItem
     qint64 synchronizedUs_{};
     qint64 partStartUs_{}, partEndUs_{};
     QDateTime position_;
+    QDateTime catalogAt_;
+    ArchiveQuery catalog_;
     quint64 generation_{};
     State state_{Closed};
     std::unique_ptr<VideoStream> stream_;

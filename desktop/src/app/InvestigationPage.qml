@@ -103,7 +103,7 @@ ColumnLayout {
         if (next) comparisonClock.seek(next)
     }
 
-    MapScene { id: scene }
+    MapScene { id: scene; loadAssets: false }
     InvestigationClock { id: comparisonClock }
     FolderDialog {
         id: exportFolder
@@ -258,16 +258,22 @@ ColumnLayout {
 
         Repeater {
             id: cells
-            model: page.cameras
+            model: page.cameras.length
             delegate: InvestigationCell {
-                required property string modelData
-                objectName: "investigationCell-" + modelData
+                required property int index
+                objectName: "investigationCell-" + pointId
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 Layout.preferredHeight: 1
                 workspace: page.workspace
-                pointId: modelData
+                pointId: page.cameras[index] || ""
+                topology: scene
+                onSwitchCamera: point => {
+                    const order = page.cameras.slice()
+                    order[index] = point
+                    page.cameras = order
+                }
                 clock: comparisonClock
                 query: page.query
                 interactiveRegion: page.drawingRegion

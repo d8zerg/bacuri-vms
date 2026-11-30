@@ -9,15 +9,26 @@ Item {
     required property Workspace workspace
     required property WindowCommands registry
     required property var layout
+    required property var replacements
     required property bool fullScreen
     signal openEditor(Item opener, var order)
     signal openWallWindow(string key, string screen)
     signal openCamera(string point)
     signal investigate()
+    signal replaceCamera(int slot, string source, string target)
     readonly property string site: layout.site || workspace.points.lookup(layout.data?.points?.[0] || "").site_id || ""
     readonly property bool temporary: layout.temporary === true
     readonly property bool mayEdit: temporary || layout.data?.editable === true
     readonly property var cameras: layout.data?.points || []
+    readonly property var displayedCameras: {
+        workspace.points.version
+        return cameras.map((id, index) => {
+            const replacement = replacements[index]
+            if (replacement?.source !== id) return id
+            const target = workspace.points.lookup(replacement.target)
+            return target.site_id === site && (target.can_live ?? target.can_preview) ? replacement.target : id
+        })
+    }
     property string alertPoint
     property var rectangles: []
     readonly property var quickWindow: Window.window
@@ -57,6 +68,12 @@ Item {
     WallLayout {
         id: arrangement
         onChanged: wall.rectangles = geometry(Qt.size(grid.width, grid.height), Tokens.space1)
+    }
+    MapScene {
+        loadAssets: false
+        id: topology
+        readonly property string scope: wall.site
+        onScopeChanged: attach(scope ? wall.workspace : null, scope)
     }
     Connections {
         target: wall.workspace
@@ -162,7 +179,7 @@ Item {
                 required property int index
                 readonly property var bounds: wall.rectangles[index]
                 readonly property bool alarm: arrangement.alarmSlot && index === arrangement.count - 1
-                readonly property string pointId: alarm ? wall.alertPoint : wall.cameras[index] || ""
+                readonly property string pointId: alarm ? wall.alertPoint : wall.displayedCameras[index] || ""
                 readonly property var point: { wall.workspace.points.version; return wall.workspace.points.lookup(pointId); }
                 function diagnostics() { return tile.videoReport() }
                 x: bounds?.x || 0
@@ -222,6 +239,18 @@ Item {
                         wall.openEditor(caption, order)
                     }
                 }
+                FrameNeighbors {
+                    id: cellEdges
+                    anchors.fill: parent
+                    topology: topology
+                    workspace: wall.workspace
+                    camera: cell.pointId
+                    archive: false
+                    focusTarget: caption
+                    bottomInset: controls.height
+                    visible: !cell.alarm && !wall.registry.modal
+                    onSwitchCamera: target => wall.replaceCamera(cell.index, wall.cameras[cell.index], target)
+                }
                 RowLayout {
                     id: controls
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Tokens.space1 }
@@ -235,6 +264,7 @@ Item {
                         text: cell.point.name || ""
                         padding: Tokens.space1
                         focusPolicy: Qt.StrongFocus
+                        Keys.forwardTo: [cellEdges]
                         contentItem: Text {
                             text: caption.text
                             textFormat: Text.PlainText

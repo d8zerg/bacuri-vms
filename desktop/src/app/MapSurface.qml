@@ -11,6 +11,8 @@ Rectangle {
     required property string point
     required property var counts
     signal choose(string point)
+    signal centered(string point, point location)
+    signal markerHover(string point, point location, bool hovered)
     signal picked(real x, real y)
     property bool picking: false
     property var draftSector: null
@@ -183,7 +185,11 @@ Rectangle {
                     }
                     x: position.x - width / 2
                     y: position.y - height / 2
-                    onClicked: board.chooseMarker(modelData.point_id)
+                    onClicked: {
+                        board.chooseMarker(modelData.point_id)
+                        board.centered(modelData.point_id, mapToItem(null, width / 2, height / 2))
+                    }
+                    onHoveredChanged: board.markerHover(modelData.point_id, mapToItem(board, width / 2, height / 2), hovered)
                 }
             }
         }
@@ -237,7 +243,11 @@ Rectangle {
                     newEvents: board.counts[modelData.point_id] || 0
                     x: modelData.x * drawing.width - width / 2
                     y: modelData.y * drawing.height - height / 2
-                    onClicked: board.chooseMarker(modelData.point_id)
+                    onClicked: {
+                        board.chooseMarker(modelData.point_id)
+                        board.centered(modelData.point_id, mapToItem(null, width / 2, height / 2))
+                    }
+                    onHoveredChanged: board.markerHover(modelData.point_id, mapToItem(board, width / 2, height / 2), hovered)
                 }
             }
         }

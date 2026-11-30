@@ -61,6 +61,7 @@ class MapManagement : public QObject
     Q_INVOKABLE void place(const QString& plan, const QString& point, double x, double y);
     Q_INVOKABLE double landmarkBearing(const QPointF& origin, const QPointF& target, const QSizeF& planSize) const;
     Q_INVOKABLE void calibrate(const QVariantMap& parameters);
+    Q_INVOKABLE void setNeighbor(const QString& point, const QString& direction, const QString& target);
     Q_INVOKABLE void inspectPlan(const QString& plan, const QVariantMap& definition);
     Q_INVOKABLE void discardPreview();
     Q_INVOKABLE void savePlan(const QVariantMap& choices);

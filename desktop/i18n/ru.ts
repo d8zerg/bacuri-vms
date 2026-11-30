@@ -1559,6 +1559,14 @@
     </context>
     <context>
         <name>MapPlacement</name>
+        <message><source>Automatic</source><translation>Автоматически</translation></message>
+        <message><source>Down</source><translation>Вниз</translation></message>
+        <message><source>Frame direction</source><translation>Направление в кадре</translation></message>
+        <message><source>Left</source><translation>Влево</translation></message>
+        <message><source>Neighboring camera</source><translation>Соседняя камера</translation></message>
+        <message><source>Right</source><translation>Вправо</translation></message>
+        <message><source>Save neighboring camera</source><translation>Сохранить соседнюю камеру</translation></message>
+        <message><source>Up</source><translation>Вверх</translation></message>
         <message><source>Live</source><translation>Эфир</translation></message>
         <message><source>Bearing (°)</source><translation>Азимут (°)</translation></message>
         <message><source>Camera</source><translation>Камера</translation></message>
@@ -1578,6 +1586,10 @@
         <message><source>Wait for a stationary camera and select the landmark again.</source><translation>Дождитесь остановки камеры и снова укажите ориентир.</translation></message>
         <message><source>X (0-1)</source><translation>X (0-1)</translation></message>
         <message><source>Y (0-1)</source><translation>Y (0-1)</translation></message>
+    </context>
+    <context>
+        <name>bacuri::vms::client::ArchivePlayer</name>
+        <message><source>No recording at this time.</source><translation>На этот момент записи нет.</translation></message>
     </context>
     <context>
         <name>MapReference</name>

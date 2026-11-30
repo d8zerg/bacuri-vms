@@ -41,6 +41,23 @@ bool success(const QNetworkReply& reply, int status, const QString& type)
 
 ArchivePlayer::ArchivePlayer(QQuickItem* parent) : QQuickItem(parent)
 {
+    connect(&catalog_, &ArchiveQuery::failed, this, [this](const QString& error) { stop(Unavailable, error); });
+    connect(&catalog_, &ArchiveQuery::complete, this, [this](const QVariantList& rows) {
+        const auto at = catalogAt_;
+        for (const auto& value : ArchiveQuery::playable(rows)) {
+            const auto row = value.toMap();
+            const auto span = row.value("interval").toMap();
+            const auto start = micros(span.value("start").toString());
+            const auto end = micros(span.value("end").toString());
+            const auto stamp = at.toMSecsSinceEpoch() * 1000;
+            if (row.value("state") == "recorded" && start && end && *start <= stamp && stamp < *end) {
+                const auto point = point_;
+                openAt(site_, point, span, at.toUTC().toString(Qt::ISODateWithMs));
+                return;
+            }
+        }
+        stop(Unavailable, tr("No recording at this time."));
+    });
     expiry_.setSingleShot(true);
     connect(&expiry_, &QTimer::timeout, this, [this] { stop(Unavailable); });
     watch_.setInterval(2000);
@@ -67,6 +84,8 @@ void ArchivePlayer::close()
 
 void ArchivePlayer::stop(State state, const QString& failure)
 {
+    catalog_.cancel();
+    catalogAt_ = {};
     failure_ = failure;
     ++generation_;
     disconnect(rights_);
@@ -144,6 +163,21 @@ void ArchivePlayer::openAt(QObject* site, const QString& point, const QVariantMa
     }
     pendingSeekUs_ = *instant;
     pauseAfterSeek_ = true;
+}
+
+void ArchivePlayer::openAtTime(QObject* source, const QString& point, const QDateTime& at)
+{
+    close();
+    site_ = qobject_cast<SiteAccess*>(source);
+    point_ = point;
+    if (!at.isValid() || !site_ || !site_->ready() || !site_->sessionActions() || site_->point(point).isEmpty()) {
+        stop(Unavailable);
+        return;
+    }
+    watchPoint();
+    catalogAt_ = at;
+    setState(Loading);
+    catalog_.start(*site_, point_, at.addSecs(-60), at.addSecs(60));
 }
 
 void ArchivePlayer::openSynchronized(QObject* site, const QString& point, const QVariantMap& interval,
@@ -230,14 +264,7 @@ void ArchivePlayer::startArchive(QObject* source, const QString& point, const QV
         stop(Unavailable, site_ ? site_->describeError("invalid_request") : QString{});
         return;
     }
-    revision_ = site_->point(point).value("access_revision");
-    const auto verify = [this] {
-        const auto row = site_->point(point_);
-        if (!site_->ready() || row.isEmpty() || row.value("access_revision") != revision_)
-            stop(Unavailable);
-    };
-    rights_ = connect(site_, &SiteAccess::pointsChanged, this, verify);
-    access_ = connect(site_, &SiteAccess::accessChanged, this, verify);
+    watchPoint();
     recordingWait_.start();
     setState(Loading);
     if (fresh)
@@ -247,6 +274,18 @@ void ArchivePlayer::startArchive(QObject* source, const QString& point, const QV
         });
     else
         requestSession(binding, false);
+}
+
+void ArchivePlayer::watchPoint()
+{
+    revision_ = site_->point(point_).value("access_revision");
+    const auto verify = [this] {
+        const auto row = site_->point(point_);
+        if (!site_->ready() || row.isEmpty() || row.value("access_revision") != revision_)
+            stop(Unavailable);
+    };
+    rights_ = connect(site_, &SiteAccess::pointsChanged, this, verify);
+    access_ = connect(site_, &SiteAccess::accessChanged, this, verify);
 }
 
 void ArchivePlayer::requestSession(const QString& binding, bool fresh)

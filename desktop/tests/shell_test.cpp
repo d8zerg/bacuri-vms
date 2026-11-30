@@ -2940,6 +2940,19 @@ class ShellTest : public QObject
         QVERIFY(click("saveMapCamera"));
         QVERIFY(QTest::qWaitFor([&] { return manager->notice() == "saved"; }));
         QCOMPARE(manager->landmarkBearing({0.3, 0.35}, {0.6, 0.35}, {640, 320}), 90.);
+        const auto neighbor = read("neighbor");
+        QVERIFY(!neighbor.isEmpty());
+        selectOption(window, item(root, "neighborDirection", true), 1);
+        auto* neighborTarget = item(root, "neighborTarget", true);
+        selectOption(window, neighborTarget, 1);
+        QVERIFY(click("saveMapNeighbor"));
+        QVERIFY(QTest::qWaitFor([&] { return scene->manualNeighbor(point, "right") == neighbor; }));
+        QCOMPARE(neighborTarget->property("savedTarget"), neighbor);
+        capture(window, "map-manual-neighbor", "Соседняя камера");
+        selectOption(window, neighborTarget, 0);
+        QVERIFY(click("saveMapNeighbor"));
+        QVERIFY(
+            QTest::qWaitFor([&] { return !manager->busy() && scene->manualNeighbor(point, "right").isEmpty(); }));
         QVERIFY(click("viewCalibrationLive"));
         auto* calibrationLive = window->findChild<LivePreview*>("calibrationLive");
         QVERIFY(calibrationLive && QTest::qWaitFor([&] { return calibrationLive->ready(); }, 25000));
@@ -3025,7 +3038,8 @@ class ShellTest : public QObject
             QFile file(shared.filePath(name));
             return file.open(QFile::WriteOnly);
         };
-        const auto point = read("point"), ptz = read("ptz"), event = read("event");
+        const auto point = read("point"), ptz = read("ptz"), event = read("event"), hall = read("hall"),
+                   exit = read("exit"), unplaced = read("unplaced");
         const QString address = "https://localhost:8443";
         WindowGroup group({QUrl(address), shared.filePath("site.crt"), "tests/desktop/hand-over-url", 45}, false);
         auto* window = group.open();
@@ -3040,6 +3054,7 @@ class ShellTest : public QObject
         commands->invoke("map");
         auto* scene = window->findChild<MapScene*>("mapScene");
         auto* root = window->contentItem();
+        auto* nav = window->property("navigation").value<Navigation*>();
         const auto click = [&](const QString& id) {
             auto* button = item(root, id, true);
             return button && button->isEnabled() && QMetaObject::invokeMethod(button, "click");
@@ -3075,13 +3090,76 @@ class ShellTest : public QObject
         QVERIFY(QTest::qWaitFor([&] {
             return scene->current().value("id") == read("plan") && containsColour(QColor(129, 175, 188));
         }));
-        QVERIFY(click("map-marker-" + ptz));
+        const auto selectCamera = [&](const QString& id) {
+            const auto markers = scene->markers();
+            const auto at = std::ranges::find_if(
+                markers, [&](const auto& row) { return row.toMap().value("point_id") == id; });
+            QVERIFY(at != markers.end());
+            selectOption(window, item(root, "mapPoints", true), static_cast<int>(at - markers.begin()));
+        };
+        const auto center = [](QQuickItem* target) {
+            return target->mapToScene(target->boundingRect().center()).toPoint();
+        };
+        QCOMPARE(scene->neighbors(point, true).value("right"), ptz);
+        QCOMPARE(scene->neighbors(point, false).value("right"), ptz);
+        QCOMPARE(scene->neighbors(ptz, true).value("down"), hall);
+        QCOMPARE(scene->neighbors(hall, true).value("left"), exit);
+        QVERIFY(scene->neighbors(unplaced, false).isEmpty());
+        QVERIFY(scene->neighbors(unplaced, true).isEmpty());
+        auto* pin = item(root, "map-marker-" + point, true);
+        auto* hover = window->findChild<LivePreview*>("mapHoverPreview");
+        QVERIFY(pin && hover);
+        const auto mapPosition = center(pin);
+        QTest::mouseMove(window, mapPosition);
+        QVERIFY2(QTest::qWaitFor([&] { return hover->point() == point && hover->ready(); }, 25000),
+                 qPrintable(hover->point()));
+        capture(window, "map-hover-preview", "Вход", mapPosition);
+        QVERIFY(signal("hover-ready"));
+        QVERIFY(QTest::qWaitFor([&] { return QFile::exists(shared.filePath("hover-session")); }));
+        QTest::mouseMove(window, {1, 1});
+        QVERIFY(QTest::qWaitFor([&] { return hover->point().isEmpty(); }));
+        QVERIFY(signal("hover-left"));
+        QVERIFY(QTest::qWaitFor([&] { return QFile::exists(shared.filePath("hover-released")); }));
+        QVERIFY(click("map-marker-" + point));
+        QTRY_COMPARE(nav->pointId(), point);
+        auto* topology = window->findChild<MapScene*>("pointTopology");
+        QVERIFY(topology);
+        QVERIFY2(QTest::qWaitFor([&] { return topology->neighbors(point, false).value("right") == ptz; }),
+                 qPrintable(topology->status()));
+        auto* edges = item(root, "pointFrameNeighbors");
+        QVERIFY(edges);
+        QVERIFY2(
+            QTest::qWaitFor([&] { return item(edges, "frameNeighbor-right", true); }),
+            qPrintable(QString("edges visible %1 size %2x%3 candidates %4")
+                           .arg(edges->isVisible())
+                           .arg(edges->width())
+                           .arg(edges->height())
+                           .arg(QString::fromUtf8(QJsonDocument::fromVariant(
+                                                      edges->property("candidates").value<QJSValue>().toVariant())
+                                                      .toJson(QJsonDocument::Compact)))));
+        auto* rightArrow = item(edges, "frameNeighbor-right", true);
+        const auto rightEdge = center(rightArrow);
+        const auto playingLive = [&](const QString& id) {
+            const auto* stream = window->property("displayedStream").value<LivePreview*>();
+            return stream && stream->point() == id && stream->ready();
+        };
+        QVERIFY(QTest::qWaitFor([&] { return playingLive(point); }, 25000));
+        QTest::mouseMove(window, rightEdge);
+        QVERIFY(QTest::qWaitFor([&] { return rightArrow->opacity() == 1; }));
+        capture(window, "frame-neighbor-live", "Камера двора", rightEdge);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rightEdge);
+        QTRY_COMPARE(nav->pointId(), ptz);
+        QVERIFY(QTest::qWaitFor([&] { return playingLive(ptz); }, 25000));
+        commands->invoke("back");
+        QTRY_COMPARE(nav->page(), Navigation::Map);
+        selectCamera(ptz);
         QVERIFY(item(root, "mapOrientation", true)->property("text").toString().contains("Устаревшее измерение"));
         capture(window, "map-stale", "Устаревшее измерение");
         QVERIFY(click("mapClosePanel"));
         QVERIFY(!item(root, "mapPointPanel", true));
         QVERIFY(item(root, "mapPoints", true)->hasActiveFocus());
-        QVERIFY(click("map-marker-" + point) && click("mapZoomIn"));
+        selectCamera(point);
+        QVERIFY(click("mapZoomIn"));
         const double level = board->property("level").toDouble();
         auto* floor = item(root, "floorViewport", true);
         QVERIFY(floor && floor->setProperty("contentX", 60));
@@ -3111,7 +3189,6 @@ class ShellTest : public QObject
         QCOMPARE(preview->playbackState(), ArchivePlayer::Paused);
         capture(window, "map-plan-event", "Первый этаж");
         QVERIFY(click("mapMonitor"));
-        auto* nav = window->property("navigation").value<Navigation*>();
         QVERIFY(
             QTest::qWaitFor([&] { return nav->page() == Navigation::Point && item(root, "alertArchive", true); }));
         auto* monitorArchive = window->findChild<ArchivePlayer*>("archivePlayer");
@@ -3120,6 +3197,30 @@ class ShellTest : public QObject
         capture(window, "map-monitor", "Тревога");
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(QTest::qWaitFor([&] { return !item(root, "closeAdminDrawer", true); }));
+        auto* cameraInput = item(root, "cameraInput", true);
+        QVERIFY(cameraInput);
+        cameraInput->forceActiveFocus();
+        const auto utc = monitorArchive->position();
+        QVERIFY(utc.isValid());
+        for (const auto& [key, target, direction] :
+             std::array{std::tuple{Qt::Key_Right, ptz, "right"}, std::tuple{Qt::Key_Down, hall, "down"},
+                        std::tuple{Qt::Key_Left, exit, "left"}}) {
+            QVERIFY2(QTest::qWaitFor([&] { return item(edges, "frameNeighbor-" + QString(direction), true); }),
+                     direction);
+            QVERIFY(cameraInput->hasActiveFocus());
+            QTest::keyClick(window, key, Qt::ControlModifier);
+            QTRY_COMPARE(nav->pointId(), target);
+            QVERIFY2(QTest::qWaitFor(
+                         [&] {
+                             return monitorArchive->point() == target &&
+                                    monitorArchive->playbackState() == ArchivePlayer::Paused &&
+                                    monitorArchive->hasPicture();
+                         },
+                         20000),
+                     qPrintable(monitorArchive->failure()));
+            QCOMPARE(monitorArchive->position(), utc);
+        }
+        capture(window, "frame-neighbor-archive", "Выход");
         commands->invoke("back");
         QVERIFY(QTest::qWaitFor([&] {
             auto* target = item(root, "mapMonitor", true);
@@ -3132,6 +3233,73 @@ class ShellTest : public QObject
         QCOMPARE(panel->property("eventId").toString(), event);
         QVERIFY(QTest::qWaitFor([&] { return preview->playbackState() == ArchivePlayer::Paused; }, 20000));
         capture(window, "map-return", "Первый этаж");
+        QVERIFY(signal("override"));
+        QVERIFY(QTest::qWaitFor([&] { return QFile::exists(shared.filePath("override-ready")); }, 10000));
+        QVERIFY(QTest::qWaitFor([&] { return scene->neighbors(point, true).value("right") == exit; }, 10000));
+        QVERIFY(scene->manualNeighbor(point, "up").isEmpty());
+        QVERIFY(signal("clear-override"));
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return QFile::exists(shared.filePath("override-cleared")) &&
+                       scene->neighbors(point, true).value("right") == ptz;
+            },
+            10000));
+        QVERIFY(commands->temporaryLayout({"point/" + point, "point/" + exit}, 1));
+        QTRY_COMPARE(nav->page(), Navigation::Layout);
+        auto* wallFirst = item(root, "layoutVideo-0", true);
+        auto* wallSecond = item(root, "layoutVideo-1", true);
+        auto* wallCaption = item(root, "wallCell-0", true);
+        QVERIFY(wallFirst && wallSecond && wallCaption);
+        QVERIFY(QTest::qWaitFor([&] {
+            return item(wallFirst->parentItem(), "frameNeighbor-right", true) &&
+                   wallFirst->property("camera") == point && wallSecond->property("camera") == exit;
+        }));
+        wallCaption->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Right, Qt::ControlModifier);
+        QTRY_COMPARE(wallFirst->property("camera"), ptz);
+        QCOMPARE(wallSecond->property("camera"), exit);
+        QCOMPARE(commands->layout().value("data").toMap().value("points").toList(), (QVariantList{point, exit}));
+        QVERIFY(QMetaObject::invokeMethod(window, "openInvestigation"));
+        QTRY_COMPARE(nav->page(), Navigation::Investigation);
+        auto* start = item(root, "investigationStart", true);
+        auto* end = item(root, "investigationEnd", true);
+        QVERIFY(start && end);
+        start->setProperty("text", utc.addMSecs(-640).toUTC().toString(Qt::ISODateWithMs));
+        end->setProperty("text", utc.addMSecs(1000).toUTC().toString(Qt::ISODateWithMs));
+        QVERIFY(click("investigationSearch"));
+        auto* firstCell = item(root, "investigationCell-" + ptz, true);
+        auto* secondCell = item(root, "investigationCell-" + exit, true);
+        auto* clock = window->findChild<InvestigationClock*>();
+        QVERIFY(firstCell && secondCell && clock);
+        auto* comparison = firstCell->findChild<ArchivePlayer*>();
+        auto* unchanged = secondCell->findChild<ArchivePlayer*>();
+        QVERIFY(comparison && unchanged);
+        clock->seek(utc.toMSecsSinceEpoch());
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return comparison->hasPicture() && unchanged->hasPicture() && comparison->position() == utc &&
+                       unchanged->position() == utc;
+            },
+            15000));
+        auto* down = item(firstCell, "frameNeighbor-down", true);
+        QVERIFY(down && QMetaObject::invokeMethod(down, "click"));
+        QTRY_COMPARE(item(root, "investigationCell-" + hall, true), firstCell);
+        QCOMPARE(item(root, "investigationCell-" + exit, true), secondCell);
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                return comparison->point() == hall && comparison->position() == utc && comparison->hasPicture();
+            },
+            15000));
+        QCOMPARE(unchanged->position(), utc);
+        QCOMPARE(clock->position(), utc.toMSecsSinceEpoch());
+        capture(window, "frame-neighbor-synchronized", "Коридор");
+        commands->invoke("back");
+        QTRY_COMPARE(nav->page(), Navigation::Layout);
+        auto* restored = item(root, "layoutVideo-0", true);
+        QVERIFY(restored);
+        QTRY_COMPARE(restored->property("camera"), ptz);
+        commands->invoke("back");
+        QTRY_COMPARE(nav->page(), Navigation::Map);
         QVERIFY(click("mapLive"));
         auto* live = window->findChild<LivePreview*>("mapLivePlayer");
         QVERIFY2(live && QTest::qWaitFor([&] { return live->ready(); }, 25000),

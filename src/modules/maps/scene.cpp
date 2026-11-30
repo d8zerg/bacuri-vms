@@ -5,6 +5,7 @@
 #include "modules/access/operations.hpp"
 #include "modules/maps/scene.hpp"
 #include "modules/maps/georeference.hpp"
+#include <algorithm>
 #include <map>
 #include <cmath>
 #include "modules/maps/packages.hpp"
@@ -34,18 +35,18 @@ struct Placement {
     std::optional<maps_view::ViewSector> view;
     std::optional<inventory::CameraOrientation> camera;
     std::optional<maps_view::Calibration> calibration;
+    std::optional<maps_view::ViewSector> reference_view;
     bool has_bearing() const
     {
         return view && view->bearing.has_value();
     }
-    maps_view::ViewSector rotated(double angle) const
-    {
-        auto result = view.value_or(maps_view::ViewSector{});
-        if (result.bearing)
-            result.bearing = std::fmod(*result.bearing + angle + 360., 360.);
-        return result;
-    }
 };
+std::optional<maps_view::ViewSector> rotate(std::optional<maps_view::ViewSector> view, double angle)
+{
+    if (view && view->bearing)
+        view->bearing = std::fmod(*view->bearing + angle + 360., 360.);
+    return view;
+}
 void to_json(Json& j, const Placement& p)
 {
     j = {{"point_id", p.point}, {"plan_id", p.plan ? Json(*p.plan) : Json(nullptr)}, {"x", p.x}, {"y", p.y}};
@@ -57,6 +58,8 @@ void to_json(Json& j, const Placement& p)
         j["camera"] = *p.camera;
     if (p.calibration)
         j["calibration"] = *p.calibration;
+    if (p.reference_view)
+        j["reference_view"] = *p.reference_view;
 }
 struct SceneRegion {
     std::string id, revision, name, source_time, style_url;
@@ -74,6 +77,7 @@ struct MapScene {
     std::vector<SceneRegion> regions;
     std::vector<ScenePlan> plans;
     std::vector<Placement> placements;
+    Json neighbors = Json::array();
 };
 void to_json(Json& j, const SceneRegion& r)
 {
@@ -103,6 +107,7 @@ void to_json(Json& j, const MapScene& s)
          {"regions", s.regions},
          {"plans", s.plans},
          {"placements", s.placements},
+         {"neighbors", s.neighbors},
          {"symbols", "/assets/sprite.svg"},
          {"fonts", {"/assets/inter-latin.woff2", "/assets/inter-cyrillic.woff2"}}};
 }
@@ -120,6 +125,14 @@ MapScene scene(postgresql::Database& db, const std::string& site, const std::str
                                   Json::parse(region.get(i, 3)).get<std::array<double, 4>>(),
                                   std::stoi(region.get(i, 4)), std::stoi(region.get(i, 5))});
     const auto points = admin ? "{}" : postgresql::array_parameter(access::granted_point_ids(db, site, user));
+    const auto links =
+        db.exec("SELECT point_id,direction,target_point_id FROM bacuri_maps.camera_neighbors WHERE site_id=$1 AND "
+                "($3::boolean OR (point_id=ANY($2::uuid[]) AND target_point_id=ANY($2::uuid[]))) "
+                "ORDER BY point_id,direction",
+                {site, points, admin ? "true" : "false"});
+    for (int i = 0; i < links.size(); ++i)
+        result.neighbors.push_back(
+            {{"point_id", links.get(i)}, {"direction", links.get(i, 1)}, {"target_point_id", links.get(i, 2)}});
     auto plans = db.exec(
         "SELECT plan_id,name,width,height,georeference FROM bacuri_maps.floor_plans p WHERE site_id=$1 AND "
         "($3::boolean OR EXISTS(SELECT FROM bacuri_maps.point_placements l WHERE l.site_id=p.site_id AND "
@@ -151,11 +164,12 @@ MapScene scene(postgresql::Database& db, const std::string& site, const std::str
                 {site, points, admin ? "true" : "false"});
     auto cameras = inventory::camera_orientations(db, site, markers.column(0));
     std::map<std::string, Placement> geographic;
-    std::map<std::string, std::optional<maps_view::ViewSector>> plan_views;
+    std::map<std::string, std::optional<maps_view::ViewSector>> plan_views, plan_references;
     auto& local = result.placements;
     for (int i = 0; i < markers.size(); ++i) {
         const auto point = markers.get(i), plan = markers.get(i, 1);
-        Placement marker{point, {}, {}, std::stod(markers.get(i, 2)), std::stod(markers.get(i, 3)), {}, {}, {}};
+        Placement marker{point, {}, {}, std::stod(markers.get(i, 2)), std::stod(markers.get(i, 3)), {},
+                         {},    {}, {}};
         if (!plan.empty())
             marker.plan = plan;
         if (auto it = cameras.find(point); it != cameras.end()) {
@@ -164,6 +178,9 @@ MapScene scene(postgresql::Database& db, const std::string& site, const std::str
             if (auto stored = markers.get(i, 4); !stored.empty())
                 cfg = Json::parse(stored).get<maps_view::Calibration>();
             marker.view = maps_view::sector(cfg, camera);
+            if (cfg && cfg->device_id == camera.device_id && cfg->pan.has_value() == camera.ptz)
+                marker.reference_view =
+                    maps_view::ViewSector{maps_view::ViewState::fixed, cfg->bearing, cfg->hfov, {}, false};
             if (admin) {
                 marker.camera = camera;
                 if (cfg && cfg->device_id == camera.device_id)
@@ -176,32 +193,44 @@ MapScene scene(postgresql::Database& db, const std::string& site, const std::str
                 it->second.view = marker.view;
             continue;
         }
-        if (transforms.contains(plan) && marker.has_bearing()) {
-            auto [it, unique] = plan_views.try_emplace(point, marker.rotated(transforms.at(plan).heading()));
-            if (!unique)
-                it->second.reset();
+        if (transforms.contains(plan)) {
+            const auto heading = transforms.at(plan).heading();
+            const auto remember = [&](auto& views, const auto& view) {
+                auto [it, unique] = views.try_emplace(point, rotate(view, heading));
+                if (!unique)
+                    it->second.reset();
+            };
+            if (marker.has_bearing())
+                remember(plan_views, marker.view);
+            if (marker.reference_view)
+                remember(plan_references, marker.reference_view);
         }
         if (markers.get(i, 5) == "t") {
             const auto& transform = transforms.at(plan);
             const auto pos = transform.project({marker.x, marker.y});
-            Placement projected{point, {}, plan, pos.lng, pos.lat, {}, {}, {}};
-            if (marker.view)
-                projected.view = marker.rotated(transform.heading());
+            Placement projected{point,   {},      plan,
+                                pos.lng, pos.lat, rotate(marker.view, transform.heading()),
+                                {},      {},      rotate(marker.reference_view, transform.heading())};
             geographic[point] = std::move(projected);
         }
         local.push_back(std::move(marker));
     }
     for (auto& [point, marker] : geographic) {
-        auto v = plan_views.find(point);
-        if (!marker.has_bearing() && v != plan_views.end() && v->second)
+        if (const auto v = plan_views.find(point); !marker.has_bearing() && v != plan_views.end() && v->second)
             marker.view = v->second;
+        if (const auto r = plan_references.find(point); !marker.reference_view && r != plan_references.end())
+            marker.reference_view = r->second;
     }
     for (auto& marker : local) {
         const auto transform = transforms.find(*marker.plan);
         const auto global = geographic.find(marker.point);
-        if (!marker.has_bearing() && transform != transforms.end() && global != geographic.end() &&
-            global->second.has_bearing())
-            marker.view = global->second.rotated(-transform->second.heading());
+        if (transform != transforms.end() && global != geographic.end()) {
+            const auto heading = -transform->second.heading();
+            if (!marker.has_bearing() && global->second.has_bearing())
+                marker.view = rotate(global->second.view, heading);
+            if (!marker.reference_view)
+                marker.reference_view = rotate(global->second.reference_view, heading);
+        }
     }
     for (auto& [point, marker] : geographic)
         local.push_back(std::move(marker));
@@ -331,6 +360,31 @@ void place(postgresql::Database& db, const Request& req, const std::string& site
         AND NOT EXISTS(SELECT FROM bacuri_maps.point_placements m WHERE m.site_id=l.site_id AND m.point_id=l.point_id AND (m.plan_id IS NULL OR m.geo_primary)))sql",
                 {site, point, plan});
 }
+void set_neighbor(postgresql::Database& db, const Request& req, const std::string& site)
+{
+    const auto body = object_body(req, {"point_id", "direction", "target_point_id"});
+    const auto point = string_field(body, "point_id", 36);
+    const auto direction = string_field(body, "direction", 5);
+    valid(canonical_id(point) && body.contains("target_point_id") &&
+          (direction == "up" || direction == "right" || direction == "down" || direction == "left"));
+    if (body["target_point_id"].is_null()) {
+        db.exec("DELETE FROM bacuri_maps.camera_neighbors WHERE site_id=$1 AND point_id=$2 AND direction=$3",
+                {site, point, direction});
+        return;
+    }
+    const auto target = string_field(body, "target_point_id", 36);
+    valid(canonical_id(target) && point != target);
+    const auto [first, second] = std::minmax(point, target);
+    found(inventory::lock_point(db, site, first) && inventory::lock_point(db, site, second));
+    const auto endpoints = db.exec(
+        "SELECT DISTINCT point_id FROM bacuri_maps.point_placements WHERE site_id=$1 AND point_id IN ($2,$3)",
+        {site, point, target});
+    found(endpoints.size() == 2);
+    db.exec("INSERT INTO bacuri_maps.camera_neighbors (site_id,point_id,direction,target_point_id) "
+            "VALUES ($1,$2,$3,$4) ON CONFLICT (site_id,point_id,direction) "
+            "DO UPDATE SET target_point_id=excluded.target_point_id",
+            {site, point, direction, target});
+}
 } // namespace
 
 void maps(const Request& req, Response& res, const Sessions& sessions, const std::string& site,
@@ -352,12 +406,12 @@ void maps(const Request& req, Response& res, const Sessions& sessions, const std
     }
     const bool upload = path == "maps/plans", placement = path == "maps/placement",
                calibration = path == "maps/calibration", preview = path == "maps/georeference/preview",
-               reference = path == "maps/georeference",
-               write = upload || placement || calibration || preview || reference;
+               reference = path == "maps/georeference", neighbor = path == "maps/neighbor",
+               write = upload || placement || calibration || preview || reference || neighbor;
     allow(req, res,
-          {(upload || preview)                       ? http::verb::post
-           : (placement || calibration || reference) ? http::verb::put
-                                                     : http::verb::get});
+          {(upload || preview)                                   ? http::verb::post
+           : (placement || calibration || reference || neighbor) ? http::verb::put
+                                                                 : http::verb::get});
     postgresql::Database db;
     db.exec(write ? "BEGIN" : "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const auto identity = sessions.authenticate(db, req, write, write);
@@ -367,7 +421,10 @@ void maps(const Request& req, Response& res, const Sessions& sessions, const std
         throw Failure{ErrorCode::forbidden};
     if (placement || calibration || preview || reference)
         maps_geo::lock_geography(db, site);
-    if (preview || reference) {
+    if (neighbor) {
+        set_neighbor(db, req, site);
+        res.result(http::status::no_content);
+    } else if (preview || reference) {
         auto result = maps_geo::georeference(db, req, site, reference);
         if (preview)
             respond(res, result);

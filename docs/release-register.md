@@ -47,9 +47,9 @@ The table lists the current VMS interfaces, including local maps (`maps`) and ma
 | search | REST | searchArchive, searchArchiveFrames |
 | holds | REST | listArchiveHolds, createArchiveHold |
 | rules | REST | getVideoRule, setVideoRule, simulateVideoRule |
-| evidence | REST | recordSnapshotCapture, exportFragment, exportInvestigation, listInvestigations, getInvestigation, saveInvestigation, listCaseRecipients |
+| evidence | REST | recordSnapshotCapture, exportFragment, exportInvestigation, listInvestigations, getInvestigation, saveInvestigation, listCaseRecipients, getInvestigationExportOptions |
 | alerts | REST | getAlertSnapshot, openAlertStream, resolveAlertArchive, getAlertWork, applyAlertCommand, searchAlertAudit, issueAlertDelegation, revokeAlertDelegation |
-| maps | REST | getMapScene, getMapManagement, createMapSource, getMapSource, uploadMapChunk, queueMapRegions, setMapDownloadPaused, addFloorPlan, placePoint, previewPlanGeoreference, setPlanGeoreference, calibrateCameraView, getFloorPlan, getRegionStyle, getRegionTile |
+| maps | REST | getMapScene, getMapManagement, createMapSource, getMapSource, uploadMapChunk, queueMapRegions, setMapDownloadPaused, addFloorPlan, placePoint, previewPlanGeoreference, setPlanGeoreference, calibrateCameraView, setCameraNeighbor, getFloorPlan, getRegionStyle, getRegionTile |
 | identity | Core | initial-admin, enroll-admin, recover-admin |
 | access | Core | create-user, grant-point, revoke-point, grant-export, revoke-export, configure-oidc, bind-identity |
 | recording | REST | listRecordingPolicies, getRecordingPolicy, saveRecordingPolicy, deleteRecordingPolicy, getRecordingStorage, setRecordingStorage, getManualRecording, setManualRecording |

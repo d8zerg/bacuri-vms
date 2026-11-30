@@ -229,4 +229,45 @@ ColumnLayout {
         enabled: !!form.scene.current.id && !!form.point && (form.aiming ? form.currentCamera && direction.acceptable && angle.acceptable && (!form.genericPan || (scale.acceptable && scale.value !== 0)) && (!form.reference.ptz || !tele.text || tele.acceptable) : east.acceptable && north.acceptable && !form.marker?.source_plan_id)
         onClicked: form.aiming ? form.saveView() : form.manager.place(form.floor ? form.scene.current.id : "", form.point, east.value, north.value)
     }
+    RowLayout {
+        visible: !!form.marker && form.scene.supportsNeighbors
+        Layout.fillWidth: true
+        KitChoice {
+            id: neighborDirection
+            objectName: "neighborDirection"
+            label: qsTr("Frame direction")
+            symbol: "chevron-up"
+            model: [
+                {text: qsTr("Up"), value: "up"}, {text: qsTr("Right"), value: "right"},
+                {text: qsTr("Down"), value: "down"}, {text: qsTr("Left"), value: "left"}
+            ]
+            currentIndex: 0
+            onActivated: neighborTarget.currentIndex = neighborTarget.savedIndex
+        }
+        KitChoice {
+            id: neighborTarget
+            objectName: "neighborTarget"
+            Layout.fillWidth: true
+            label: qsTr("Neighboring camera")
+            symbol: "cctv"
+            readonly property string savedTarget: form.scene.links.find(link =>
+                link.point_id === form.point && link.direction === neighborDirection.currentValue)?.target_point_id || ""
+            readonly property int savedIndex: Math.max(0, model.findIndex(camera => camera.value === savedTarget))
+            onSavedIndexChanged: currentIndex = savedIndex
+            onModelChanged: currentIndex = savedIndex
+            model: {
+                const placed = form.scene.placedPoints
+                return [{text: qsTr("Automatic"), value: ""}].concat(form.cameras.filter(c =>
+                    c.value !== form.point && placed.includes(c.value)))
+            }
+            currentIndex: savedIndex
+        }
+        KitButton {
+            objectName: "saveMapNeighbor"
+            symbol: "link-2"
+            text: qsTr("Save neighboring camera")
+            enabled: neighborTarget.currentIndex >= 0 && neighborTarget.currentValue !== neighborTarget.savedTarget
+            onClicked: form.manager.setNeighbor(form.point, neighborDirection.currentValue, neighborTarget.currentValue)
+        }
+    }
 }

@@ -1,6 +1,9 @@
 #include "maps/map_scene.hpp"
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <utility>
 
 namespace bacuri::vms::client
@@ -44,10 +47,14 @@ void MapScene::invalidate()
     clearAsset();
     surfaces_.clear();
     placements_.clear();
+    links_.clear();
+    placed_.clear();
+    supportsNeighbors_ = false;
     current_.clear();
     markers_.clear();
     status_ = "loading";
     emit changed();
+    emit linksChanged();
 }
 void MapScene::attach(QObject* object, const QString& scope)
 {
@@ -123,12 +130,128 @@ void MapScene::applyScene(const QJsonObject& scene)
             surfaces.append(row);
         }
     }
-    const bool listChanged = surfaces_ != surfaces;
+    auto placements = scene["placements"].toArray().toVariantList();
+    auto links = scene["neighbors"].toArray().toVariantList();
+    QSet<QString> placed;
+    for (const auto& row : placements)
+        placed.insert(row.toMap().value("point_id").toString());
+    const bool linksUpdated = links_ != links || placed_ != placed;
+    const bool supportsNeighbors = scene["neighbors"].isArray();
+    const bool topologyChanged = surfaces_ != surfaces || placements_ != placements || links_ != links ||
+                                 supportsNeighbors_ != supportsNeighbors;
     surfaces_ = std::move(surfaces);
-    placements_ = scene["placements"].toArray().toVariantList();
+    placements_ = std::move(placements);
+    links_ = std::move(links);
+    placed_ = std::move(placed);
+    supportsNeighbors_ = supportsNeighbors;
     if (surface_.isEmpty() && !surfaces_.isEmpty())
         surface_ = surfaces_.first().toMap().value("key").toString();
-    updateSurface(listChanged);
+    updateSurface(topologyChanged);
+    if (linksUpdated)
+        emit linksChanged();
+}
+
+QString MapScene::manualNeighbor(const QString& point, const QString& direction) const
+{
+    for (const auto& value : links_) {
+        const auto link = value.toMap();
+        if (link.value("point_id") == point && link.value("direction") == direction)
+            return link.value("target_point_id").toString();
+    }
+    return {};
+}
+
+QVariantMap MapScene::neighbors(const QString& point, bool archive) const
+{
+    if (!site_ || !site_->ready() || !placed_.contains(point) || site_->point(point).value("site_id") != scope_)
+        return {};
+    const auto allowed = [this, archive](const QString& id) {
+        const auto row = site_->point(id);
+        return row.value("site_id") == scope_ &&
+               (archive || row.value("can_live", row.value("can_preview")).toBool());
+    };
+    QVariantList origins, geographic;
+    for (const auto& value : placements_) {
+        const auto placement = value.toMap();
+        const auto id = placement.value("point_id").toString();
+        if (id != point)
+            continue;
+        (placement.value("plan_id").isNull() ? geographic : origins).append(placement);
+    }
+    if (origins.isEmpty())
+        origins = std::move(geographic);
+
+    const QStringList directions{"up", "right", "down", "left"};
+    QVariantMap result;
+    for (const auto& direction : directions) {
+        const auto target = manualNeighbor(point, direction);
+        if (!target.isEmpty() && placed_.contains(target) && allowed(target))
+            result[direction] = target;
+    }
+
+    constexpr double rad = std::numbers::pi / 180;
+    QVariantMap automatic;
+    QMap<QString, double> scores;
+    for (const auto& value : origins) {
+        const auto origin = value.toMap();
+        const auto plan = origin.value("plan_id").toString();
+        auto sector = origin.value("view").toMap();
+        if (archive || sector.value("state") == "stale" || !sector.contains("bearing")) {
+            const auto reference = origin.value("reference_view").toMap();
+            if (!reference.isEmpty() || sector.value("state") != "fixed")
+                sector = reference;
+        }
+        if (!sector.contains("bearing"))
+            continue;
+        double width = 1, height = 1;
+        if (!plan.isEmpty()) {
+            for (const auto& entry : surfaces_) {
+                const auto surface = entry.toMap();
+                if (surface.value("key") == "plan/" + plan) {
+                    width = surface.value("width").toDouble();
+                    height = surface.value("height").toDouble();
+                    break;
+                }
+            }
+            if (width <= 0 || height <= 0)
+                continue;
+        }
+        const double x = origin.value("x").toDouble(), y = origin.value("y").toDouble();
+        const double forward = std::clamp(sector.value("hfov", 90).toDouble() / 2, 25., 65.);
+        for (const auto& candidate : placements_) {
+            const auto target = candidate.toMap();
+            const auto id = target.value("point_id").toString();
+            if (id == point || target.value("plan_id").toString() != plan || !allowed(id))
+                continue;
+            double east = target.value("x").toDouble() - x;
+            double north = target.value("y").toDouble() - y;
+            if (plan.isEmpty()) {
+                east = std::remainder(east, 360.) * std::cos((y + north / 2) * rad);
+            } else {
+                east *= width;
+                north *= -height;
+            }
+            const double distance = std::hypot(east, north);
+            if (distance < 1e-8)
+                continue;
+            const double angle =
+                std::remainder(std::atan2(east, north) / rad - sector.value("bearing").toDouble(), 360.);
+            const double absolute = std::abs(angle);
+            const int index = absolute <= forward ? 0 : absolute >= 135 ? 2 : angle > 0 ? 1 : 3;
+            const auto& direction = directions[index];
+            if (result.contains(direction))
+                continue;
+            const double deviation = std::abs(std::remainder(angle - 90 * index, 360.));
+            const double score = distance * (1 + deviation / 90) / std::hypot(width, height);
+            if (!scores.contains(direction) || score < scores.value(direction) ||
+                (score == scores.value(direction) && id < automatic.value(direction).toString())) {
+                scores[direction] = score;
+                automatic[direction] = id;
+            }
+        }
+    }
+    result.insert(automatic);
+    return result;
 }
 void MapScene::select(const QString& surface)
 {
@@ -174,7 +297,7 @@ void MapScene::updateSurface(bool selectionChanged)
             markers_.append(marker);
         }
         const auto key = plan ? id : current_.value("revision").toString();
-        if (assetKey_ != surface_ + "/" + key)
+        if (loadAssets_ && assetKey_ != surface_ + "/" + key)
             loadAsset(key, plan);
     }
     if (selectionChanged || current_ != previousSurface || markers_ != previousMarkers ||

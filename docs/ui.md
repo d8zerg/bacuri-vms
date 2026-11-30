@@ -312,6 +312,14 @@ PTZ uses the main ONVIF profile chosen at connection. The field of view received
 
 The operator chooses the camera icon and sees the direction, the angle and the time of the last PTZ measurement. On a lost connection the sector is shown dashed. Without an absolute position or after a device replacement, only the camera icon remains. For a new device repeat the calibration. A pan from another console or a patrol is detected at the next camera poll. After a command from Bacuri the polling is temporarily more frequent.
 
+### Moving between neighboring cameras in the desktop client
+
+Hover over a camera marker to preview live video. Click the marker to open the camera. To inspect its view sector and events on the map, select it in the camera list.
+
+Hover over a frame edge and click the arrow for the neighboring camera. With the frame or cell focused, you can also press `Ctrl` and the corresponding arrow key. Archive navigation keeps the selected UTC time. In a layout, only the camera displayed in that cell changes. You can reopen the saved layout with its original cameras.
+
+To set a manual link, open the Camera tab in Manage maps. Select a placed camera, a direction in its frame, and the neighboring camera, then save. Select Automatic to restore selection from the plan. For PTZ cameras in archive, directions use the calibrated reference sector.
+
 ### Installing and updating regions
 
 Open "Maps and plans" under an administrator account. Press "Install regions". Choose the map source.

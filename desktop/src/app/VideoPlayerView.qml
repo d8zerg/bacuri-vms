@@ -9,6 +9,7 @@ Item {
     required property WindowCommands registry
     required property Workspace workspace
     required property var pointData
+    property Item frameNavigation
     required property bool searchingArchive
     property real searchStart: 0
     property real searchEnd: 0
@@ -53,6 +54,7 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: Math.max(0, view.height - (view.showPanel ? bar.height : 0))
         clip: true
+        Keys.forwardTo: view.frameNavigation ? [view.frameNavigation] : []
     }
     FramePtz {
         id: ptzInput

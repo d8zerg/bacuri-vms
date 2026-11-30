@@ -16,9 +16,11 @@ ApplicationWindow {
     property var investigationPoints: []
     property string investigationTime
     property var investigationInterval: ({})
+    property var wallNeighbors: ({})
+    property var neighborTime: null
     function openInvestigation() {
         investigationInterval = ({})
-        investigationPoints = nav.page === Navigation.Layout ? (commands.layout.data?.points || []).filter(id => !!id)
+        investigationPoints = nav.page === Navigation.Layout ? (wallView.item?.displayedCameras || []).filter(id => !!id)
             : nav.page === Navigation.Point ? [nav.pointId] : []
         investigationTime = playerView.archive && playerView.stamp ? playerView.stamp.toISOString() : ""
         nav.push(Navigation.Investigation, "", currentFocusTarget())
@@ -52,6 +54,11 @@ ApplicationWindow {
     signal newWallWindow(string key, string screen)
     signal offlineExport(url bundle)
     function presentWall(key) {
+        if (wallNeighbors[key]) {
+            const next = Object.assign({}, wallNeighbors)
+            delete next[key]
+            wallNeighbors = next
+        }
         nav.push(Navigation.Layout, key, currentFocusTarget())
         backButton.forceActiveFocus()
     }
@@ -242,8 +249,7 @@ ApplicationWindow {
         onSubmitted: panel.close()
         onLayoutApplied: key => {
             panel.close();
-            nav.push(Navigation.Layout, key, win.currentFocusTarget());
-            backButton.forceActiveFocus();
+            win.presentWall(key)
         }
         onTool: (kind, data) => {
             if (radial.visible || radial.tracking) radial.hideMenu();
@@ -480,6 +486,7 @@ ApplicationWindow {
         viewport.contentY = 0;
     }
     function openPoint(id, live = true) {
+        neighborTime = null
         const target = previewStream.point === id ? previewStream : displayedStream?.point === id ? displayedStream : previewStream;
         if (nav.page === Navigation.Point && nav.pointId !== id) nav.replacePoint(id);
         else nav.push(Navigation.Point, id, (nav.page === Navigation.Map || nav.page === Navigation.Alerts) ? currentFocusTarget() : {
@@ -504,12 +511,68 @@ ApplicationWindow {
         else backButton.forceActiveFocus(Qt.TabFocusReason)
         viewport.contentY = 0;
     }
+    function openNeighbor(point) {
+        const archive = !liveRequested
+        const at = playerView.stamp || neighborTime
+        if (archive && !at) return
+        openPoint(point, !archive)
+        if (archive) {
+            neighborTime = at
+            archivePlayer.openAtTime(workspace, point, at)
+        }
+        cameraInput.forceActiveFocus(Qt.OtherFocusReason)
+    }
+    function openMapCamera(point, origin) {
+        const from = markerTransition.parent.mapFromItem(null, origin.x, origin.y)
+        openPoint(point, true)
+        cameraInput.forceActiveFocus(Qt.OtherFocusReason)
+        const frame = markerTransition.parent.mapFromItem(playerView.surface, 0, 0)
+        markerTransition.start(from, Qt.rect(frame.x, frame.y, playerView.surface.width, playerView.surface.height))
+    }
+    Rectangle {
+        id: markerTransition
+        parent: Overlay.overlay
+        visible: reveal.running
+        property point from
+        property rect frame
+        property real progress: 0
+        x: from.x - 24 + (frame.x - from.x + 24) * progress
+        y: from.y - 24 + (frame.y - from.y + 24) * progress
+        width: 48 + (frame.width - 48) * progress
+        height: 48 + (frame.height - 48) * progress
+        color: Qt.alpha(Tokens.info, 0.16)
+        border.color: Tokens.info
+        border.width: Tokens.lineFocus
+        opacity: 1 - progress
+        function start(origin, destination) {
+            from = origin
+            frame = destination
+            reveal.restart()
+        }
+        NumberAnimation on progress {
+            id: reveal
+            running: false
+            from: 0
+            to: 1
+            duration: Preferences.motion ? Tokens.motionShort : 0
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    MapScene {
+        id: pointTopology
+        objectName: "pointTopology"
+        loadAssets: false
+        readonly property string scope: nav.page === Navigation.Point ? win.selected?.site_id || "" : ""
+        onScopeChanged: attach(scope ? win.workspace : null, scope)
+    }
 
     Connections {
         target: win.workspace
         function onChanged() {
             if ((nav.page === Navigation.Fleet || nav.page === Navigation.Administration) && !win.workspace.adminSites.length) nav.reset()
             if (!win.workspace.signedIn) {
+                win.wallNeighbors = ({})
                 win.overviewContent?.filterPanel.reset();
                 if (nav.containsMap || nav.containsPoint || nav.containsAlerts || nav.page === Navigation.Layout || nav.page === Navigation.Investigation)
                     nav.reset();
@@ -753,6 +816,7 @@ ApplicationWindow {
                 visible: nav.page === Navigation.Map
                 sourceComponent: MapPage {
                     workspace: win.workspace
+                    onMonitorMarker: (point, origin) => win.openMapCamera(point, origin)
                     onMonitor: (point, event, site, live, interval, at) => {
                         win.openPoint(point, live)
                         if (!live && at) archivePlayer.openAt(win.workspace, point, interval, at)
@@ -842,7 +906,15 @@ ApplicationWindow {
                 workspace: win.workspace
                 registry: commands
                 layout: commands.layout
+                replacements: win.wallNeighbors[nav.currentId] || ({})
                 fullScreen: commands.playerFullScreen
+                onReplaceCamera: (index, source, target) => {
+                    const walls = Object.assign({}, win.wallNeighbors)
+                    const slots = Object.assign({}, replacements)
+                    slots[index] = {source: source, target: target}
+                    walls[nav.currentId] = slots
+                    win.wallNeighbors = walls
+                }
                 onOpenEditor: (opener, order) => wallEditor.show(commands.layout, opener, order)
                 onOpenWallWindow: (key, screen) => win.newWallWindow(key, screen)
                 onOpenCamera: point => win.openPoint(point)
@@ -860,6 +932,7 @@ ApplicationWindow {
                 objectName: "cameraInput"
                 property string commandScope: "video"
                 activeFocusOnTab: true
+                Keys.forwardTo: [pointEdges]
             }
             Keys.priority: Keys.AfterItem
             Keys.onSpacePressed: event => {
@@ -896,6 +969,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 visible: !!win.selected.id && (showPicture || showPanel)
                 workspace: win.workspace
+                frameNavigation: pointEdges
                 registry: commands
                 searchingArchive: panel.visible && panel.mode === "intervals"
                 pointData: win.selected
@@ -911,7 +985,7 @@ ApplicationWindow {
                 liveAvailable: !!(win.selected?.can_live ?? win.selected?.can_preview) && win.selected.connection === "online"
                 archiveAvailable: !!commands.entries.archive?.available
                 archiveLabel: commands.entries.archive?.name || ""
-                archiveTime: commands.archiveTime
+                archiveTime: win.neighborTime ? win.neighborTime.toISOString() : commands.archiveTime
                 fullScreen: commands.playerFullScreen
                 fullScreenAvailable: !!commands.entries.expand?.available
                 onHelpRequested: win.requestHelp(playerView.archive ? "archive-playback" : "start-monitoring", "")
@@ -920,6 +994,20 @@ ApplicationWindow {
                 onOpenArchive: commands.invoke("archive")
                 onOpenRecords: win.showRecordings()
                 onGoLive: win.openPoint(nav.pointId, true)
+            }
+            FrameNeighbors {
+                id: pointEdges
+                objectName: "pointFrameNeighbors"
+                anchors { top: playerView.top; left: playerView.left; right: playerView.right }
+                height: playerView.surface.height
+                z: 2
+                topology: pointTopology
+                workspace: win.workspace
+                camera: nav.pointId
+                archive: !win.liveRequested
+                focusTarget: playerView.surface.activeFocus ? playerView.surface : cameraInput
+                visible: playerView.visible && !commands.modal && (win.liveRequested || !!playerView.stamp || !!win.neighborTime)
+                onSwitchCamera: point => win.openNeighbor(point)
             }
             RowLayout {
                 id: cameraStatus

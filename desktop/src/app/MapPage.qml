@@ -3,16 +3,20 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Bacuri.Vms.Client.Ui
+import org.freedesktop.gstreamer.Qt6GLVideoItem
 
 ColumnLayout {
     id: page
     required property Workspace workspace
     signal monitor(string point, string event, string site, bool live, var interval, string at)
+    signal monitorMarker(string point, point origin)
     property string site
     property string point
     property string eventId
     property var activity: []
     property string feedState
+    property string hoverPoint
+    property point hoverPosition
     readonly property var marker: sceneModel.markers.find(m => m.point_id === point)
     readonly property var events: activity.filter(a => a.point_id === point)
     readonly property var counts: {
@@ -24,6 +28,25 @@ ColumnLayout {
     }
     readonly property bool wide: width >= Tokens.scaled(750)
     spacing: Tokens.space2
+    function clearHover() {
+        hoverPoint = ""
+        previewDelay?.stop()
+        hoverVideo?.close()
+    }
+    function hover(id, position, entered) {
+        if (!entered) {
+            if (hoverPoint === id) clearHover()
+            return
+        }
+        if (!visible) return
+        const camera = workspace.points.lookup(id)
+        if (camera.site_id !== site || !camera.can_preview || !(camera.can_live ?? camera.can_preview)) return
+        clearHover()
+        hoverPoint = id
+        hoverPosition = position
+        previewDelay.restart()
+    }
+    onVisibleChanged: if (!visible) clearHover()
     function selectPoint(id) {
         if (point !== id) {
             details.stop();
@@ -40,6 +63,7 @@ ColumnLayout {
         if (!id || site === id)
             return;
         selectPoint("");
+        clearHover()
         site = id;
         sceneModel.attach(workspace, id);
         workspace.watchAlerts(id);
@@ -62,8 +86,10 @@ ColumnLayout {
             page.syncEvents();
         }
         function onAlertScopeInvalidated(scope) {
-            if (scope === page.site)
+            if (scope === page.site) {
                 page.selectPoint("");
+                page.clearHover()
+            }
         }
     }
     MapScene {
@@ -71,6 +97,11 @@ ColumnLayout {
         objectName: "mapScene"
         onChanged: if (page.point && !markers.some(m => m.point_id === page.point))
             page.selectPoint("")
+    }
+    Timer {
+        id: previewDelay
+        interval: 300
+        onTriggered: if (page.visible && page.hoverPoint) hoverVideo.open(page.workspace, page.hoverPoint, true)
     }
     Loader {
         id: administration
@@ -111,6 +142,7 @@ ColumnLayout {
             displayText: currentIndex >= 0 ? currentText : label
             onActivated: {
                 page.selectPoint("");
+                page.clearHover()
                 sceneModel.select(currentValue);
             }
         }
@@ -151,6 +183,36 @@ ColumnLayout {
             point: page.point
             counts: page.counts
             onChoose: id => page.selectPoint(id)
+            onCentered: (id, origin) => {
+                const camera = page.workspace.points.lookup(id)
+                if (!(camera.can_live ?? camera.can_preview)) return
+                page.clearHover()
+                page.monitorMarker(id, origin)
+            }
+            onMarkerHover: (id, position, entered) => page.hover(id, position, entered)
+            Rectangle {
+                z: 10
+                width: Math.min(Tokens.scaled(192), board.width / 2)
+                height: width * 9 / 16
+                x: Math.max(0, page.hoverPosition.x + width + Tokens.space4 < board.width
+                    ? page.hoverPosition.x + Tokens.space4 : page.hoverPosition.x - width - Tokens.space4)
+                y: Math.max(0, Math.min(board.height - height, page.hoverPosition.y + Tokens.space3))
+                visible: page.visible && hoverVideo.ready && !hoverVideo.stale
+                color: Tokens.video
+                border.color: Tokens.line
+                border.width: Tokens.lineThin
+                clip: true
+                LivePreview {
+                    id: hoverVideo
+                    objectName: "mapHoverPreview"
+                    anchors.fill: parent
+                    preferMain: false
+                    surface: GstGLQt6VideoItem {
+                        parent: hoverVideo
+                        anchors.fill: parent
+                    }
+                }
+            }
         }
         MapEventPanel {
             id: details

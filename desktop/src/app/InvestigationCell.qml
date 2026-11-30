@@ -9,11 +9,14 @@ ColumnLayout {
     id: cell
     required property Workspace workspace
     required property string pointId
+    required property MapScene topology
     required property InvestigationClock clock
     required property var query
     required property bool interactiveRegion
     signal selectedRegion(var area)
     signal exportRequested(string point, var interval)
+    signal switchCamera(string point)
+    onPointIdChanged: if (track && pointId && query.interval) reload()
     property string currentSpan
     property var activeRange: ({})
     readonly property var point: {
@@ -112,6 +115,12 @@ ColumnLayout {
 
     Rectangle {
         id: picture
+        activeFocusOnTab: true
+        Keys.forwardTo: [archiveEdges]
+        TapHandler {
+            enabled: !cell.interactiveRegion
+            onTapped: picture.forceActiveFocus(Qt.MouseFocusReason)
+        }
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 0
@@ -148,6 +157,17 @@ ColumnLayout {
                 : !cell.activeRange.start ? (track.searching ? qsTr("Loading recording…") : track.error || qsTr("No recording"))
                 : cell.lagging ? qsTr("Video delayed") : ""
             visible: !!text
+        }
+        FrameNeighbors {
+            id: archiveEdges
+            anchors.fill: parent
+            topology: cell.topology
+            workspace: cell.workspace
+            camera: cell.pointId
+            archive: true
+            focusTarget: picture
+            visible: !cell.interactiveRegion
+            onSwitchCamera: point => cell.switchCamera(point)
         }
         MouseArea {
             id: area

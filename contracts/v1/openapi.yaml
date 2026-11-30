@@ -2000,6 +2000,35 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /sites/{siteId}/maps/neighbor:
+    parameters:
+      - { $ref: '#/components/parameters/Site' }
+      - { $ref: '#/components/parameters/Csrf' }
+    put:
+      operationId: setCameraNeighbor
+      description: Set a directed camera neighbor on the site as an administrator. Use a null target to restore automatic selection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { $ref: '#/components/schemas/CameraNeighbor' }
+                - type: object
+                  additionalProperties: false
+                  required: [point_id, direction, target_point_id]
+                  properties:
+                    point_id: { $ref: '#/components/schemas/Id' }
+                    direction: { $ref: '#/components/schemas/CameraDirection' }
+                    target_point_id: { type: 'null' }
+      responses:
+        default: { $ref: '#/components/responses/RequestFailure' }
+        '204': { description: Camera neighbor updated. }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /sites/{siteId}/maps/plans/{planId}:
     parameters:
       - { $ref: '#/components/parameters/Site' }
@@ -4514,6 +4543,10 @@ components:
         region: { oneOf: [{ $ref: '#/components/schemas/MapRegion' }, { type: 'null' }] }
         plans: { type: array, items: { $ref: '#/components/schemas/FloorPlan' } }
         placements: { type: array, items: { $ref: '#/components/schemas/PointPlacement' } }
+        neighbors:
+          type: array
+          description: Manual directed neighbors. Operators receive links between points they can view.
+          items: { $ref: '#/components/schemas/CameraNeighbor' }
         symbols: { type: string }
         fonts: { type: array, items: { type: string } }
     MapRegion:
@@ -4641,6 +4674,9 @@ components:
         camera: { $ref: '#/components/schemas/MapCamera' }
         calibration: { $ref: '#/components/schemas/StoredViewCalibration' }
         view: { $ref: '#/components/schemas/CameraView' }
+        reference_view:
+          $ref: '#/components/schemas/CameraView'
+          description: Calibrated reference sector independent of the current PTZ position.
       if:
         properties: { plan_id: { type: 'null' } }
       then:
@@ -4651,6 +4687,17 @@ components:
         properties:
           x: { minimum: 0, maximum: 1 }
           y: { minimum: 0, maximum: 1 }
+    CameraDirection:
+      type: string
+      enum: [up, right, down, left]
+    CameraNeighbor:
+      type: object
+      additionalProperties: false
+      required: [point_id, direction, target_point_id]
+      properties:
+        point_id: { $ref: '#/components/schemas/Id' }
+        direction: { $ref: '#/components/schemas/CameraDirection' }
+        target_point_id: { $ref: '#/components/schemas/Id' }
     MapCamera:
       type: object
       additionalProperties: false

@@ -318,6 +318,16 @@ void MapManagement::calibrate(const QVariantMap& parameters)
         return;
     send("calibration", "PUT", QJsonObject::fromVariantMap(parameters), [this](const auto&) { written(); });
 }
+void MapManagement::setNeighbor(const QString& point, const QString& direction, const QString& target)
+{
+    if (!begin())
+        return;
+    send("neighbor", "PUT",
+         {{"point_id", point},
+          {"direction", direction},
+          {"target_point_id", target.isEmpty() ? QJsonValue::Null : QJsonValue(target)}},
+         [this](const auto&) { written(); });
+}
 void MapManagement::discardPreview()
 {
     inspected_ = {};
