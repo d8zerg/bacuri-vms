@@ -332,12 +332,17 @@ class Site(BaseHTTPRequestHandler):
                 return self.respond(400, {})
             start, end = query["start"][0], query["end"][0]
             if compare:
+                first = datetime.fromisoformat("2000-01-01T12:00:00+00:00")
+                last = first + timedelta(seconds=6)
+                available = first + timedelta(seconds=urlsplit(self.path).path == comparison_archive)
                 items = []
-                if urlsplit(self.path).path == comparison_archive:
-                    middle = (datetime.fromisoformat(start) + timedelta(seconds=1)).isoformat().replace("+00:00", "Z")
-                    items.append({"state": "gap", "reason": "source_offline", "interval": {"start": start, "end": middle}})
-                    start = middle
-                items.append({"state": "recorded", "time_basis": "reception", "interval": {"start": start, "end": end}})
+                for state, left, right in (("gap", datetime.fromisoformat(start), available),
+                                           ("recorded", available, last), ("gap", last, datetime.fromisoformat(end))):
+                    left, right = max(left, datetime.fromisoformat(start)), min(right, datetime.fromisoformat(end))
+                    if left < right:
+                        interval = {k: v.isoformat().replace("+00:00", "Z") for k, v in (("start", left), ("end", right))}
+                        items.append({"state": state, "interval": interval, **(
+                            {"time_basis": "reception"} if state == "recorded" else {"reason": "source_offline"})})
                 return self.respond(200, {"items": items})
             if (files / "operator-controls").exists() and start.startswith("2024-10-27T00:59:59"):
                 first = datetime.fromisoformat(start)

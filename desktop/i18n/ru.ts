@@ -1706,6 +1706,7 @@
         <message><source>Index pending</source><translation>Ожидание индекса</translation></message>
         <message><source>±%1 ms</source><translation>±%1 мс</translation></message>
         <message><source>Reception time</source><translation>Время приёма</translation></message>
+        <message><source>Time uncertainty unknown</source><translation>Погрешность неизвестна</translation></message>
         <message><source>Index coverage unavailable</source><translation>Покрытие индекса недоступно</translation></message>
     </context>
     <context>

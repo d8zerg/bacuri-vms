@@ -4,18 +4,44 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <algorithm>
+#include <numeric>
+#include <QTimeZone>
 
 namespace bacuri::vms::client
 {
 InvestigationTrack::InvestigationTrack(QObject* parent) : QObject(parent)
 {
     connect(&catalog_, &ArchiveQuery::complete, this, [this](const QVariantList& rows) {
-        rows_ = rows;
+        const auto span = query_.value("interval").toObject();
+        const auto start = micros(span.value("start").toString());
+        const auto end = micros(span.value("end").toString());
         recordings_ = ArchiveQuery::playable(rows);
+        rows_.clear();
+        for (const auto& value : rows) {
+            auto row = value.toMap();
+            auto interval = row.value("interval").toMap();
+            const auto first = micros(interval.value("start").toString());
+            const auto last = micros(interval.value("end").toString());
+            if (!first || !last || !start || !end || *last <= *start || *first >= *end)
+                continue;
+            if (*first < *start)
+                interval["start"] = span.value("start").toString();
+            if (*last > *end)
+                interval["end"] = span.value("end").toString();
+            row["interval"] = interval;
+            rows_.append(row);
+        }
         catalogPending_ = false;
         emit changed();
     });
     connect(&catalog_, &ArchiveQuery::failed, this, [this](const QString& error) {
+        if (expandedCatalog_ && site_) {
+            expandedCatalog_ = false;
+            const auto span = query_.value("interval").toObject();
+            catalog_.start(*site_, point_, QDateTime::fromString(span.value("start").toString(), Qt::ISODateWithMs),
+                           QDateTime::fromString(span.value("end").toString(), Qt::ISODateWithMs));
+            return;
+        }
         error_ = error;
         catalogPending_ = false;
         emit changed();
@@ -70,7 +96,10 @@ void InvestigationTrack::load(QObject* source, const QString& id, const QVariant
     access_ = connect(site_, &SiteAccess::accessChanged, this, verify);
     points_ = connect(site_, &SiteAccess::pointsChanged, this, verify);
     catalogPending_ = true;
-    catalog_.start(*site_, id, from, end);
+    // The catalog clips rows to the query. Media sessions can deliver only complete recording blocks.
+    expandedCatalog_ = true;
+    constexpr int blockMarginSeconds = 30;
+    catalog_.start(*site_, id, from.addSecs(-blockMarginSeconds), end.addSecs(blockMarginSeconds));
     next_ = interval.value("start").toString();
     more();
 }
@@ -132,8 +161,18 @@ QVariantMap InvestigationTrack::recordingAt(qint64 utcMs) const
         const auto span = row.value("interval").toMap();
         const auto begin = micros(span.value("start").toString());
         const auto end = micros(span.value("end").toString());
-        if (row.value("state") == "recorded" && begin && end && *begin <= utcMs * 1000 && utcMs * 1000 < *end)
+        if (row.value("state") != "recorded" || !begin || !end || utcMs * 1000 < *begin || utcMs * 1000 >= *end)
+            continue;
+        constexpr qint64 hourUs = 3600000000;
+        if (*end - *begin <= hourUs)
             return span;
+        // Overlap the two session windows so that their switch falls inside a decodable block.
+        auto bounded = span;
+        if (utcMs * 1000 < std::midpoint(*begin, *end))
+            bounded["end"] = QDateTime::fromMSecsSinceEpoch((*begin + hourUs) / 1000, QTimeZone::UTC).toString(Qt::ISODateWithMs);
+        else
+            bounded["start"] = QDateTime::fromMSecsSinceEpoch((*end - hourUs + 999) / 1000, QTimeZone::UTC).toString(Qt::ISODateWithMs);
+        return bounded;
     }
     return {};
 }

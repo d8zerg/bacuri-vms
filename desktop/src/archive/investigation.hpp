@@ -59,7 +59,7 @@ class InvestigationTrack : public QObject
     QList<qint64> frames_;
     QJsonObject query_;
     QString point_, next_, error_;
-    bool catalogPending_{};
+    bool catalogPending_{}, expandedCatalog_{};
 };
 
 class InvestigationClock : public QObject

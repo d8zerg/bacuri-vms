@@ -34,15 +34,17 @@ def interval(start, end):
     return {"start": utc(start), "end": utc(end)}
 
 
-def fixture(camera, offset, width, colors, padding=0, codec="h264", pcm=None, source_offset=0, reception=False):
+def fixture(camera, offset, width, colors, padding=0, codec="h264", pcm=None, source_offset=0, reception=False,
+            *, seconds=1, frame_bits=5, first_frame=0, clock_epoch=None):
     block = str(uuid.uuid4())
     directory = ROOT / "blocks" / block
     directory.mkdir()
     path = directory / "media.mp4"
     frames = bytearray()
-    for index in range(25):
-        # Five black/white bands encode the frame ordinal independently of browser timestamps.
-        stripes = b"".join(bytes([255 if index & (1 << bit) else 0]) * (3 * width // 5) for bit in range(5))
+    for index in range(25 * seconds):
+        ordinal = first_frame + index
+        stripes = b"".join(b"\xff\xff\xff" if ordinal & (1 << (x * frame_bits // width)) else b"\x00\x00\x00"
+                           for x in range(width))
         frames.extend(stripes * 120)
         frames.extend(bytes(colors[int(index >= 12)]) * (width * 120))
     subprocess.run(
@@ -89,10 +91,11 @@ def fixture(camera, offset, width, colors, padding=0, codec="h264", pcm=None, so
             payload[:index] + struct.pack(">I4s", padding, b"free") + bytes(padding - 8) + payload[index:]
         )
         path.write_bytes(payload)
-    return register_fixture(camera, directory, offset, 1, codec, pcm, source_offset, reception)
+    return register_fixture(camera, directory, offset, seconds, codec, pcm, source_offset, reception, clock_epoch)
 
 
-def register_fixture(camera, directory, offset, duration, codec="h264", pcm=None, source_offset=0, reception=False):
+def register_fixture(camera, directory, offset, duration, codec="h264", pcm=None, source_offset=0, reception=False,
+                     clock_epoch=None):
     block = directory.name
     payload = (directory / "media.mp4").read_bytes()
     manifest = json.loads(Path("tests/schema/block-manifest-v1.json").read_text())
@@ -112,6 +115,8 @@ def register_fixture(camera, directory, offset, duration, codec="h264", pcm=None
         end_utc_us=start + duration * 1_000_000,
     )
     manifest["time"].update(received_at_utc_us=start, source_time_us=start + source_offset)
+    if clock_epoch:
+        manifest["time"]["clock_epoch_id"] = clock_epoch
     if reception:
         manifest["time"].update(basis="reception", source_time_us=None, uncertainty_us=None, clock_epoch_id=None)
     manifest["media"]["tracks"][0]["codec"] = codec

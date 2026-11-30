@@ -732,7 +732,7 @@ scenarios:
     operations: [searchArchiveFrames]
     web: /investigations
     test: desktop/archive/synchronized
-    material: Frame numbers per point at the common position
+    material: Four frame ordinals from the rendered window, UTC frame errors, paired cold and warm seek times, and recovery of one delayed session
   archive-layout-scrubbing:
     function: search
     area: archive

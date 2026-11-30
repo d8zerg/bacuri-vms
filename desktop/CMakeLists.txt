@@ -125,7 +125,7 @@ if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(bacuri-preview-test-peer tests/preview_peer.cpp)
     target_link_libraries(bacuri-preview-test-peer PRIVATE PkgConfig::GST)
-    qt_add_executable(bacuri-vms-client-shell-tests tests/shell_test.cpp)
+    qt_add_executable(bacuri-vms-client-shell-tests tests/shell_test.cpp tests/four_camera_archive.cpp)
     set_target_properties(bacuri-vms-client-shell-tests PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
     target_link_libraries(bacuri-vms-client-shell-tests PRIVATE bacuri-vms-client-app
         bacuri-vms-client-catalog-uiplugin bacuri-vms-client-media Qt6::Test)

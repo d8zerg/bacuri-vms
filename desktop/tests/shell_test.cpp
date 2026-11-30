@@ -56,6 +56,8 @@
 
 #include <gst/gst.h>
 
+void checkFourCameraArchive();
+
 namespace
 {
 using namespace bacuri::vms::client;
@@ -2447,6 +2449,11 @@ class ShellTest : public QObject
             QCOMPARE(QFileInfo(first).lastModified().toMSecsSinceEpoch(), stamp.readAll().toLongLong());
         }
         QDesktopServices::unsetUrlHandler("https");
+    }
+
+    void fourCameraArchive()
+    {
+        checkFourCameraArchive();
     }
 
     void investigationCases()

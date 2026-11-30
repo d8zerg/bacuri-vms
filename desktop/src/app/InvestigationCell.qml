@@ -29,8 +29,22 @@ ColumnLayout {
                                                         && clock.position < Date.parse(r.interval.end))
     readonly property var catalogRow: track.rows.find(r => Date.parse(r.interval.start) <= clock.position
                                                        && clock.position < Date.parse(r.interval.end))
+    readonly property var timeBasis: quality?.basis || catalogRow?.time_basis
+    readonly property var uncertaintyUs: quality?.uncertainty_us ?? catalogRow?.uncertainty_us
     readonly property bool lagging: clock.playing && player.position?.getTime() > 0
                                     && Math.abs(clock.position - player.position.getTime()) > 120
+    readonly property bool waitingForFrame: clock.playing && player.playbackState === ArchivePlayer.Loading
+    property bool loadDelayed: false
+    onWaitingForFrameChanged: {
+        loadDelayed = false
+        if (waitingForFrame) delayNotice.restart()
+        else delayNotice.stop()
+    }
+    Timer {
+        id: delayNotice
+        interval: 120
+        onTriggered: cell.loadDelayed = cell.waitingForFrame
+    }
     spacing: Tokens.space1
 
     function reload() {
@@ -145,13 +159,16 @@ ColumnLayout {
             }
         }
         KitLabel {
+            objectName: "archiveCellStatus"
             anchors.centerIn: parent
             width: parent.width - 2 * Tokens.space1
             horizontalAlignment: Text.AlignHCenter
             color: Tokens.textOnVideo
             text: !cell.point.id ? qsTr("Camera unavailable")
+                : cell.loadDelayed ? qsTr("Video delayed")
                 : player.playbackState === ArchivePlayer.Loading ? (player.hasPicture ? qsTr("Seeking…") : qsTr("Loading recording…"))
                 : player.playbackState === ArchivePlayer.Unavailable ? player.failure || qsTr("Recording unavailable")
+                : player.playbackState === ArchivePlayer.Finished && player.failure ? player.failure
                 : cell.catalogRow?.state === "pending_catalog" ? qsTr("Waiting for catalog")
                 : cell.catalogRow?.state === "unavailable" ? qsTr("Recording unavailable")
                 : !cell.activeRange.start ? (track.searching ? qsTr("Loading recording…") : track.error || qsTr("No recording"))
@@ -205,11 +222,13 @@ ColumnLayout {
         Layout.fillWidth: true
         elide: Text.ElideRight
         wrapMode: Text.NoWrap
+        objectName: "archiveClockQuality"
         text: [
             cell.quality ? (cell.quality.indexed ? qsTr("Indexed") : qsTr("Index pending")) : "",
-            cell.quality?.basis === "source_clock" && cell.quality.uncertainty_us > 0
-                ? qsTr("±%1 ms").arg(cell.quality.uncertainty_us / 1000)
-                : cell.catalogRow?.time_basis === "reception" ? qsTr("Reception time") : "",
+            cell.timeBasis === "reception" ? qsTr("Reception time") : "",
+            cell.uncertaintyUs > 0 ? qsTr("±%1 ms").arg(cell.uncertaintyUs / 1000) : "",
+            cell.timeBasis === "reception" && cell.uncertaintyUs == null
+                ? qsTr("Time uncertainty unknown") : "",
             cell.catalogRow?.state === "recorded" && !cell.quality && !track.searching ? qsTr("Index coverage unavailable") : ""
         ].filter(Boolean).join(" · ")
         visible: !!text

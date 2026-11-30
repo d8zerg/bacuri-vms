@@ -31,6 +31,14 @@ bool usableManifest(const QJsonObject& manifest, const QJsonObject& interval)
     return true;
 }
 
+void playSynchronized(VideoStream& stream, qint64 elapsedNs)
+{
+    auto* clock = gst_system_clock_obtain();
+    const auto now = gst_clock_get_time(clock);
+    stream.play_at(clock, now - std::min(now, GstClockTime(elapsedNs)));
+    gst_object_unref(clock);
+}
+
 bool success(const QNetworkReply& reply, int status, const QString& type)
 {
     return reply.error() == QNetworkReply::NoError &&
@@ -199,23 +207,44 @@ void ArchivePlayer::openSynchronized(QObject* site, const QString& point, const 
 
 void ArchivePlayer::synchronize(qint64 utcMs, double rate, bool playing, bool exact, bool preview)
 {
-    if (!synchronized_ || state_ == Closed || state_ == Unavailable || utcMs < rangeStart() || utcMs >= rangeEnd())
+    if (!synchronized_ || state_ == Closed || state_ == Unavailable)
         return;
+    if (utcMs < rangeStart() || utcMs >= rangeEnd()) {
+        if (!parts_.isEmpty() && state_ != Finished)
+            stop(Finished, tr("No recording at this time."));
+        return;
+    }
     rate = std::clamp(rate, 0.25, 4.0);
     const bool restart = rate != rate_ || (!playing && state_ == Playing);
     const auto target = utcMs * 1000;
+    const auto sincePausedUs = target - synchronizedUs_;
     if (synchronizedAt_.isValid() && target != synchronizedUs_)
         direction_ = target > synchronizedUs_ ? 1 : -1;
     synchronizedAt_.start();
     synchronizedUs_ = target;
     if (!exact && !restart && (state_ == Loading || (!playing && state_ == Paused)))
         return;
+    if (playing && !preview && !preview_ && !restart && state_ == Paused && stream_ &&
+        position_.isValid() && sincePausedUs >= 0 && sincePausedUs < frameDurationUs() &&
+        std::abs(target - position_.toMSecsSinceEpoch() * 1000) < frameDurationUs()) {
+        // The exact frame is already prerolled. Resume its pipeline on the common clock.
+        playSynchronized(*stream_, qint64(double(sincePausedUs) * 1000 / rate));
+        startup_.start();
+        playback_.start();
+        setState(Playing);
+        return;
+    }
     const auto tolerance = std::max<qint64>(80, frameDurationUs() * 2 / 1000);
     if (!exact && !restart && state_ == Playing &&
         (startup_.elapsed() < 500 ||
          (position_.isValid() && std::abs(position_.toMSecsSinceEpoch() - utcMs) <= tolerance)))
         return;
     if (state_ == Finished) {
+        if (!failure_.isEmpty() && std::ranges::none_of(parts_, [target](const QJsonValue& value) {
+                const auto span = value.toObject().value("interval").toObject();
+                return *micros(span.value("start").toString()) <= target && target < *micros(span.value("end").toString());
+            }))
+            return;
         const auto id = point_;
         openSynchronized(site_, id, interval_.toVariantMap(), utcMs, rate, playing, preview);
         return;
@@ -521,11 +550,7 @@ void ArchivePlayer::playBlock(DecoderChoice decoder)
         return;
     }
     if (synchronized_ && !pauseAfterSeek_) {
-        auto* clock = gst_system_clock_obtain();
-        const auto now = gst_clock_get_time(clock);
-        const auto delay = GstClockTime(transportDelay.nsecsElapsed());
-        stream_->play_at(clock, now - std::min(now, delay));
-        gst_object_unref(clock);
+        playSynchronized(*stream_, transportDelay.nsecsElapsed());
     } else if (!stream_->setPaused(pauseAfterSeek_)) {
         stop(Unavailable);
         return;
@@ -628,6 +653,10 @@ void ArchivePlayer::seekPart()
         const auto range = parts_[i].toObject().value("interval").toObject();
         if (*pendingSeekUs_ >= *micros(range.value("end").toString()))
             continue;
+        if (synchronized_ && *pendingSeekUs_ < *micros(range.value("start").toString())) {
+            stop(Finished, tr("No recording at this time."));
+            return;
+        }
         if (!synchronized_)
             pauseAfterSeek_ = state_ == Paused || pauseAfterSeek_;
         playback_.stop();
@@ -642,7 +671,7 @@ void ArchivePlayer::seekPart()
         loadPart(true);
         return;
     }
-    stop(Finished);
+    stop(Finished, synchronized_ ? tr("No recording at this time.") : QString{});
 }
 
 void ArchivePlayer::togglePlayback()
