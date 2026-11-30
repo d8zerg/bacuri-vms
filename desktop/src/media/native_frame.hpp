@@ -19,6 +19,7 @@ class NativeFrame final : public QObject
     void receive(GstPad* pad, GstBuffer* buffer);
     void clear();
     Sample sample() const;
+    QSize size() const;
     struct Picture {
         QImage image;
         quint64 pts{};

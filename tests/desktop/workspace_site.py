@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 
 site_id = "00000000-0000-4000-8000-000000000001"
 point = "00000000-0000-4000-8000-000000000003"
+comparison_point = "00000000-0000-4000-8000-000000000009"
 camera_path = f"/api/v1/sites/{site_id}/cameras"
 point_path = f"/api/v1/sites/{site_id}/points/{point}"
 second_site = "00000000-0000-4000-8000-000000000004"
@@ -106,7 +107,8 @@ class Site(BaseHTTPRequestHandler):
         if self.path == f"/api/v1/media-sessions/{sid}/offer" and sid in self.server.media:
             if not self.authorized():
                 return self.respond(401, {})
-            peer = subprocess.Popen([os.environ["BACURI_TEST_PEER"], str(len(raw))],
+            codec = "h265" if b"H265/90000" in raw else "h264"
+            peer = subprocess.Popen([os.environ["BACURI_TEST_PEER"], str(len(raw)), codec],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
             self.server.media[sid] = peer
             peer.stdin.write(raw)
@@ -114,6 +116,8 @@ class Site(BaseHTTPRequestHandler):
             size = int(peer.stdout.readline())
             return self.send_body(200, "application/sdp", peer.stdout.read(size))
         body = json.loads(raw)
+        target = comparison_point if (files / "comparison").exists() and f"/{comparison_point}/" in self.path else point
+        target_path = f"/api/v1/sites/{site_id}/points/{target}"
         if self.path == camera_path and self.authorized():
             key = self.headers.get("Idempotency-Key")
             if not key or str(uuid.UUID(key)) != key:
@@ -126,22 +130,28 @@ class Site(BaseHTTPRequestHandler):
             if self.server.registration != (key, body):
                 return self.respond(409, {"code": "idempotency_conflict"})
             return self.send_body(201, "application/json", json.dumps(self.server.camera).encode(), '"opaque-tag"')
-        if self.path.startswith(point_path) or self.path == f"/api/v1/sites/{site_id}/archive-search":
+        if self.path.startswith(target_path) or self.path == f"/api/v1/sites/{site_id}/archive-search":
             if not self.authorized():
                 return self.respond(401, {})
-            if self.path == point_path + "/media-sessions":
+            if self.path == target_path + "/media-sessions":
                 if not self.headers.get("Idempotency-Key") or body.get("accept_masked") is not True:
                     return self.respond(400, {})
+                if body.get("quality") == "main" and (files / "main-bandwidth-limit").exists():
+                    return self.respond(409, {"code": "video_bandwidth_limit"})
                 sid = str(uuid.uuid4())
                 if body.get("mode") == "archive":
                     if (files / "delay-archive").exists():
                         sleep(.4)
-                    self.server.archives[sid] = body["interval"]
+                    self.server.archives[sid] = (target, body["interval"])
                     (files / "archive-created").write_text(sid)
                 self.server.media[sid] = None
                 if (files / "wrong-binding").exists():
                     body["binding_revision"] = "1"
-                return self.respond(201, {"id": sid, "point_id": point, "selection": body, "video": {"codec": "h264"}, "expires_at":
+                profile = body.get("quality", "secondary")
+                video = {"codec": "h264", "source_codec": "h264", "profile": profile, "width": 320, "height": 180}
+                if profile == "main" and (files / "comparison").exists():
+                    video.update(codec="h265", source_codec="h265", width=640, height=360)
+                return self.respond(201, {"id": sid, "point_id": target, "selection": body, "video": video, "expires_at":
                                     (datetime.now(UTC) + timedelta(minutes=1)).isoformat()})
             if self.path == point_path + "/snapshot-receipts" and body.get("access_revision") == "1":
                 if body.get("width") == 320 and body.get("height") == 180 and len(body.get("sha256_rgba8","")) == 64:
@@ -159,8 +169,13 @@ class Site(BaseHTTPRequestHandler):
                 return self.respond(200, {})
             if self.path == f"/api/v1/sites/{site_id}/archive-search":
                 span = body["interval"]
-                return self.respond(200, [{"point_id": point, "coverage": [{"interval": span, "indexed": False}],
-                    "hits": [], "events": [{"at": span["start"]}, {"at": span["end"]}], "frames": [span["start"]], "next": None}])
+                indexed = (files / "comparison").exists()
+                frames = ([datetime.fromisoformat(span["start"]) + timedelta(milliseconds=40*i)
+                           for i in range(150)] if indexed else [datetime.fromisoformat(span["start"])])
+                return self.respond(200, [{"point_id": body["points"][0], "coverage": [{"interval": span, "indexed": indexed}],
+                    "hits": [], "events": [{"at": span["start"]}, {"at": span["end"]}],
+                    "frames": [t.isoformat().replace("+00:00", "Z") for t in frames
+                               if t < datetime.fromisoformat(span["end"])], "next": None}])
             if self.path == point_path + "/ptz":
                 if (files / "lose-ptz-reply").exists() and body.get("command") != "stop":
                     (files / "lost-ptz").touch()
@@ -233,7 +248,11 @@ class Site(BaseHTTPRequestHandler):
             if (files / "archive-revoked").exists():
                 return self.respond(410, {"code": "media_session_closed"})
             if path[5:] == ["manifest"]:
-                start = datetime.fromisoformat(self.server.archives[path[4]]["start"])
+                target, span = self.server.archives[path[4]]
+                if target == comparison_point:
+                    return self.respond(200, {"mime_type": "video/mp4", "parts": [
+                        {"init_id": site_id, "media_id": archive_ids[1], "codec": "h264", "interval": span}]})
+                start = datetime.fromisoformat(span["start"])
                 bounds = [(start + timedelta(seconds=s)).isoformat().replace("+00:00", "Z") for s in (0, 1, 6)]
                 return self.respond(200, {"mime_type": "video/mp4", "parts": [
                     {"init_id": site_id, "media_id": media, "codec": "h264",
@@ -261,11 +280,21 @@ class Site(BaseHTTPRequestHandler):
             return self.respond(200, [{"id": "case", "number": "CASE-72", "notes": "Gate inspection", "materials": []}])
         if self.path == f"/api/v1/sites/{second_site}/investigations":
             return self.respond(403, {"code": "forbidden"})
-        if urlsplit(self.path).path == point_path + "/archive":
+        compare = (files / "comparison").exists()
+        comparison_archive = f"/api/v1/sites/{site_id}/points/{comparison_point}/archive"
+        if urlsplit(self.path).path == point_path + "/archive" or (compare and urlsplit(self.path).path == comparison_archive):
             query = parse_qs(urlsplit(self.path).query)
             if "end" not in query or "start" not in query:
                 return self.respond(400, {})
             start, end = query["start"][0], query["end"][0]
+            if compare:
+                items = []
+                if urlsplit(self.path).path == comparison_archive:
+                    middle = (datetime.fromisoformat(start) + timedelta(seconds=1)).isoformat().replace("+00:00", "Z")
+                    items.append({"state": "gap", "reason": "source_offline", "interval": {"start": start, "end": middle}})
+                    start = middle
+                items.append({"state": "recorded", "time_basis": "reception", "interval": {"start": start, "end": end}})
+                return self.respond(200, {"items": items})
             if (files / "operator-controls").exists() and start.startswith("2024-10-27T00:59:59"):
                 first = datetime.fromisoformat(start)
                 states = ["recorded", "gap", "pending_catalog", "unavailable"]
@@ -289,17 +318,21 @@ class Site(BaseHTTPRequestHandler):
         if self.path != f"/api/v1/sites/{site_id}/points":
             return self.respond(404, {})
         self.server.reads += 1
-        if self.server.reads == 2 and not (files / "operator-controls").exists():
+        if self.server.reads == 2 and not (files / "operator-controls").exists() and not compare:
             return self.respond(503, {"code": "dependency_unavailable"})
         controls = {}
         if (files / "operator-controls").exists():
             controls = {"can_record": True, "audio": {"device_id": "device", "listen": True, "archive": True,
                         "record": True, "talk": not (files / "deny-talk").exists()}}
-        self.respond(200, [{
+        rows = [{
             **controls, "id": point, "name": "Gate A", "can_preview": True, "can_snapshot": True, "can_export": True, "access_revision": "1",
             "ptz": {"device_id": "device", "commands": ["left", "stop"] + (["zoom_in"] if controls else [])},
-            "connection": "online", "recording": "current",
-        }])
+            "connection": "offline" if (files / "comparison-camera-offline").exists() else "online",
+            "recording": "current",
+        }]
+        if compare:
+            rows.append(dict(rows[0], id=comparison_point, name="Gate B"))
+        self.respond(200, rows)
 
     def do_PUT(self):
         if self.authorized() and self.path == point_path + "/recording":

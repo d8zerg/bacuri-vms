@@ -56,14 +56,14 @@ run() {
     if [ "$scale" = workstation ]; then "$binary" "$@"; return; fi
     xvfb-run -a -s '-screen 0 2400x1800x24' "$binary" "$@"
 }
-if [ "$scale" != operator ]; then
+if [ "$scale" != operator ] && [ -z "${BACURI_SHELL_TEST_CASE:-}" ]; then
     run productWindow
     if [ "$scale" = 1 ] || [ "$scale" = workstation ]; then run modelsAndIntents componentPreview inputLatency; fi
     run catalogAndPlayback
     if [ "$scale" = workstation ]; then run displayMetrics; fi
     python3 "$(dirname "$0")/contrast.py" "$BACURI_SHELL_REPORT"
 fi
-if [ "$scale" = 1 ] || [ "$scale" = operator ]; then
+if [ "$scale" = 1 ] || [ "$scale" = operator ] || [ -n "${BACURI_SHELL_TEST_CASE:-}" ]; then
     export BACURI_TEST_CA="$temp/site.crt"
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -subj /CN=localhost \
         -addext subjectAltName=IP:127.0.0.1 -keyout "$temp/site.key" -out "$BACURI_TEST_CA" 2>/dev/null
@@ -79,6 +79,10 @@ if [ "$scale" = 1 ] || [ "$scale" = operator ]; then
     for iteration in $(seq 100); do [ -s "$temp/origin" ] && break; sleep 0.05; done
     BACURI_TEST_SITE=$(cat "$temp/origin")
     export BACURI_TEST_SITE
+    if [ -n "${BACURI_SHELL_TEST_CASE:-}" ]; then
+        run "$BACURI_SHELL_TEST_CASE"
+        exit
+    fi
     if [ "$scale" = operator ]; then
         # Exercise the native output and microphone against an isolated monitor source.
         export PULSE_RUNTIME_PATH="$temp/pulse" PULSE_STATE_PATH="$temp/pulse-state"

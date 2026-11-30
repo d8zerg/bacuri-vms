@@ -74,14 +74,18 @@ void ArchivePlayer::stop(State state, const QString& failure)
     expiry_.stop();
     watch_.stop();
     playback_.stop();
-    for (auto* handle : {&read_, &check_}) {
+    for (auto* handle : {&read_, &check_, &prefetch_}) {
         if (auto* reply = handle->data()) {
             handle->clear();
             reply->abort();
         }
     }
     stream_.reset();
+    retained_.reset();
+    presented_ = nullptr;
     block_.clear();
+    cachedBlocks_.clear();
+    cachedBytes_ = 0;
     if (state != Finished)
         parts_ = {};
     if (site_ && !session_.isEmpty())
@@ -98,6 +102,27 @@ void ArchivePlayer::stop(State state, const QString& failure)
         emit positionChanged();
     }
     setState(state);
+}
+
+void ArchivePlayer::retainFrame()
+{
+    if (standbySurface_ && presented_ && receiving_ == presented_ && stream_) {
+        stream_->setPaused(true);
+        retained_ = std::move(stream_);
+    }
+    stream_.reset();
+}
+
+qint64 ArchivePlayer::frameDurationUs() const
+{
+    const auto* current = retained_ ? retained_.get() : stream_.get();
+    return current ? current->frameDurationUs() : 0;
+}
+
+QSize ArchivePlayer::frameSize() const
+{
+    const auto* current = retained_ ? retained_.get() : stream_.get();
+    return current ? current->frameSize() : QSize{};
 }
 
 void ArchivePlayer::open(QObject* source, const QString& point, const QVariantMap& interval)
@@ -119,6 +144,47 @@ void ArchivePlayer::openAt(QObject* site, const QString& point, const QVariantMa
     }
     pendingSeekUs_ = *instant;
     pauseAfterSeek_ = true;
+}
+
+void ArchivePlayer::openSynchronized(QObject* site, const QString& point, const QVariantMap& interval,
+                                     qint64 utcMs, double rate, bool playing, bool preview)
+{
+    open(site, point, interval);
+    if (state_ == Loading) {
+        synchronized_ = true;
+        synchronize(utcMs, rate, playing, true, preview);
+    }
+}
+
+void ArchivePlayer::synchronize(qint64 utcMs, double rate, bool playing, bool exact, bool preview)
+{
+    if (!synchronized_ || state_ == Closed || state_ == Unavailable || utcMs < rangeStart() || utcMs >= rangeEnd())
+        return;
+    rate = std::clamp(rate, 0.25, 4.0);
+    const bool restart = rate != rate_ || (!playing && state_ == Playing);
+    const auto target = utcMs * 1000;
+    if (synchronizedAt_.isValid() && target != synchronizedUs_)
+        direction_ = target > synchronizedUs_ ? 1 : -1;
+    synchronizedAt_.start();
+    synchronizedUs_ = target;
+    if (!exact && !restart && (state_ == Loading || (!playing && state_ == Paused)))
+        return;
+    const auto tolerance = std::max<qint64>(80, frameDurationUs() * 2 / 1000);
+    if (!exact && !restart && state_ == Playing &&
+        (startup_.elapsed() < 500 ||
+         (position_.isValid() && std::abs(position_.toMSecsSinceEpoch() - utcMs) <= tolerance)))
+        return;
+    if (state_ == Finished) {
+        const auto id = point_;
+        openSynchronized(site_, id, interval_.toVariantMap(), utcMs, rate, playing, preview);
+        return;
+    }
+    rate_ = rate;
+    pendingSeekUs_ = target;
+    pauseAfterSeek_ = !playing;
+    preview_ = preview;
+    if (!parts_.isEmpty())
+        seekPart();
 }
 
 void ArchivePlayer::openBound(QObject* source, const QString& point, const QVariantMap& interval,
@@ -148,6 +214,11 @@ void ArchivePlayer::startArchive(QObject* source, const QString& point, const QV
                                  const QString& binding, bool fresh)
 {
     close();
+    synchronized_ = false;
+    synchronizedAt_.invalidate();
+    preview_ = false;
+    direction_ = 1;
+    rate_ = 1;
     site_ = qobject_cast<SiteAccess*>(source);
     point_ = point;
     binding_ = binding;
@@ -278,6 +349,17 @@ void ArchivePlayer::manifest(bool recheck)
 
 void ArchivePlayer::loadPart(bool initialization)
 {
+    if (synchronized_ && initialization) {
+        const auto cached = std::ranges::find(cachedBlocks_, index_, &std::pair<qsizetype, QByteArray>::first);
+        if (cached != cachedBlocks_.end()) {
+            block_ = cached->second;
+            cachedBlocks_.erase(cached);
+            cachedBytes_ -= block_.size();
+            cacheBlock(index_, block_);
+            playBlock(DecoderChoice::automatic);
+            return;
+        }
+    }
     const auto part = parts_.at(index_).toObject();
     auto* reply = site_->readMedia(session_, part.value(initialization ? "init_id" : "media_id").toString());
     if (!reply) {
@@ -301,8 +383,61 @@ void ArchivePlayer::loadPart(bool initialization)
             loadPart(false);
         } else {
             block_.append(reply->readAll());
+            if (synchronized_)
+                cacheBlock(index_, block_);
             playBlock(DecoderChoice::automatic);
         }
+    });
+}
+
+void ArchivePlayer::cacheBlock(qsizetype index, QByteArray bytes)
+{
+    constexpr qsizetype budget = 8 * 1024 * 1024;
+    if (bytes.size() > budget ||
+        std::ranges::find(cachedBlocks_, index, &std::pair<qsizetype, QByteArray>::first) != cachedBlocks_.end())
+        return;
+    while (cachedBytes_ + bytes.size() > budget || cachedBlocks_.size() >= 6) {
+        cachedBytes_ -= cachedBlocks_.first().second.size();
+        cachedBlocks_.removeFirst();
+    }
+    cachedBytes_ += bytes.size();
+    cachedBlocks_.append({index, std::move(bytes)});
+}
+
+void ArchivePlayer::prefetchNext()
+{
+    const auto next = index_ + direction_;
+    if (!synchronized_ || prefetch_ || next < 0 || next >= parts_.size() ||
+        std::ranges::find(cachedBlocks_, next, &std::pair<qsizetype, QByteArray>::first) != cachedBlocks_.end())
+        return;
+    const auto part = parts_.at(next).toObject();
+    auto* init = site_->readMedia(session_, part.value("init_id").toString());
+    if (!init)
+        return;
+    prefetch_ = init;
+    boundReply(init, 1024 * 1024);
+    connect(init, &QNetworkReply::finished, init, &QObject::deleteLater);
+    connect(init, &QNetworkReply::finished, this, [this, init, next, part] {
+        if (prefetch_ != init)
+            return;
+        prefetch_.clear();
+        if (!success(*init, 200, "video/mp4") || std::abs(next - index_) > 1)
+            return;
+        auto* media = site_->readMedia(session_, part.value("media_id").toString());
+        if (!media)
+            return;
+        prefetch_ = media;
+        boundReply(media, 7 * 1024 * 1024);
+        connect(media, &QNetworkReply::finished, media, &QObject::deleteLater);
+        connect(media, &QNetworkReply::finished, this, [this, media, next, bytes = init->readAll()]() mutable {
+            if (prefetch_ != media)
+                return;
+            prefetch_.clear();
+            if (success(*media, 200, "video/mp4")) {
+                bytes.append(media->readAll());
+                cacheBlock(next, std::move(bytes));
+            }
+        });
     });
 }
 
@@ -316,19 +451,36 @@ void ArchivePlayer::playBlock(DecoderChoice decoder)
     const auto span = parts_.at(index_).toObject().value("interval").toObject();
     partStartUs_ = *micros(span.value("start").toString());
     partEndUs_ = *micros(span.value("end").toString());
+    auto target = pendingSeekUs_.value_or(partStartUs_);
+    if (synchronized_ && !pauseAfterSeek_ && synchronizedAt_.isValid())
+        target = synchronizedUs_ + qint64(double(synchronizedAt_.nsecsElapsed() / 1000) * rate_);
+    QElapsedTimer transportDelay;
+    transportDelay.start();
+    const auto offset = preview_ ? 0 : std::clamp(target - partStartUs_, qint64(0), partEndUs_ - partStartUs_ - 1);
     static const bool software = probe_graphics().software;
-    stream_ = std::make_unique<VideoStream>(
-        0, StreamOptions{.source = {},
-                         .codec = codec,
-                         .decoder = software ? DecoderChoice::software : decoder,
-                         .max_size = software ? QSize(640, 360) : QSize{},
-                         .max_rate = software ? 15 : 0,
-                         .transport = StreamSource::archive_block,
-                         .archiveOffsetUs =
-                             std::max<qint64>(0, pendingSeekUs_.value_or(partStartUs_) - partStartUs_)});
+    stream_ =
+        std::make_unique<VideoStream>(0, StreamOptions{.source = {},
+                                                       .codec = codec,
+                                                       .decoder = software ? DecoderChoice::software : decoder,
+                                                       .max_size = software ? QSize(640, 360) : QSize{},
+                                                       .max_rate = software && !synchronized_ ? 15 : 0,
+                                                       .transport = StreamSource::archive_block,
+                                                       .archiveOffsetUs = offset,
+                                                       .archiveRate = rate_});
     stream_->create();
-    stream_->attach(surface_, window());
-    if (!stream_->loadArchiveBlock(block_) || !stream_->setPaused(pauseAfterSeek_)) {
+    receiving_ = standbySurface_ && presented_ == surface_ ? standbySurface_ : surface_;
+    stream_->attach(receiving_, window());
+    if (!stream_->loadArchiveBlock(block_)) {
+        stop(Unavailable);
+        return;
+    }
+    if (synchronized_ && !pauseAfterSeek_) {
+        auto* clock = gst_system_clock_obtain();
+        const auto now = gst_clock_get_time(clock);
+        const auto delay = GstClockTime(transportDelay.nsecsElapsed());
+        stream_->play_at(clock, now - std::min(now, delay));
+        gst_object_unref(clock);
+    } else if (!stream_->setPaused(pauseAfterSeek_)) {
         stop(Unavailable);
         return;
     }
@@ -357,10 +509,13 @@ void ArchivePlayer::tick()
     }
     if (state_ == Loading && elapsed) {
         block_.clear();
+        presented_ = receiving_;
+        retained_.reset();
         stream_->attachFrameOwner(this);
         pendingSeekUs_.reset();
         setState(pauseAfterSeek_ ? Paused : Playing);
         pauseAfterSeek_ = false;
+        prefetchNext();
     }
     if (state_ == Paused || !stream_->ended())
         return;
@@ -376,7 +531,7 @@ void ArchivePlayer::tick()
         return;
     }
     playback_.stop();
-    stream_.reset();
+    retainFrame();
     setState(Loading);
     loadPart(true);
 }
@@ -427,13 +582,14 @@ void ArchivePlayer::seekPart()
         const auto range = parts_[i].toObject().value("interval").toObject();
         if (*pendingSeekUs_ >= *micros(range.value("end").toString()))
             continue;
-        pauseAfterSeek_ = state_ == Paused || pauseAfterSeek_;
+        if (!synchronized_)
+            pauseAfterSeek_ = state_ == Paused || pauseAfterSeek_;
         playback_.stop();
         if (auto* reply = read_.data()) {
             read_.clear();
             reply->abort();
         }
-        stream_.reset();
+        retainFrame();
         block_.clear();
         index_ = i;
         setState(Loading);

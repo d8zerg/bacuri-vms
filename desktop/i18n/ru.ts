@@ -596,6 +596,8 @@
             <source>Next archive minute</source>
             <translation>Следующая минута архива</translation>
         </message>
+        <message><source>Synchronized archive</source><translation>Синхронный архив</translation></message>
+        <message><source>No connection · %1 s</source><translation>Нет связи · %1 с</translation></message>
     </context>
     <context>
         <name>bacuri::vms::client::SignIn</name>
@@ -979,6 +981,12 @@
             <source>Live</source>
             <translation>Эфир</translation>
         </message>
+        <message><source>No connection · %1 s</source><translation>Нет связи · %1 с</translation></message>
+        <message><source>Main stream</source><translation>Основной поток</translation></message>
+        <message><source>Secondary stream</source><translation>Дополнительный поток</translation></message>
+        <message><source>Stream quality</source><translation>Качество потока</translation></message>
+        <message><source>%1 · %2 × %3 · Camera %4 · Delivery %5</source><translation>%1 · %2 × %3 · Камера %4 · Выдача %5</translation></message>
+        <message><source>Auto</source><translation>Авто</translation></message>
     </context>
     <context>
         <name>bacuri::vms::client::HelpPortal</name>
@@ -1589,5 +1597,44 @@
         <name>ExportJobCard</name>
         <message><source>Recorded interval (UTC)</source><translation>Границы записи (UTC)</translation></message>
         <message><source>Requested interval (UTC)</source><translation>Запрошенный интервал (UTC)</translation></message>
+    </context>
+    <context>
+        <name>InvestigationPage</name>
+        <message><source>Enter a UTC interval of up to one hour.</source><translation>Укажите интервал UTC длительностью до часа.</translation></message>
+        <message><source>Site</source><translation>Площадка</translation></message>
+        <message><source>Cameras (%1)</source><translation>Камеры (%1)</translation></message>
+        <message><source>Start (UTC)</source><translation>Начало (UTC)</translation></message>
+        <message><source>End (UTC)</source><translation>Конец (UTC)</translation></message>
+        <message><source>Floor plan</source><translation>План этажа</translation></message>
+        <message><source>All plans</source><translation>Все планы</translation></message>
+        <message><source>Event or rule</source><translation>Событие или правило</translation></message>
+        <message><source>Motion</source><translation>Движение</translation></message>
+        <message><source>Select area</source><translation>Выделить область</translation></message>
+        <message><source>Clear area</source><translation>Снять выделение</translation></message>
+        <message><source>Search</source><translation>Поиск</translation></message>
+        <message><source>Pause playback</source><translation>Пауза</translation></message>
+        <message><source>Resume playback</source><translation>Продолжить</translation></message>
+        <message><source>Previous frame</source><translation>Предыдущий кадр</translation></message>
+        <message><source>Next frame</source><translation>Следующий кадр</translation></message>
+        <message><source>Common UTC timeline</source><translation>Общая шкала UTC</translation></message>
+        <message><source>Playback speed</source><translation>Скорость воспроизведения</translation></message>
+    </context>
+    <context>
+        <name>InvestigationCell</name>
+        <message><source>Camera unavailable</source><translation>Камера недоступна</translation></message>
+        <message><source>Matches (%1)</source><translation>Совпадения (%1)</translation></message>
+        <message><source>More matches</source><translation>Следующие совпадения</translation></message>
+        <message><source>Export interval</source><translation>Экспорт интервала</translation></message>
+        <message><source>Seeking…</source><translation>Перемотка…</translation></message>
+        <message><source>Loading recording…</source><translation>Загрузка записи…</translation></message>
+        <message><source>Recording unavailable</source><translation>Запись недоступна</translation></message>
+        <message><source>Waiting for catalog</source><translation>Ожидание каталога</translation></message>
+        <message><source>No recording</source><translation>Нет записи</translation></message>
+        <message><source>Video delayed</source><translation>Видео отстаёт</translation></message>
+        <message><source>Indexed</source><translation>Индекс готов</translation></message>
+        <message><source>Index pending</source><translation>Ожидание индекса</translation></message>
+        <message><source>±%1 ms</source><translation>±%1 мс</translation></message>
+        <message><source>Reception time</source><translation>Время приёма</translation></message>
+        <message><source>Index coverage unavailable</source><translation>Покрытие индекса недоступно</translation></message>
     </context>
 </TS>

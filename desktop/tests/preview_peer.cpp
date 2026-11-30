@@ -1,4 +1,4 @@
-// Test camera offering a moving H.264 picture through the site's SDP exchange.
+// Test camera offering a moving picture through the site's SDP exchange.
 #include <gst/gst.h>
 #include <gst/sdp/sdp.h>
 #define GST_USE_UNSTABLE_API
@@ -11,21 +11,29 @@
 int main(int argc, char** argv)
 {
     gst_init(&argc, &argv);
-    if (argc != 2)
+    if (argc != 2 && argc != 3)
         return 1;
     std::string offer(std::stoul(argv[1]), '\0');
     std::cin.read(offer.data(), static_cast<std::streamsize>(offer.size()));
     GstSDPMessage* sdp{};
     if (gst_sdp_message_new_from_text(offer.c_str(), &sdp) != GST_SDP_OK)
         return 2;
-    auto* pipeline =
-        gst_parse_launch("videotestsrc is-live=true ! video/x-raw,width=320,height=180,framerate=15/1 ! x264enc "
-                         "speed-preset=ultrafast tune=zerolatency key-int-max=15 ! h264parse ! rtph264pay "
-                         "config-interval=-1 pt=96 ! "
-                         "application/"
-                         "x-rtp,media=video,encoding-name=H264,clock-rate=90000,packetization-mode=(string)1,"
-                         "payload=(int)96 ! webrtcbin bundle-policy=max-bundle name=peer",
-                         nullptr);
+    const bool hevc = argc == 3 && std::string_view(argv[2]) == "h265";
+    const auto* description =
+        hevc ? "videotestsrc is-live=true ! video/x-raw,width=640,height=360,framerate=15/1 ! x265enc "
+          "speed-preset=ultrafast tune=zerolatency key-int-max=15 option-string=pools=none:frame-threads=2 ! "
+               "video/x-h265,profile=main ! h265parse ! rtph265pay config-interval=-1 pt=96 ! "
+               "application/x-rtp,media=video,encoding-name=H265,clock-rate=90000,payload=(int)96 ! "
+               "webrtcbin bundle-policy=max-bundle name=peer"
+             : "videotestsrc is-live=true ! video/x-raw,width=320,height=180,framerate=15/1 ! x264enc "
+               "speed-preset=ultrafast tune=zerolatency key-int-max=15 ! h264parse ! rtph264pay "
+               "config-interval=-1 pt=96 ! "
+               "application/"
+               "x-rtp,media=video,encoding-name=H264,clock-rate=90000,packetization-mode=(string)1,"
+               "payload=(int)96 ! webrtcbin bundle-policy=max-bundle name=peer";
+    auto* pipeline = gst_parse_launch(description, nullptr);
+    if (!pipeline)
+        return 6;
     auto* peer = gst_bin_get_by_name(GST_BIN(pipeline), "peer");
     gst_element_set_state(pipeline, GST_STATE_PLAYING);
     auto* remote = gst_webrtc_session_description_new(GST_WEBRTC_SDP_TYPE_OFFER, sdp);

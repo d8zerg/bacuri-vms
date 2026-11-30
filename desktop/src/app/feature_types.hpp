@@ -7,6 +7,7 @@
 #include "administration/site_administration.hpp"
 #include "export/export_jobs.hpp"
 #include "archive/archive_player.hpp"
+#include "archive/investigation.hpp"
 #include "archive/archive_timeline.hpp"
 #include "live/live_preview.hpp"
 #include "live/audio_channel.hpp"
@@ -47,6 +48,16 @@ struct ArchivePlayerType {
     Q_GADGET
     QML_FOREIGN(ArchivePlayer)
     QML_NAMED_ELEMENT(ArchivePlayer)
+};
+struct InvestigationTrackType {
+    Q_GADGET
+    QML_FOREIGN(InvestigationTrack)
+    QML_NAMED_ELEMENT(InvestigationTrack)
+};
+struct InvestigationClockType {
+    Q_GADGET
+    QML_FOREIGN(InvestigationClock)
+    QML_NAMED_ELEMENT(InvestigationClock)
 };
 struct AudioChannelType {
     Q_GADGET

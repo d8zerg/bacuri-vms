@@ -126,6 +126,10 @@ if(BUILD_TESTING)
             $<TARGET_FILE:bacuri-vms-client-shell-tests> ${scale} ${PROJECT_BINARY_DIR}/../reports/shell)
         set_tests_properties(workstation.shell.${scale} PROPERTIES TIMEOUT 60)
     endforeach()
+    add_test(NAME workstation.shell.profiles COMMAND sh ${PROJECT_SOURCE_DIR}/../tests/desktop/shell.sh
+        $<TARGET_FILE:bacuri-vms-client-shell-tests> 1 ${PROJECT_BINARY_DIR}/../reports/profiles)
+    set_tests_properties(workstation.shell.profiles PROPERTIES TIMEOUT 60
+        ENVIRONMENT BACURI_SHELL_TEST_CASE=profileAndInvestigation)
     find_package(GTest REQUIRED)
     add_executable(bacuri-vms-client-tests tests/frame_stats_test.cpp tests/sign_in_test.cpp)
     target_link_libraries(bacuri-vms-client-tests PRIVATE

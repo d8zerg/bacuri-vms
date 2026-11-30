@@ -38,6 +38,7 @@ struct StreamOptions {
     int max_rate{};
     StreamSource transport{StreamSource::file_or_rtsp};
     qint64 archiveOffsetUs{};
+    double archiveRate{1};
 };
 
 // The hardware decoder of a codec on this station: NVDEC, then VA-API, or empty without one.
@@ -102,11 +103,17 @@ class VideoStream
     // Presentation time of the last frame that reached the sink.
     std::optional<std::int64_t> last_pts() const;
     std::optional<qint64> elapsedFrameUs() const;
+    qint64 frameDurationUs() const;
+    QSize frameSize() const
+    {
+        return native_.size();
+    }
     QJsonObject report() const;
     QString error() const;
 
   private:
     struct Probe;
+    std::atomic<qint64> frameDurationUs_{};
     static int on_bus(GstBus* bus, GstMessage* message, void* data);
     void build(bool hardware);
     void release();

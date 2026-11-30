@@ -30,7 +30,7 @@ Item {
     signal openRecords()
     readonly property alias surface: media
     readonly property Item frame: media.children.length ? media.children[0] : null
-    readonly property bool archive: playback.playbackState !== ArchivePlayer.Closed
+    readonly property bool archive: !liveRequested && playback.playbackState !== ArchivePlayer.Closed
     readonly property bool showPanel: fullScreen || (siteActions && (archive || archiveAvailable || !!archiveTime || (liveRequested && (fullScreenAvailable || !!liveStream?.ready))))
     readonly property bool showPicture: !!frame || (siteActions && (archive || liveRequested))
     readonly property var stamp: archive && playback.position && !isNaN(playback.position.getTime())
@@ -60,7 +60,8 @@ Item {
         anchors.fill: media
         registry: view.registry
         pointData: view.pointData
-        visible: view.liveRequested && !!view.liveStream?.ready && !view.archive && !view.registry.modal
+        visible: view.liveRequested && !!view.liveStream?.ready && !view.liveStream.stale
+                 && !view.playback.hasPicture && !view.archive && !view.registry.modal
     }
     AudioChannel {
         id: listening
@@ -106,6 +107,8 @@ Item {
         text: view.archive ? (view.playback.playbackState === ArchivePlayer.Loading ? qsTr("Loading recording…")
                 : view.playback.playbackState === ArchivePlayer.Finished ? qsTr("End of recording")
                 : view.playback.playbackState === ArchivePlayer.Unavailable ? view.playback.failure || qsTr("Recording unavailable") : "")
+            : view.liveRequested && view.liveStream?.stale
+                ? qsTr("No connection · %1 s").arg(view.liveStream.secondsSinceFrame)
             : view.liveRequested && !view.liveStream?.ready
                 ? (view.liveStream?.point ? qsTr("Connecting to live video…") : qsTr("Live video unavailable")) : ""
     }
@@ -251,12 +254,32 @@ Item {
                 Accessible.name: qsTr("Return to live video")
                 onClicked: view.goLive()
             }
-            KitLabel {
+            MediaButton {
+                id: quality
+                objectName: "liveQuality"
                 visible: view.liveRequested && !!view.liveStream?.ready && !view.archive
-                rightPadding: Tokens.space2
-                text: qsTr("Live")
-                color: Tokens.textOnVideo
-                typeSize: Tokens.textControl
+                symbol: "monitor"
+                showText: true
+                readonly property var video: view.liveStream?.video || ({})
+                text: video.profile ? (video.profile === "main" ? qsTr("Main stream") : qsTr("Secondary stream"))
+                    : qsTr("Stream quality")
+                Accessible.name: video.codec ? qsTr("%1 · %2 × %3 · Camera %4 · Delivery %5")
+                    .arg(text).arg(video.width).arg(video.height).arg((video.source_codec || video.codec).toUpperCase()).arg(video.codec.toUpperCase())
+                    : text
+                onClicked: qualityMenu.open()
+                Menu {
+                    id: qualityMenu
+                    y: -height
+                    MenuItem { text: qsTr("Auto"); checkable: true; checked: view.liveStream?.quality === "auto"; onTriggered: view.liveStream.quality = "auto" }
+                    MenuItem { text: qsTr("Main stream"); checkable: true; checked: view.liveStream?.quality === "main"; onTriggered: view.liveStream.quality = "main" }
+                    MenuItem { text: qsTr("Secondary stream"); checkable: true; checked: view.liveStream?.quality === "secondary"; onTriggered: view.liveStream.quality = "secondary" }
+                    MenuSeparator { visible: !!quality.video.codec }
+                    MenuItem {
+                        enabled: false
+                        visible: !!quality.video.codec
+                        text: quality.Accessible.name
+                    }
+                }
             }
             MediaButton {
                 objectName: "videoFullScreen"

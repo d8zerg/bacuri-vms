@@ -35,9 +35,25 @@ LivePreview::~LivePreview()
 }
 void LivePreview::close()
 {
-    ++generation_;
     disconnect(rights_);
     disconnect(state_);
+    retry_.stop();
+    retry_.disconnect(this);
+    clearSession();
+    retained_.reset();
+    presented_ = nullptr;
+    point_.clear();
+    frameSize_ = {};
+    video_.clear();
+    reduced_.invalidate();
+    lastFrame_.invalidate();
+    ready_ = stale_ = false;
+    secondsSinceFrame_ = 0;
+    emit changed();
+}
+void LivePreview::clearSession()
+{
+    ++generation_;
     poll_.stop();
     expiry_.stop();
     poll_.disconnect(this);
@@ -51,11 +67,8 @@ void LivePreview::close()
     if (workspace_ && !session_.isEmpty())
         workspace_->releaseMedia(session_);
     session_.clear();
-    point_.clear();
-    frameSize_ = {};
     sent_ = false;
-    ready_ = false;
-    emit changed();
+    lastPts_.reset();
 }
 bool LivePreview::permitted(const QVariantMap& point) const
 {
@@ -65,46 +78,121 @@ bool LivePreview::permitted(const QVariantMap& point) const
 void LivePreview::open(QObject* site, const QString& id, bool thumbnail)
 {
     auto* workspace = qobject_cast<SiteAccess*>(site);
+    const bool changedMode = thumbnail_ != thumbnail;
     thumbnail_ = thumbnail;
     if (id == point_ && workspace == workspace_) {
         if (workspace && !permitted(workspace->point(id)))
             close();
+        else if (changedMode && !id.isEmpty() && requested_ != requestedQuality())
+            start(workspace, id, DecoderChoice::automatic);
         return;
     }
     start(workspace, id, DecoderChoice::automatic);
 }
+QString LivePreview::requestedQuality() const
+{
+    if (thumbnail_ || reduced_.isValid())
+        return "secondary";
+    if (quality_ != "auto")
+        return quality_;
+    const auto pixels = width() * (window() ? window()->effectiveDevicePixelRatio() : 1.0);
+    return preferMain_ && pixels >= 960 ? "main" : "secondary";
+}
+void LivePreview::setQuality(const QString& quality)
+{
+    if (quality_ == quality || (quality != "auto" && quality != "main" && quality != "secondary"))
+        return;
+    quality_ = quality;
+    reduced_.invalidate();
+    if (!point_.isEmpty() && requested_ != requestedQuality())
+        start(workspace_, point_, DecoderChoice::automatic);
+    emit changed();
+}
+void LivePreview::reconnect(bool degrade)
+{
+    if (point_.isEmpty())
+        return;
+    if (degrade)
+        reduced_.start();
+    if (ready_ && standbySurface_ && playback_ && receiving_ == presented_) {
+        stream_->setPaused(true);
+        retained_ = std::move(playback_);
+    }
+    clearSession();
+    ready_ = bool(retained_);
+    stale_ = ready_;
+    if (stale_)
+        secondsSinceFrame_ = int(lastFrame_.elapsed() / 1000);
+    emit changed();
+    if (!retry_.isActive())
+        retry_.start();
+}
 void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice decoder)
 {
-    close();
-    if (!workspace || !workspace->sessionActions() || !workspace->ready() || id.isEmpty() || !surface_ ||
+    const auto pointId = id;
+    const bool same = workspace == workspace_ && pointId == point_ && !pointId.isEmpty();
+    if (same) {
+        if (ready_ && standbySurface_ && playback_ && receiving_ == presented_) {
+            stream_->setPaused(true);
+            retained_ = std::move(playback_);
+        }
+        clearSession();
+        if (!retained_) {
+            ready_ = false;
+            presented_ = nullptr;
+        }
+    } else
+        close();
+    if (!workspace || !workspace->sessionActions() || !workspace->ready() || pointId.isEmpty() || !surface_ ||
         !window())
         return;
     decoder_ = decoder;
-    const auto point = workspace->point(id);
-    if (!permitted(point) || point.value("connection") != "online")
-        return;
-    workspace_ = workspace;
-    point_ = id;
-    revision_ = point.value("access_revision");
-    auto verify = [this] {
-        const auto row = workspace_->point(point_);
-        if (!workspace_->ready() || !permitted(row) || row.value("access_revision") != revision_ ||
-            row.value("connection") != "online")
-            close();
-    };
-    rights_ = connect(workspace, &SiteAccess::pointsChanged, this, verify);
-    state_ = connect(workspace, &SiteAccess::accessChanged, this, verify);
-    const bool software = softwareOutput();
-    const bool main = preferMain_ && !software;
-    QJsonObject request{
-        {"mode", "live"}, {"quality", main ? "main" : "auto"}, {"hevc", true}, {"accept_masked", true}};
-    if (!main)
-        request["cell_width"] = std::clamp(qRound(width()), 320, software ? 640 : 16384);
-    auto* reply = workspace->pointRequest(id, "media-sessions", {}, request);
-    if (!reply) {
+    const auto point = workspace->point(pointId);
+    if (!permitted(point) || (same && point.value("access_revision") != revision_)) {
         close();
         return;
     }
+    if (!same) {
+        workspace_ = workspace;
+        point_ = pointId;
+        revision_ = point.value("access_revision");
+        auto verify = [this] {
+            const auto row = workspace_->point(point_);
+            if (!workspace_->ready() || !permitted(row) || row.value("access_revision") != revision_)
+                close();
+            else if (row.value("connection") != "online")
+                reconnect(false);
+        };
+        rights_ = connect(workspace, &SiteAccess::pointsChanged, this, verify);
+        state_ = connect(workspace, &SiteAccess::accessChanged, this, verify);
+        retry_.setInterval(1000);
+        retry_.setSingleShot(true);
+        connect(&retry_, &QTimer::timeout, this, [this] {
+            if (workspace_)
+                start(workspace_, point_, decoder_);
+        });
+    }
+    if (point.value("connection") != "online") {
+        reconnect(false);
+        return;
+    }
+    retry_.stop();
+    requested_ = requestedQuality();
+    const auto pixels = std::clamp(width() * window()->effectiveDevicePixelRatio(), 1.0, 16384.0);
+    QJsonObject request{{"mode", "live"},
+                        {"quality", requested_},
+                        {"hevc", true},
+                        {"accept_masked", true},
+                        {"cell_width", qRound(pixels)}};
+    auto* reply = workspace->pointRequest(pointId, "media-sessions", {}, request);
+    if (!reply) {
+        reconnect(false);
+        return;
+    }
+    QTimer::singleShot(10000, reply, [reply] {
+        if (reply->isRunning())
+            reply->abort();
+    });
     connect(reply, &QNetworkReply::finished, workspace,
             [guard = QPointer<LivePreview>(this), workspace, reply, generation = generation_] {
                 reply->deleteLater();
@@ -115,13 +203,16 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
                         workspace->releaseMedia(session);
                     return;
                 }
-                if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 201 ||
-                    reply->error() != QNetworkReply::NoError || !validMediaId(session) ||
+                const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                if (status != 201 || reply->error() != QNetworkReply::NoError || !validMediaId(session) ||
                     obj.value("point_id").toString() != guard->point_ ||
                     obj.value("selection").toObject().value("mode") != "live") {
                     if (validMediaId(session))
                         workspace->releaseMedia(session);
-                    guard->close();
+                    if (status == 401 || status == 403 || status == 404)
+                        guard->close();
+                    else
+                        guard->reconnect(guard->requested_ == "main");
                     return;
                 }
                 guard->session_ = session;
@@ -132,10 +223,10 @@ void LivePreview::start(SiteAccess* workspace, const QString& id, DecoderChoice 
                     return;
                 }
                 guard->expiry_.setSingleShot(true);
-                connect(&guard->expiry_, &QTimer::timeout, guard, &LivePreview::close);
+                connect(&guard->expiry_, &QTimer::timeout, guard, [guard] { guard->reconnect(false); });
                 guard->expiry_.start(int(std::min<qint64>(remaining, INT_MAX)));
                 const auto video = obj.value("video").toObject();
-                guard->frameSize_ = {video.value("width").toInt(), video.value("height").toInt()};
+                guard->incomingVideo_ = video.toVariantMap();
                 guard->negotiate(video.value("codec").toString());
             });
     emit changed();
@@ -147,26 +238,38 @@ void LivePreview::negotiate(const QString& codec)
         return;
     }
     const auto software = softwareOutput();
-    auto stream =
-        std::make_unique<VideoStream>(0, StreamOptions{.source = {},
-                                                       .codec = codec,
-                                                       .decoder = software ? DecoderChoice::software : decoder_,
-                                                       .max_size = software ? QSize(640, 360) : QSize{},
-                                                       .max_rate = software ? 15 : 0,
-                                                       .transport = StreamSource::webrtc});
+    auto stream = std::make_unique<VideoStream>(
+        0, StreamOptions{.source = {},
+                         .codec = codec,
+                         .decoder = software ? DecoderChoice::software : decoder_,
+                         .max_size = software ? QSize(640, 360) : QSize{},
+                         .max_rate = software || thumbnail_ || reduced_.isValid() ? 15 : 0,
+                         .transport = StreamSource::webrtc});
     stream->create();
     peer_ = stream->webRtcPeer();
     if (!peer_) {
         close();
         return;
     }
-    stream->attach(surface_, window());
+    receiving_ = standbySurface_ && presented_ == surface_ ? standbySurface_ : surface_;
+    stream->attach(receiving_, window());
     stream->onFirstFrame([this, generation = generation_] {
         QMetaObject::invokeMethod(
             this,
             [this, generation] {
                 if (generation == generation_) {
+                    presented_ = receiving_;
+                    retained_.reset();
                     stream_->attachFrameOwner(this);
+                    video_ = incomingVideo_;
+                    if (requested_ == "main" && video_.value("reason") == "bandwidth") {
+                        reduced_.start();
+                        requested_ = "secondary";
+                    }
+                    frameSize_ = {video_.value("width").toInt(), video_.value("height").toInt()};
+                    lastFrame_.start();
+                    stale_ = false;
+                    secondsSinceFrame_ = 0;
                     ready_ = true;
                     emit changed();
                 }
@@ -199,12 +302,27 @@ void LivePreview::negotiate(const QString& codec)
 }
 void LivePreview::tick()
 {
-    if (!stream_->error().isEmpty() || (!ready() && startup_.elapsed() > 12000)) {
+    const auto pts = stream_->last_pts();
+    if (pts && pts != lastPts_) {
+        lastPts_ = pts;
+        lastFrame_.start();
+    }
+    if (!stream_->error().isEmpty() || (!pts && startup_.elapsed() > 12000)) {
         if (decoder_ != DecoderChoice::software && stream_->hardwareActive()) {
             const auto id = point_;
             start(workspace_, id, DecoderChoice::software);
         } else
-            close();
+            reconnect(requested_ == "main");
+        return;
+    }
+    if (pts && lastFrame_.elapsed() >= 1500) {
+        reconnect(requested_ == "main");
+        return;
+    }
+    if (pts && reduced_.isValid() && reduced_.elapsed() >= 15000)
+        reduced_.invalidate();
+    if (pts && startup_.elapsed() >= 1500 && requested_ != requestedQuality()) {
+        start(workspace_, point_, DecoderChoice::automatic);
         return;
     }
     if (!sent_) {
@@ -221,10 +339,14 @@ void LivePreview::tick()
         g_free(text);
         gst_webrtc_session_description_free(local);
         if (!reply) {
-            close();
+            reconnect(false);
             return;
         }
         sent_ = true;
+        QTimer::singleShot(10000, reply, [reply] {
+            if (reply->isRunning())
+                reply->abort();
+        });
         poll_.setInterval(250);
         connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
         connect(reply, &QNetworkReply::finished, this, [this, reply, generation = generation_] {
@@ -236,7 +358,11 @@ void LivePreview::tick()
                 gst_sdp_message_new_from_text(sdp.constData(), &answer) != GST_SDP_OK) {
                 if (answer)
                     gst_sdp_message_free(answer);
-                close();
+                const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                if (status == 401 || status == 403 || status == 404)
+                    close();
+                else
+                    reconnect(requested_ == "main");
                 return;
             }
             auto* remote = gst_webrtc_session_description_new(GST_WEBRTC_SDP_TYPE_ANSWER, answer);
@@ -247,6 +373,10 @@ void LivePreview::tick()
 }
 QJsonObject LivePreview::report() const
 {
-    return stream_ ? stream_->report() : QJsonObject{};
+    auto result = stream_ ? stream_->report() : QJsonObject{};
+    result.insert("video", QJsonObject::fromVariantMap(video_));
+    result.insert("requested_profile", requested_);
+    result.insert("stale", stale_);
+    return result;
 }
 } // namespace bacuri::vms::client

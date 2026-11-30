@@ -72,6 +72,14 @@ NativeFrame::Sample NativeFrame::sample() const
     std::scoped_lock lock(mutex_);
     return sample_;
 }
+QSize NativeFrame::size() const
+{
+    const auto frame = sample();
+    GstVideoInfo info{};
+    if (!frame || !gst_video_info_from_caps(&info, gst_sample_get_caps(frame.get())))
+        return {};
+    return {GST_VIDEO_INFO_WIDTH(&info), GST_VIDEO_INFO_HEIGHT(&info)};
+}
 NativeFrame::Picture NativeFrame::decode(const Sample& source)
 {
     if (!source)

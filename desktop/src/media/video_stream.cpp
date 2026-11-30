@@ -10,6 +10,7 @@
 
 #include <gst/gst.h>
 #include <gst/app/gstappsrc.h>
+#include <gst/video/video.h>
 
 #include <cstdlib>
 #include <map>
@@ -113,14 +114,30 @@ struct VideoStream::Probe {
         auto* frame = gst_pad_probe_info_get_buffer(info);
         if (stream->options_.transport == StreamSource::archive_block && frame && GST_BUFFER_PTS_IS_VALID(frame)) {
             std::scoped_lock lock{stream->mutex_};
-            const qint64 pts = GST_BUFFER_PTS(frame);
+            const auto pts = qint64(GST_BUFFER_PTS(frame));
             if (!stream->archiveFirstPts_)
                 stream->archiveFirstPts_ = pts;
             const auto duration = GST_BUFFER_DURATION_IS_VALID(frame) ? qint64(GST_BUFFER_DURATION(frame)) : 1;
+            if (duration > 1)
+                stream->frameDurationUs_ = duration / 1000;
             if (pts - *stream->archiveFirstPts_ + duration <= stream->options_.archiveOffsetUs * 1000)
                 return GST_PAD_PROBE_DROP;
         }
         stream->native_.receive(pad, frame);
+        return GST_PAD_PROBE_OK;
+    }
+    static GstPadProbeReturn archiveSegment(GstPad*, GstPadProbeInfo* info, gpointer data)
+    {
+        auto* event = gst_pad_probe_info_get_event(info);
+        if (GST_EVENT_TYPE(event) == GST_EVENT_SEGMENT) {
+            GstSegment segment{};
+            gst_event_copy_segment(event, &segment);
+            if (segment.format == GST_FORMAT_TIME) {
+                segment.rate *= static_cast<VideoStream*>(data)->options_.archiveRate;
+                GST_PAD_PROBE_INFO_DATA(info) = gst_event_new_segment(&segment);
+                gst_event_unref(event);
+            }
+        }
         return GST_PAD_PROBE_OK;
     }
     static GstPadProbeReturn caps(GstPad*, GstPadProbeInfo* info, gpointer data)
@@ -262,9 +279,9 @@ void VideoStream::build(bool hardware)
         source =
             QStringLiteral("filesrc location=\"%1\" ! qtdemux ! %2parse").arg(options_.source, options_.codec);
     }
-    // A software decoded picture is reduced to the limits before it is uploaded for drawing.
+    // Limit display cadence after decoding. Resize software frames before uploading them.
     QString limits;
-    if (!hardware && options_.max_rate > 0)
+    if (options_.max_rate > 0)
         limits += QStringLiteral(" ! videorate drop-only=true max-rate=%1").arg(options_.max_rate);
     if (!hardware && options_.max_size.isValid())
         limits += QStringLiteral(" ! videoscale ! video/x-raw,width=[1,%1],height=[1,%2]")
@@ -285,7 +302,8 @@ void VideoStream::build(bool hardware)
     }
     sink_ = gst_bin_get_by_name(GST_BIN(pipeline_), "sink");
     if (options_.archiveOffsetUs > 0)
-        g_object_set(sink_, "ts-offset", -gint64(options_.archiveOffsetUs * 1000), nullptr);
+        g_object_set(sink_, "ts-offset", -gint64(double(options_.archiveOffsetUs) * 1000 / options_.archiveRate),
+                     nullptr);
     if (auto* decoder = gst_bin_get_by_name(GST_BIN(pipeline_), "decoder")) {
         auto* pad = gst_element_get_static_pad(decoder, "src");
         gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, &Probe::decoded, this, nullptr);
@@ -294,6 +312,8 @@ void VideoStream::build(bool hardware)
         gst_object_unref(decoder);
     }
     auto* pad = gst_element_get_static_pad(sink_, "sink");
+    if (options_.archiveRate != 1)
+        gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, &Probe::archiveSegment, this, nullptr);
     gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, &Probe::buffer, this, nullptr);
     gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_EVENT_FLUSH, &Probe::flush, this, nullptr);
     gst_object_unref(pad);
@@ -512,6 +532,17 @@ std::optional<qint64> VideoStream::elapsedFrameUs() const
     if (!first_pts_ || !last_pts_)
         return {};
     return (*last_pts_ - archiveFirstPts_.value_or(*first_pts_)) / 1000;
+}
+
+qint64 VideoStream::frameDurationUs() const
+{
+    if (const auto duration = frameDurationUs_.load())
+        return duration;
+    const auto sample = native_.sample();
+    GstVideoInfo info{};
+    if (!sample || !gst_video_info_from_caps(&info, gst_sample_get_caps(sample.get())) || info.fps_n == 0)
+        return 0;
+    return 1000000LL * info.fps_d / info.fps_n;
 }
 
 QString VideoStream::error() const

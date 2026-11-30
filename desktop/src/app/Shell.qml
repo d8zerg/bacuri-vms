@@ -13,6 +13,15 @@ ApplicationWindow {
     readonly property alias navigation: nav
     readonly property OverviewContent overviewContent: overviewPage.item as OverviewContent
     readonly property bool working: nav.page === Navigation.Point || nav.page === Navigation.Layout
+    property var investigationPoints: []
+    property string investigationTime
+    function openInvestigation() {
+        investigationPoints = nav.page === Navigation.Layout ? (commands.layout.data?.points || []).filter(id => !!id)
+            : nav.page === Navigation.Point ? [nav.pointId] : []
+        investigationTime = playerView.archive && playerView.stamp ? playerView.stamp.toISOString() : ""
+        nav.push(Navigation.Investigation, "", currentFocusTarget())
+        backButton.forceActiveFocus()
+    }
     readonly property bool wide: width >= Tokens.scaled(800)
     property int cameraPanePreference: -1
     property bool cameraOverlay: false
@@ -66,12 +75,26 @@ ApplicationWindow {
               : win.previewStream === slot && panel.visible && panel.searching ? panel.previewHost : parking
         anchors.fill: parent
         visible: !!point && parent !== parking
+        opacity: stale ? 0.55 : 1
         surface: GstGLQt6VideoItem {
+            id: primaryLive
             parent: slot
             width: Math.max(1, slot.width)
             height: Math.max(1, slot.height)
+            visible: slot.presentedSurface === primaryLive
         }
-        Rectangle { anchors.fill: parent; color: win.displayedStream === slot ? Tokens.video : Tokens.canvas; visible: !slot.ready }
+        standbySurface: GstGLQt6VideoItem {
+            id: standbyLive
+            parent: slot
+            width: Math.max(1, slot.width)
+            height: Math.max(1, slot.height)
+            visible: slot.presentedSurface === standbyLive
+        }
+        onChanged: {
+            if (win.displayedStream === slot && slot.ready && !slot.stale && win.liveRequested
+                    && archivePlayer.playbackState !== ArchivePlayer.Closed)
+                archivePlayer.close()
+        }
     }
     StreamSlot { id: firstStream }
     StreamSlot { id: secondStream }
@@ -81,11 +104,24 @@ ApplicationWindow {
         objectName: "archivePlayer"
         parent: playbackState !== ArchivePlayer.Closed && win.mediaHost ? win.mediaHost : parking
         anchors.fill: parent
+        z: 1
         surface: GstGLQt6VideoItem {
+            id: primaryArchive
             parent: archivePlayer
             width: Math.max(1, parent.width)
             height: Math.max(1, parent.height)
-            visible: archivePlayer.playbackState === ArchivePlayer.Playing || archivePlayer.playbackState === ArchivePlayer.Paused
+            visible: archivePlayer.hasPicture && archivePlayer.presentedSurface === primaryArchive
+        }
+        standbySurface: GstGLQt6VideoItem {
+            id: standbyArchive
+            parent: archivePlayer
+            width: Math.max(1, archivePlayer.width)
+            height: Math.max(1, archivePlayer.height)
+            visible: archivePlayer.hasPicture && archivePlayer.presentedSurface === standbyArchive
+        }
+        onChanged: {
+            if (!win.liveRequested && (hasPicture || playbackState === ArchivePlayer.Unavailable))
+                win.closeDisplayedStream()
         }
     }
     AlertWork {
@@ -93,7 +129,6 @@ ApplicationWindow {
         onInvalidated: monitorCard.close()
         onArchiveReady: (point, interval, at) => {
             monitorCard.close()
-            win.closeDisplayedStream()
             win.liveRequested = false
             archivePlayer.openAt(win.workspace, point, interval, at)
         }
@@ -316,7 +351,7 @@ ApplicationWindow {
         return workspace.points.lookup(nav.pointId);
     }
     readonly property bool overview: nav.page === Navigation.Overview
-    readonly property string section: nav.page === Navigation.Map ? qsTr("Map") : nav.page === Navigation.Alerts ? qsTr("Alerts") : nav.page === Navigation.Administration ? qsTr("Site administration") : nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
+    readonly property string section: nav.page === Navigation.Investigation ? qsTr("Synchronized archive") : nav.page === Navigation.Map ? qsTr("Map") : nav.page === Navigation.Alerts ? qsTr("Alerts") : nav.page === Navigation.Administration ? qsTr("Site administration") : nav.page === Navigation.Fleet ? qsTr("Camera setup") : nav.page === Navigation.Settings ? qsTr("Settings") : nav.page === Navigation.Point ? (selected.name || qsTr("Observation point")) : nav.page === Navigation.Layout ? commands.layout.name || qsTr("Layout") : overviewTitle
 
     width: 1000
     height: 720
@@ -337,9 +372,10 @@ ApplicationWindow {
             helpNotice.close()
             win.cameraOverlay = false
             if (panel.sideTool && panel.visible) panel.close()
-            if (win.displayedStream && (!containsPoint || pointId !== win.displayedStream.point || page === Navigation.Layout))
+            if (win.displayedStream && (!containsPoint || pointId !== win.displayedStream.point
+                                       || page === Navigation.Layout || page === Navigation.Investigation))
                 win.closeDisplayedStream()
-            if (!containsPoint || pointId !== archivePlayer.point || page === Navigation.Layout)
+            if (!containsPoint || pointId !== archivePlayer.point || page === Navigation.Layout || page === Navigation.Investigation)
                 archivePlayer.close()
         }
     }
@@ -409,13 +445,20 @@ ApplicationWindow {
             id: id,
             role: "point"
         });
-        archivePlayer.close()
+        const sameArchive = archivePlayer.point === id
+        if (!live || !sameArchive)
+            archivePlayer.close()
+        else if (archivePlayer.playbackState === ArchivePlayer.Playing)
+            archivePlayer.togglePlayback()
         win.liveRequested = live
         if (live) {
             if (displayedStream && displayedStream !== target) closeDisplayedStream();
             target.open(workspace, id);
-            if (target.point === id) displayedStream = target;
-        } else closeDisplayedStream();
+            if (target.point === id) {
+                displayedStream = target;
+                if (target.ready && !target.stale) archivePlayer.close()
+            }
+        } else if (displayedStream?.point !== id) closeDisplayedStream();
         if (commands.playerFullScreen) playerView.surface.forceActiveFocus(Qt.OtherFocusReason)
         else backButton.forceActiveFocus(Qt.TabFocusReason)
         viewport.contentY = 0;
@@ -427,7 +470,7 @@ ApplicationWindow {
             if ((nav.page === Navigation.Fleet || nav.page === Navigation.Administration) && !win.workspace.adminSites.length) nav.reset()
             if (!win.workspace.signedIn) {
                 win.overviewContent?.filterPanel.reset();
-                if (nav.containsMap || nav.containsPoint || nav.containsAlerts || nav.page === Navigation.Layout)
+                if (nav.containsMap || nav.containsPoint || nav.containsAlerts || nav.page === Navigation.Layout || nav.page === Navigation.Investigation)
                     nav.reset();
             }
         }
@@ -589,6 +632,15 @@ ApplicationWindow {
                     }
                     WindowAction { commandId: "map"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "alerts"; visible: enabled; height: visible ? implicitHeight : 0 }
+                    MenuItem {
+                        objectName: "menu-investigation"
+                        text: qsTr("Synchronized archive")
+                        visible: win.workspace.sessionActions
+                        height: visible ? implicitHeight : 0
+                        enabled: visible
+                        icon.source: "qrc:/design/icons/archive.svg"
+                        onTriggered: win.openInvestigation()
+                    }
                     WindowAction { commandId: "administration"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "camera-setup"; visible: enabled; height: visible ? implicitHeight : 0 }
                     WindowAction { commandId: "settings" }
@@ -607,9 +659,23 @@ ApplicationWindow {
         }
     }
 
+    Loader {
+        id: investigation
+        objectName: "investigationPage"
+        anchors.fill: parent
+        anchors.margins: Tokens.space2
+        active: nav.page === Navigation.Investigation && win.workspace.sessionActions
+        visible: active
+        sourceComponent: InvestigationPage {
+            workspace: win.workspace
+            initialPoints: win.investigationPoints
+            initialTime: win.investigationTime
+            onExportRequested: (point, interval) => win.exportEpisode(point, interval, "")
+        }
+    }
     ScrollView {
         id: scroll
-        visible: !win.working
+        visible: !win.working && nav.page !== Navigation.Investigation
         function announceStatus(message: string) {
             Accessible.announce(message);
         }
@@ -746,12 +812,29 @@ ApplicationWindow {
                                 anchors.fill: parent
                                 preferMain: false
                                 surface: GstGLQt6VideoItem {
+                                    id: layoutPrimary
                                     parent: tile
                                     width: Math.max(1, tile.width)
                                     height: Math.max(1, tile.height)
+                                    visible: tile.presentedSurface === layoutPrimary
+                                    opacity: tile.stale ? 0.55 : 1
+                                }
+                                standbySurface: GstGLQt6VideoItem {
+                                    id: layoutStandby
+                                    parent: tile
+                                    width: Math.max(1, tile.width)
+                                    height: Math.max(1, tile.height)
+                                    visible: tile.presentedSurface === layoutStandby
+                                    opacity: tile.stale ? 0.55 : 1
                                 }
                                 Rectangle { anchors.fill: parent; color: Tokens.canvas; visible: !tile.ready }
-                                readonly property string camera: win.workspace.state === Workspace.Ready && (cell.point.can_live ?? cell.point.can_preview) && cell.point.connection === "online" ? cell.pointId : ""
+                                KitLabel {
+                                    anchors.bottom: parent.bottom
+                                    color: Tokens.textOnVideo
+                                    visible: tile.stale
+                                    text: qsTr("No connection · %1 s").arg(tile.secondsSinceFrame)
+                                }
+                                readonly property string camera: win.workspace.state === Workspace.Ready && (cell.point.can_live ?? cell.point.can_preview) ? cell.pointId : ""
                                 onCameraChanged: open(win.workspace, camera)
                                 Component.onCompleted: open(win.workspace, camera)
                             }

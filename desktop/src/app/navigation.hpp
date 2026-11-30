@@ -17,7 +17,7 @@ class Navigation : public QObject
     Q_PROPERTY(QString pointId READ pointId NOTIFY changed FINAL)
     Q_PROPERTY(QVariantMap focusTarget READ focusTarget NOTIFY changed FINAL)
   public:
-    enum Page { Overview, Point, Settings, Layout, Fleet, Administration, Alerts, Map };
+    enum Page { Overview, Point, Settings, Layout, Fleet, Administration, Alerts, Map, Investigation };
     Q_ENUM(Page)
     using QObject::QObject;
     Page page() const;

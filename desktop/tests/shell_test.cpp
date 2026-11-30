@@ -7,6 +7,7 @@
 #include "app/server_directory.hpp"
 #include "archive/archive_player.hpp"
 #include "archive/archive_timeline.hpp"
+#include "archive/investigation.hpp"
 #include "app/window_commands.hpp"
 #include "commands/command_time.hpp"
 #include <QCryptographicHash>
@@ -1118,6 +1119,110 @@ class ShellTest : public QObject
         QTest::mouseRelease(window, Qt::LeftButton, {}, center(talk));
         QVERIFY(deny.remove());
         QVERIFY(marker.remove());
+        window->close();
+        group.finish();
+        QDesktopServices::unsetUrlHandler("https");
+    }
+
+    void profileAndInvestigation()
+    {
+        const QString firstId = "00000000-0000-4000-8000-000000000003";
+        const QString secondId = "00000000-0000-4000-8000-000000000009";
+        QDir files(qEnvironmentVariable("BACURI_COMMAND_FILES"));
+        QFile marker(files.filePath("comparison"));
+        QVERIFY(marker.open(QIODevice::WriteOnly));
+        marker.close();
+        WindowGroup group({QUrl(qEnvironmentVariable("BACURI_TEST_SITE")), qEnvironmentVariable("BACURI_TEST_CA"),
+                           {}, 90}, false);
+        QDesktopServices::setUrlHandler("https", this, "confirm");
+        auto* window = group.open();
+        QVERIFY(window);
+        auto* site = window->property("workspace").value<Workspace*>();
+        auto* commands = window->findChild<WindowCommands*>("commandRegistry");
+        QVERIFY(site && commands);
+        site->signIn(site->address());
+        QVERIFY2(QTest::qWaitFor([&] { return site->ready(); }, 8000), qPrintable(site->failureText()));
+        commands->choose("point/" + firstId);
+        LivePreview* live{};
+        QVERIFY(QTest::qWaitFor([&] {
+            live = window->property("displayedStream").value<LivePreview*>();
+            return live && live->ready();
+        }, 15000));
+        const auto profile = [&] { return live->video().value("profile").toString(); };
+        live->setQuality("secondary");
+        QVERIFY(QTest::qWaitFor([&] { return profile() == "secondary"; }, 15000));
+        QCOMPARE(live->video().value("codec").toString(), "h264");
+        QCOMPARE(NativeFrame::source(live)->size(), QSize(320, 180));
+        const auto shown = live->presentedSurface();
+        live->setQuality("main");
+        QVERIFY(live->ready());
+        QCOMPARE(live->presentedSurface(), shown);
+        QVERIFY(QTest::qWaitFor([&] { return profile() == "main" && live->presentedSurface() != shown; }, 15000));
+        QCOMPARE(live->video().value("codec").toString(), "h265");
+        QCOMPARE(NativeFrame::source(live)->size(), QSize(640, 360));
+        QFile offline(files.filePath("comparison-camera-offline"));
+        QVERIFY(offline.open(QIODevice::WriteOnly));
+        offline.close();
+        auto* retained = live->presentedSurface();
+        QVERIFY(QTest::qWaitFor([&] { return live->stale(); }, 6000));
+        QCOMPARE(live->presentedSurface(), retained);
+        QVERIFY(live->ready());
+        QFile bandwidth(files.filePath("main-bandwidth-limit"));
+        QVERIFY(bandwidth.open(QIODevice::WriteOnly));
+        bandwidth.close();
+        QVERIFY(offline.remove());
+        QVERIFY(QTest::qWaitFor([&] { return !live->stale() && profile() == "secondary"; }, 12000));
+        QVERIFY(bandwidth.remove());
+        live->setQuality("auto");
+
+        auto* navigation = window->property("navigation").value<Navigation*>();
+        QVERIFY(navigation);
+        window->setProperty("investigationPoints", QStringList{firstId, secondId});
+        window->setProperty("investigationTime", "2000-01-01T12:00:00Z");
+        navigation->push(Navigation::Investigation, {}, {{"id", "back"}, {"role", "control"}});
+        const auto find = [&](const QString& name) { return item(window->contentItem(), name, true); };
+        QTRY_VERIFY(find("investigationStart"));
+        QVERIFY(find("investigationEnd"));
+        find("investigationStart")->setProperty("text", "2000-01-01T12:00:00Z");
+        find("investigationEnd")->setProperty("text", "2000-01-01T12:00:06Z");
+        QVERIFY(QMetaObject::invokeMethod(find("investigationSearch"), "clicked"));
+        QTRY_VERIFY(find("investigationCell-" + firstId) && find("investigationCell-" + secondId));
+        auto* first = find("investigationCell-" + firstId)->findChild<ArchivePlayer*>();
+        auto* second = find("investigationCell-" + secondId)->findChild<ArchivePlayer*>();
+        QVERIFY(first && second);
+        QVERIFY2(QTest::qWaitFor([&] { return first->playbackState() == ArchivePlayer::Paused; }, 12000),
+                 qPrintable(first->failure()));
+        QCOMPARE(second->playbackState(), ArchivePlayer::Closed);
+        QVERIFY(first->hasPicture());
+        auto* clock = window->findChild<InvestigationClock*>();
+        QVERIFY(clock);
+        const auto origin = QDateTime::fromString("2000-01-01T12:00:00Z", Qt::ISODate).toMSecsSinceEpoch();
+        clock->seek(origin + 1720);
+        QVERIFY(first->hasPicture());
+        QVERIFY2(QTest::qWaitFor([&] {
+            return first->playbackState() == ArchivePlayer::Paused && second->playbackState() == ArchivePlayer::Paused;
+        }, 12000), qPrintable(first->failure() + " " + second->failure()));
+        QCOMPARE(first->position().toMSecsSinceEpoch(), origin + 1720);
+        QCOMPARE(second->position().toMSecsSinceEpoch(), origin + 1720);
+        QVERIFY(NativeFrame::source(first)->sample() && NativeFrame::source(second)->sample());
+        QVERIFY(window->grabWindow().save(QDir(qEnvironmentVariable("BACURI_SHELL_REPORT")).filePath("investigation.png")));
+        QVERIFY(QMetaObject::invokeMethod(find("investigationNext"), "clicked"));
+        QTRY_COMPARE(first->position().toMSecsSinceEpoch(), origin + 1760);
+        QTRY_COMPARE(second->position().toMSecsSinceEpoch(), origin + 1760);
+        clock->seek(origin + 440);
+        QVERIFY(first->hasPicture());
+        QTRY_COMPARE(first->position().toMSecsSinceEpoch(), origin + 440);
+        QCOMPARE(second->playbackState(), ArchivePlayer::Closed);
+        clock->setRate(2);
+        clock->setPlaying(true);
+        QVERIFY2(QTest::qWaitFor([&] {
+            return first->playbackState() == ArchivePlayer::Playing && second->playbackState() == ArchivePlayer::Playing
+                   && first->position().toMSecsSinceEpoch() >= origin + 2000
+                   && std::abs(first->position().msecsTo(second->position())) <= 120;
+        }, 5000), qPrintable(QString("first state %1 at %2, second state %3 at %4, clock %5")
+                                 .arg(first->playbackState()).arg(first->position().toMSecsSinceEpoch() - origin)
+                                 .arg(second->playbackState()).arg(second->position().toMSecsSinceEpoch() - origin)
+                                 .arg(clock->position() - origin)));
         window->close();
         group.finish();
         QDesktopServices::unsetUrlHandler("https");
